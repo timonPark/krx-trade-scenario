@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>주문의 라이프 사이클 · State machine</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Noto+Serif:ital@0;1&family=Noto+Sans+KR:wght@400;500;600&family=Noto+Serif+KR:wght@400&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:#f5f5f5; --color-ink:#2d3142; --color-muted:#4f5d75; --color-accent:#bf4520;
+      --font-sans:'Geist','Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif;
+      --font-serif:'Instrument Serif','Noto Serif','Noto Serif KR',serif;
+      --font-mono:'Geist Mono',ui-monospace,monospace;
+    }
+    body { font-family:var(--font-sans); background:var(--color-paper); color:var(--color-ink); min-height:100vh; display:flex; align-items:center; justify-content:center; padding:3rem 2rem; }
+    .frame { max-width:1200px; width:100%; }
+    .diagram-container { width:100%; overflow-x:auto; }
+    .eyebrow { font-family:var(--font-mono); font-size:0.66rem; font-weight:500; letter-spacing:0.18em; text-transform:uppercase; color:var(--color-muted); margin-bottom:0.5rem; }
+    h1 { font-family:var(--font-serif); font-size:clamp(1.5rem,2.4vw + 0.75rem,2rem); font-weight:400; letter-spacing:-0.02em; line-height:1.2; color:var(--color-ink); margin-bottom:1.5rem; }
+    svg { width:100%; min-width:1000px; display:block; }
+    svg text { font-family:'Geist','Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif; }
+    .notes { margin-top:1.25rem; max-width:64rem; font-size:0.8125rem; line-height:1.7; color:var(--color-muted); }
+    .notes li { margin-left:1.1rem; }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">State machine</p>
+    <h1>주문의 라이프 사이클</h1>
+
+    <div class="diagram-container">
+    <svg viewBox="0 0 1000 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="order-lifecycle-title order-lifecycle-desc">
+      <title id="order-lifecycle-title">주문의 라이프 사이클</title>
+      <desc id="order-lifecycle-desc">조건이 맞아 제출된 주문은 전량 또는 일부 체결을 거쳐 체결됨에 이르거나, 토스가 거부하면 거부됨, 장 마감이나 멈춤이나 중단으로 남은 수량이 취소되면 취소됨으로 끝난다.</desc>
+      <defs>
+        <pattern id="order-lifecycle-dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="0.9" fill="rgba(45,49,66,0.10)"/></pattern>
+        <marker id="order-lifecycle-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#4f5d75"/></marker>
+        <marker id="order-lifecycle-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#bf4520"/></marker>
+      </defs>
+
+      <rect width="100%" height="100%" fill="#f5f5f5"/>
+      <rect width="100%" height="100%" fill="url(#order-lifecycle-dots)" opacity="0.55"/>
+
+      <!-- Transitions (drawn before states) -->
+      <line x1="40" y1="176" x2="64" y2="176" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#order-lifecycle-arrow)"/>
+      <line x1="214" y1="176" x2="360" y2="176" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#order-lifecycle-arrow)"/>
+      <line x1="510" y1="176" x2="800" y2="176" stroke="#bf4520" stroke-width="1.4" marker-end="url(#order-lifecycle-arrow-accent)"/>
+      <path d="M139 140 V92 Q139 84 147 84 H867 Q875 84 875 92 V140" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#order-lifecycle-arrow)"/>
+      <line x1="114" y1="212" x2="114" y2="300" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#order-lifecycle-arrow)"/>
+      <path d="M164 212 V248 Q164 256 172 256 H402 Q410 256 410 264 V300" fill="none" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#order-lifecycle-arrow)"/>
+      <line x1="460" y1="212" x2="460" y2="300" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#order-lifecycle-arrow)"/>
+
+      <!-- Transition labels on opaque masks -->
+      <g font-size="12" font-weight="500" text-anchor="middle" fill="#4f5d75">
+        <rect x="255" y="152" width="64" height="16" rx="2" fill="#f5f5f5"/><text x="287" y="164">일부 체결</text>
+        <rect x="617" y="152" width="76" height="16" rx="2" fill="#f5f5f5"/><text x="655" y="164" fill="#bf4520">나머지 체결</text>
+        <rect x="475" y="60" width="64" height="16" rx="2" fill="#f5f5f5"/><text x="507" y="72">전량 체결</text>
+        <rect x="40" y="244" width="64" height="16" rx="2" fill="#f5f5f5"/><text x="72" y="256">토스 거부</text>
+        <rect x="216" y="232" width="144" height="16" rx="2" fill="#f5f5f5"/><text x="288" y="244">장 마감 / 멈춤 / 중단</text>
+        <rect x="470" y="248" width="64" height="16" rx="2" fill="#f5f5f5"/><text x="502" y="260">잔량 취소</text>
+      </g>
+      <text x="24" y="128" fill="#4f5d75" font-size="12" font-weight="500">조건 충족</text>
+
+      <circle cx="34" cy="176" r="6" fill="#2d3142"/>
+
+      <!-- States -->
+      <g text-anchor="middle">
+        <g><rect x="64" y="140" width="150" height="72" rx="8" fill="#fff" stroke="#2d3142"/><text x="139" y="172" fill="#2d3142" font-size="14" font-weight="600">제출됨</text><text x="139" y="192" fill="#4f5d75" font-size="12">토스에 주문 접수</text></g>
+        <g><rect x="360" y="140" width="150" height="72" rx="8" fill="#fff" stroke="#2d3142"/><text x="435" y="172" fill="#2d3142" font-size="14" font-weight="600">일부 체결</text><text x="435" y="192" fill="#4f5d75" font-size="12">잔량이 남음</text></g>
+        <g><rect x="800" y="140" width="150" height="72" rx="8" fill="rgba(191,69,32,0.08)" stroke="#bf4520"/><circle cx="824" cy="164" r="7" fill="none" stroke="#bf4520"/><circle cx="824" cy="164" r="4" fill="#bf4520"/><text x="875" y="172" fill="#2d3142" font-size="14" font-weight="600">체결됨</text><text x="875" y="192" fill="#4f5d75" font-size="12">보유 수량 반영</text></g>
+        <g><rect x="64" y="300" width="150" height="72" rx="8" fill="rgba(45,49,66,0.04)" stroke="#4f5d75" stroke-width="1.5" stroke-dasharray="3,3"/><rect x="74" y="310" width="54" height="12" rx="2" fill="none" stroke="rgba(79,93,117,0.45)"/><text x="101" y="319" fill="#4f5d75" font-size="7" font-family="'Geist Mono',monospace">TERMINAL</text><text x="139" y="342" fill="#2d3142" font-size="14" font-weight="600">거부됨</text><text x="139" y="360" fill="#4f5d75" font-size="12">사유를 알림</text></g>
+        <g><rect x="360" y="300" width="150" height="72" rx="8" fill="rgba(45,49,66,0.04)" stroke="#4f5d75"/><rect x="370" y="310" width="54" height="12" rx="2" fill="none" stroke="rgba(79,93,117,0.45)"/><text x="397" y="319" fill="#4f5d75" font-size="7" font-family="'Geist Mono',monospace">TERMINAL</text><text x="435" y="342" fill="#2d3142" font-size="14" font-weight="600">취소됨</text><text x="435" y="360" fill="#4f5d75" font-size="12">남은 수량만 취소</text></g>
+      </g>
+    </svg>
+    </div>
+
+    <ul class="notes">
+      <li>주문 하나의 일생이다. 거부되거나 취소된 뒤에 조건이 여전히 맞으면 확인기는 새 주문을 낸다.</li>
+      <li>매수 주문이 같은 사유로 3번 거부되면 그날은 그 단계를 더 시도하지 않는다. 손절 주문(시장가)은 팔릴 때까지 1분마다 다시 낸다. 목표 매도 주문(지정가)은 걸어 둔 채 기다린다.</li>
+      <li>매수 지정가가 다음 1분 확인까지 체결되지 않으면, 조건이 여전히 맞을 때는 현재가로 정정하고 맞지 않을 때는 취소한다. 그림에는 정정을 그리지 않았다.</li>
+      <li>모든 변화는 실행 기록에 남고 텔레그램으로 알린다.</li>
+      <li>출처: docs/workflow.md 4장 (2026-12-07 초안, 재시도 규칙은 제안 단계).</li>
+    </ul>
+  </div>
+</body>
+</html>

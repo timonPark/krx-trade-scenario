@@ -1,0 +1,21 @@
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: krx
+      POSTGRES_PASSWORD: ${KRX_DB_PASSWORD:-krx}
+      POSTGRES_DB: krx_trade_scenario
+    ports:
+      # 이 PC 안에서만 접속한다.
+      - "127.0.0.1:${KRX_DB_PORT:-54320}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U krx -d krx_trade_scenario"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  db-data:

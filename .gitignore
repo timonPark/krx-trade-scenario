@@ -1,0 +1,20 @@
+.env
+.DS_Store
+
+# backend
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# frontend
+node_modules/
+dist/
+*.tsbuildinfo
+
+# 인증서
+*.pem
+
+# 다이어그램 생성 부산물
+docs/.archify/
