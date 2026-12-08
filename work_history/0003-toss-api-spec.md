@@ -7,7 +7,7 @@
 | 이슈 카테고리 | RESEARCH |
 | 시작 시간 | 2026-12-08 16:53 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/18 |
 
 ## 중단
 
@@ -15,6 +15,7 @@
 |---|---|---|
 | 2026-12-08 16:58 | RESEARCH 1. 조사 중 질문의 답 대기 (문서로 확인하지 못한 것을 실제 호출로 확인할지) | 2026-12-08 17:02 |
 | 2026-12-08 17:02 | RESEARCH 2. 완료 확인 대기 (사용자가 조사 완료를 말해 주기를 기다림) | 2026-12-08 17:04 |
+| 2026-12-08 17:04 | after 3. PR 확인 대기 (사용자가 PR 을 확인하고 의견을 주기를 기다림) | |
 
 ## 이력
 
@@ -114,3 +115,11 @@
 ### 2026-12-08 17:04 after 1. 테스트·검사 통과
 
 코드는 바뀌지 않았지만 모두 돌렸다. `uv run pytest` → 4 passed, `ruff check` · `ruff format --check` 통과, `npm test` → 2 passed, `npm run lint` → 0 warnings 0 errors, `npm run build` 통과, `npm run check:api` → 같다.
+
+### 2026-12-08 17:04 after 2. 커밋 · 푸시 · PR
+
+`issue/3-toss-api-spec` 에 커밋해 푸시했다. PR: https://github.com/timonPark/krx-trade-scenario/pull/18
+
+### 2026-12-08 17:04 after 3. PR 확인
+
+PR 주소를 사용자에게 알리고 멈췄다.
