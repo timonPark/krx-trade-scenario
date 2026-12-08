@@ -174,7 +174,7 @@ npm run dev                                   # http://127.0.0.1:8201
 
 ```bash
 cd backend  && uv run pytest && uv run ruff check . && uv run ruff format --check .
-cd frontend && npm test && npm run lint && npm run build
+cd frontend && npm test && npm run lint && npm run build && npm run check:api
 ```
 
 ## 문서
