@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>이슈 처리 워크플로우 · Workflow</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Noto+Serif:ital@0;1&family=Noto+Sans+KR:wght@400;500;600&family=Noto+Serif+KR:wght@400&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root { --color-paper:#f5f5f5; --color-ink:#2d3142; --color-muted:#4f5d75; --color-rule:rgba(45,49,66,0.12);
+      --font-sans:'Geist','Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif;
+      --font-serif:'Instrument Serif','Noto Serif','Noto Serif KR',serif; --font-mono:'Geist Mono',ui-monospace,monospace; }
+    body { font-family:var(--font-sans); background:var(--color-paper); color:var(--color-ink); padding:3rem 2rem; }
+    .frame { max-width:1500px; width:100%; margin:0 auto; }
+    .diagram-container { width:100%; overflow-x:auto; }
+    .eyebrow { font-family:var(--font-mono); font-size:0.66rem; font-weight:500; letter-spacing:0.18em; text-transform:uppercase; color:var(--color-muted); margin-bottom:0.5rem; }
+    h1 { font-family:var(--font-serif); font-size:clamp(1.5rem,2.4vw + 0.75rem,2rem); font-weight:400; letter-spacing:-0.02em; line-height:1.2; margin-bottom:1.5rem; }
+    h2 { font-size:0.875rem; font-weight:600; margin:2rem 0 0.6rem; }
+    svg { width:100%; min-width:1180px; display:block; }
+    svg text { font-family:'Geist','Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif; }
+    .notes { max-width:64rem; font-size:0.8125rem; line-height:1.7; color:var(--color-muted); }
+    .notes li { margin-left:1.1rem; }
+    .cols { display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); gap:0 2rem; }
+    @media (max-width:900px) { .cols { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Workflow · before → 분기 → after</p>
+    <h1>이슈 처리 워크플로우</h1>
+    <div class="diagram-container">
+<svg viewBox="0 0 1400 856" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="iw-title iw-desc">
+<title id="iw-title">이슈 처리 워크플로우</title>
+<desc id="iw-desc">이슈 식별자를 받아 공통 before 단계를 지난 뒤, 이슈 카테고리 일곱 가지 중 하나의 줄로 갈라져 진행하고, 다시 공통 after 단계로 모여 PR 확인과 머지, 회고, 기록, 정리로 끝난다.</desc>
+<defs>
+<pattern id="iw-dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="0.9" fill="rgba(45,49,66,0.10)"/></pattern>
+<marker id="iw-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#4f5d75"/></marker>
+<marker id="iw-arrow-acc" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#bf4520"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="#f5f5f5"/><rect width="100%" height="100%" fill="url(#iw-dots)" opacity="0.55"/>
+<rect x="10" y="10" width="1380" height="98" rx="8" fill="rgba(79,93,117,0.04)" stroke="rgba(45,49,66,0.12)"/>
+<rect x="10" y="116" width="1380" height="540" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.12)"/>
+<rect x="10" y="664" width="1380" height="142" rx="8" fill="rgba(79,93,117,0.04)" stroke="rgba(45,49,66,0.12)"/>
+<text x="26" y="31" fill="#4f5d75" font-size="12" font-weight="600" text-anchor="start">before (공통)</text>
+<text x="26" y="137" fill="#4f5d75" font-size="12" font-weight="600" text-anchor="start">핵심 (이슈 카테고리별 분기) · 확정된 카테고리의 줄 하나만 지난다</text>
+<text x="134" y="684" fill="#4f5d75" font-size="12" font-weight="600" text-anchor="start">after (공통)</text>
+<g><rect x="26" y="42" width="136" height="52" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="94.0" y="64" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">이슈 식별자 받기</text><text x="94.0" y="82" text-anchor="middle" fill="#4f5d75" font-size="10.5">사용자가 전달</text></g>
+<path d="M162 68.0 L177 68.0" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#iw-arrow)"/>
+<g><rect x="178" y="42" width="136" height="52" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="246.0" y="64" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">이슈 읽기</text><text x="246.0" y="82" text-anchor="middle" fill="#4f5d75" font-size="10.5">GitHub</text></g>
+<path d="M314 68.0 L329 68.0" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#iw-arrow)"/>
+<g><rect x="330" y="42" width="136" height="52" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="398.0" y="64" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">브랜치 생성</text><text x="398.0" y="82" text-anchor="middle" fill="#4f5d75" font-size="10.5">이슈 번호 + 제목</text></g>
+<path d="M466 68.0 L481 68.0" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#iw-arrow)"/>
+<g><rect x="482" y="42" width="136" height="52" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="550.0" y="64" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">체크아웃</text><text x="550.0" y="82" text-anchor="middle" fill="#4f5d75" font-size="10.5">작업 브랜치로</text></g>
+<path d="M618 68.0 L633 68.0" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#iw-arrow)"/>
+<g><rect x="634" y="42" width="136" height="52" rx="6" fill="rgba(79,93,117,0.12)" stroke="#4f5d75" stroke-width="1"/><text x="702.0" y="64" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">기록 생성 · 진행 표시</text><text x="702.0" y="82" text-anchor="middle" fill="#4f5d75" font-size="10.5">work_history · 프로젝트</text></g>
+<path d="M770 68.0 L785 68.0" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#iw-arrow)"/>
+<g><rect x="786" y="42" width="136" height="52" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="854.0" y="64" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">브레인스토밍</text><text x="854.0" y="82" text-anchor="middle" fill="#4f5d75" font-size="10.5">진행해도 되는지 검증</text></g>
+<path d="M922 68.0 L937 68.0" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#iw-arrow)"/>
+<g><rect x="938" y="42" width="136" height="52" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="1006.0" y="64" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">카테고리 확정</text><text x="1006.0" y="82" text-anchor="middle" fill="#4f5d75" font-size="10.5">공통코드 7가지</text></g>
+<path d="M1074 68.0 L1089 68.0" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#iw-arrow)"/>
+<g><rect x="1090" y="42" width="136" height="52" rx="6" fill="rgba(79,93,117,0.12)" stroke="#4f5d75" stroke-width="1"/><text x="1158.0" y="64" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">과거 기록 확인</text><text x="1158.0" y="82" text-anchor="middle" fill="#4f5d75" font-size="10.5">겹치는 작업이 있는지</text></g>
+<path d="M1226 68.0 L1241 68.0" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#iw-arrow)"/>
+<g><rect x="1242" y="42" width="136" height="52" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="1310.0" y="64" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">플랜 작성</text><text x="1310.0" y="82" text-anchor="middle" fill="#4f5d75" font-size="10.5">겹치면 그 작업 기반</text></g>
+<path d="M1310.0 94 L1310.0 150 L110.0 150" fill="none" stroke="#4f5d75" stroke-width="1.6"/>
+<path d="M110.0 150 L110.0 167" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#iw-arrow)"/>
+<rect x="26.0" y="168" width="168" height="26" rx="13" fill="#2d3142"/>
+<text x="110.0" y="185" text-anchor="middle" fill="#fff" font-size="12" font-weight="600"><tspan font-family="'Geist Mono',monospace">FEAT</tspan> 기능개발</text>
+<path d="M110.0 194 L110.0 209" fill="none" stroke="#4f5d75" stroke-width="1.3"/>
+<g><rect x="26.0" y="210" width="168" height="52" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="110.0" y="232" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">TDD</text><text x="110.0" y="250" text-anchor="middle" fill="#4f5d75" font-size="10.5">테스트 → 구현 → 리팩토링</text></g>
+<path d="M110.0 262 L110.0 281" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#iw-arrow)"/>
+<g><rect x="26.0" y="282" width="168" height="52" rx="6" fill="#e6f2ec" stroke="#2f6b4f" stroke-width="1.4"/><text x="110.0" y="304" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">테스트·검사 통과</text><text x="110.0" y="322" text-anchor="middle" fill="#4f5d75" font-size="10.5">리뷰 전 확인</text></g>
+<path d="M110.0 334 L110.0 353" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#iw-arrow)"/>
+<g><rect x="26.0" y="354" width="168" height="52" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="2.2"/><text x="110.0" y="376" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">코드 리뷰</text><text x="110.0" y="394" text-anchor="middle" fill="#4f5d75" font-size="10.5">Claude Code · Codex · agy</text></g>
+<path d="M110.0 406 L110.0 425" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#iw-arrow)"/>
+<g><rect x="26.0" y="426" width="168" height="52" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="110.0" y="448" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">리뷰 검증</text><text x="110.0" y="466" text-anchor="middle" fill="#4f5d75" font-size="10.5">지적이 적합한지 확인</text></g>
+<path d="M110.0 478 L110.0 497" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#iw-arrow)"/>
+<g><rect x="26.0" y="498" width="168" height="52" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="110.0" y="520" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">반영</text><text x="110.0" y="538" text-anchor="middle" fill="#4f5d75" font-size="10.5">적합한 지적만</text></g>
+<path d="M110.0 550 L110.0 644" fill="none" stroke="#4f5d75" stroke-width="1.3"/>
+<path d="M302.0 150 L302.0 167" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#iw-arrow)"/>
+<rect x="218.0" y="168" width="168" height="26" rx="13" fill="#2d3142"/>
+<text x="302.0" y="185" text-anchor="middle" fill="#fff" font-size="12" font-weight="600"><tspan font-family="'Geist Mono',monospace">FIX</tspan> 에러수정</text>
+<path d="M302.0 194 L302.0 209" fill="none" stroke="#4f5d75" stroke-width="1.3"/>
+<g><rect x="218.0" y="210" width="168" height="52" rx="6" fill="rgba(191,69,32,0.09)" stroke="#bf4520" stroke-width="1.4"/><text x="302.0" y="232" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">버그 재현 대기</text><text x="302.0" y="250" text-anchor="middle" fill="#4f5d75" font-size="10.5">사용자가 재현 후 부름</text></g>
+<path d="M302.0 262 L302.0 281" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#iw-arrow)"/>
+<g><rect x="218.0" y="282" width="168" height="52" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="302.0" y="304" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">코드 수정</text><text x="302.0" y="322" text-anchor="middle" fill="#4f5d75" font-size="10.5">테스트 케이스 포함</text></g>
+<path d="M302.0 334 L302.0 353" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#iw-arrow)"/>
+<g><rect x="218.0" y="354" width="168" height="52" rx="6" fill="#e6f2ec" stroke="#2f6b4f" stroke-width="1.4"/><text x="302.0" y="376" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">테스트·검사 통과</text><text x="302.0" y="394" text-anchor="middle" fill="#4f5d75" font-size="10.5">리뷰 전 확인</text></g>
+<path d="M302.0 406 L302.0 425" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#iw-arrow)"/>
+<g><rect x="218.0" y="426" width="168" height="52" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="2.2"/><text x="302.0" y="448" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">코드 리뷰</text><text x="302.0" y="466" text-anchor="middle" fill="#4f5d75" font-size="10.5">Claude Code · Codex · agy</text></g>
+<path d="M302.0 478 L302.0 497" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#iw-arrow)"/>
+<g><rect x="218.0" y="498" width="168" height="52" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="302.0" y="520" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">리뷰 검증</text><text x="302.0" y="538" text-anchor="middle" fill="#4f5d75" font-size="10.5">지적이 적합한지 확인</text></g>
+<path d="M302.0 550 L302.0 569" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#iw-arrow)"/>
+<g><rect x="218.0" y="570" width="168" height="52" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="302.0" y="592" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">반영</text><text x="302.0" y="610" text-anchor="middle" fill="#4f5d75" font-size="10.5">적합한 지적만</text></g>
+<path d="M302.0 622 L302.0 644" fill="none" stroke="#4f5d75" stroke-width="1.3"/>
+<path d="M494.0 150 L494.0 167" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#iw-arrow)"/>
+<rect x="410.0" y="168" width="168" height="26" rx="13" fill="#2d3142"/>
+<text x="494.0" y="185" text-anchor="middle" fill="#fff" font-size="12" font-weight="600"><tspan font-family="'Geist Mono',monospace">REFACTOR</tspan> 리팩토링·기능개선</text>
+<path d="M494.0 194 L494.0 209" fill="none" stroke="#4f5d75" stroke-width="1.3"/>
+<g><rect x="410.0" y="210" width="168" height="52" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="494.0" y="232" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">리팩토링</text><text x="494.0" y="250" text-anchor="middle" fill="#4f5d75" font-size="10.5">플랜대로</text></g>
+<path d="M494.0 262 L494.0 281" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#iw-arrow)"/>
+<g><rect x="410.0" y="282" width="168" height="52" rx="6" fill="#e6f2ec" stroke="#2f6b4f" stroke-width="1.4"/><text x="494.0" y="304" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">테스트·검사 통과</text><text x="494.0" y="322" text-anchor="middle" fill="#4f5d75" font-size="10.5">리뷰 전 확인</text></g>
+<path d="M494.0 334 L494.0 353" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#iw-arrow)"/>
+<g><rect x="410.0" y="354" width="168" height="52" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="2.2"/><text x="494.0" y="376" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">코드 리뷰</text><text x="494.0" y="394" text-anchor="middle" fill="#4f5d75" font-size="10.5">Claude Code · Codex · agy</text></g>
+<path d="M494.0 406 L494.0 425" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#iw-arrow)"/>
+<g><rect x="410.0" y="426" width="168" height="52" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="494.0" y="448" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">리뷰 검증</text><text x="494.0" y="466" text-anchor="middle" fill="#4f5d75" font-size="10.5">지적이 적합한지 확인</text></g>
+<path d="M494.0 478 L494.0 497" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#iw-arrow)"/>
+<g><rect x="410.0" y="498" width="168" height="52" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="494.0" y="520" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">반영</text><text x="494.0" y="538" text-anchor="middle" fill="#4f5d75" font-size="10.5">적합한 지적만</text></g>
+<path d="M494.0 550 L494.0 644" fill="none" stroke="#4f5d75" stroke-width="1.3"/>
+<path d="M686.0 150 L686.0 167" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#iw-arrow)"/>
+<rect x="602.0" y="168" width="168" height="26" rx="13" fill="#2d3142"/>
+<text x="686.0" y="185" text-anchor="middle" fill="#fff" font-size="12" font-weight="600"><tspan font-family="'Geist Mono',monospace">DATA</tspan> 데이터패치</text>
+<path d="M686.0 194 L686.0 209" fill="none" stroke="#4f5d75" stroke-width="1.3"/>
+<g><rect x="602.0" y="210" width="168" height="52" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="686.0" y="232" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">데이터패치 수행</text><text x="686.0" y="250" text-anchor="middle" fill="#4f5d75" font-size="10.5">기록대로 · 처음이면 함께</text></g>
+<path d="M686.0 262 L686.0 281" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#iw-arrow)"/>
+<g><rect x="602.0" y="282" width="168" height="52" rx="6" fill="rgba(191,69,32,0.09)" stroke="#bf4520" stroke-width="1.4"/><text x="686.0" y="304" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">완료 확인</text><text x="686.0" y="322" text-anchor="middle" fill="#4f5d75" font-size="10.5">사용자의 완료 의사</text></g>
+<path d="M686.0 334 L686.0 644" fill="none" stroke="#4f5d75" stroke-width="1.3"/>
+<path d="M878.0 150 L878.0 167" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#iw-arrow)"/>
+<rect x="794.0" y="168" width="168" height="26" rx="13" fill="#2d3142"/>
+<text x="878.0" y="185" text-anchor="middle" fill="#fff" font-size="12" font-weight="600"><tspan font-family="'Geist Mono',monospace">DOCS</tspan> 문서작성</text>
+<path d="M878.0 194 L878.0 209" fill="none" stroke="#4f5d75" stroke-width="1.3"/>
+<g><rect x="794.0" y="210" width="168" height="52" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="878.0" y="232" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">문서 작성</text><text x="878.0" y="250" text-anchor="middle" fill="#4f5d75" font-size="10.5">플랜대로</text></g>
+<path d="M878.0 262 L878.0 644" fill="none" stroke="#4f5d75" stroke-width="1.3"/>
+<path d="M1070.0 150 L1070.0 167" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#iw-arrow)"/>
+<rect x="986.0" y="168" width="168" height="26" rx="13" fill="#2d3142"/>
+<text x="1070.0" y="185" text-anchor="middle" fill="#fff" font-size="12" font-weight="600"><tspan font-family="'Geist Mono',monospace">CHORE</tspan> 환경·설정</text>
+<path d="M1070.0 194 L1070.0 209" fill="none" stroke="#4f5d75" stroke-width="1.3"/>
+<g><rect x="986.0" y="210" width="168" height="52" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="1070.0" y="232" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">환경설정</text><text x="1070.0" y="250" text-anchor="middle" fill="#4f5d75" font-size="10.5">사용자와 함께</text></g>
+<path d="M1070.0 262 L1070.0 281" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#iw-arrow)"/>
+<g><rect x="986.0" y="282" width="168" height="52" rx="6" fill="rgba(191,69,32,0.09)" stroke="#bf4520" stroke-width="1.4"/><text x="1070.0" y="304" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">완료 확인</text><text x="1070.0" y="322" text-anchor="middle" fill="#4f5d75" font-size="10.5">사용자의 완료 의사</text></g>
+<path d="M1070.0 334 L1070.0 644" fill="none" stroke="#4f5d75" stroke-width="1.3"/>
+<path d="M1262.0 150 L1262.0 167" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#iw-arrow)"/>
+<rect x="1178.0" y="168" width="168" height="26" rx="13" fill="#2d3142"/>
+<text x="1262.0" y="185" text-anchor="middle" fill="#fff" font-size="12" font-weight="600"><tspan font-family="'Geist Mono',monospace">RESEARCH</tspan> 조사</text>
+<path d="M1262.0 194 L1262.0 209" fill="none" stroke="#4f5d75" stroke-width="1.3"/>
+<g><rect x="1178.0" y="210" width="168" height="52" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="1262.0" y="232" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">조사</text><text x="1262.0" y="250" text-anchor="middle" fill="#4f5d75" font-size="10.5">사용자와 함께</text></g>
+<path d="M1262.0 262 L1262.0 281" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#iw-arrow)"/>
+<g><rect x="1178.0" y="282" width="168" height="52" rx="6" fill="rgba(191,69,32,0.09)" stroke="#bf4520" stroke-width="1.4"/><text x="1262.0" y="304" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">완료 확인</text><text x="1262.0" y="322" text-anchor="middle" fill="#4f5d75" font-size="10.5">사용자의 완료 의사</text></g>
+<path d="M1262.0 334 L1262.0 644" fill="none" stroke="#4f5d75" stroke-width="1.3"/>
+<path d="M1262.0 644 L94.0 644 L94.0 699" fill="none" stroke="#4f5d75" stroke-width="1.6" marker-end="url(#iw-arrow)"/>
+<g><rect x="26" y="700" width="136" height="52" rx="6" fill="#e6f2ec" stroke="#2f6b4f" stroke-width="1.4"/><text x="94.0" y="722" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">테스트·검사 통과</text><text x="94.0" y="740" text-anchor="middle" fill="#4f5d75" font-size="10.5">커밋 전 관문</text></g>
+<path d="M162 726.0 L177 726.0" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#iw-arrow)"/>
+<g><rect x="178" y="700" width="136" height="52" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="246.0" y="722" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">커밋 · 푸시 · PR</text><text x="246.0" y="740" text-anchor="middle" fill="#4f5d75" font-size="10.5">요약 · 증거 · 머지 위험</text></g>
+<path d="M314 726.0 L329 726.0" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#iw-arrow)"/>
+<g><rect x="330" y="700" width="136" height="52" rx="6" fill="rgba(191,69,32,0.09)" stroke="#bf4520" stroke-width="1.4"/><text x="398.0" y="722" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">PR 확인</text><text x="398.0" y="740" text-anchor="middle" fill="#4f5d75" font-size="10.5">사용자가 확인</text></g>
+<path d="M466 726.0 L481 726.0" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#iw-arrow)"/>
+<g><rect x="482" y="700" width="136" height="52" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="550.0" y="722" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">머지</text><text x="550.0" y="740" text-anchor="middle" fill="#4f5d75" font-size="10.5">추가 의견이 없을 때</text></g>
+<path d="M618 726.0 L633 726.0" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#iw-arrow)"/>
+<g><rect x="634" y="700" width="136" height="52" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="702.0" y="722" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">회고</text><text x="702.0" y="740" text-anchor="middle" fill="#4f5d75" font-size="10.5">환경에서 고칠 점 제안</text></g>
+<path d="M770 726.0 L785 726.0" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#iw-arrow)"/>
+<g><rect x="786" y="700" width="136" height="52" rx="6" fill="rgba(79,93,117,0.12)" stroke="#4f5d75" stroke-width="1"/><text x="854.0" y="722" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">최종 기록</text><text x="854.0" y="740" text-anchor="middle" fill="#4f5d75" font-size="10.5">work_history 마무리</text></g>
+<path d="M922 726.0 L937 726.0" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#iw-arrow)"/>
+<g><rect x="938" y="700" width="136" height="52" rx="6" fill="rgba(79,93,117,0.12)" stroke="#4f5d75" stroke-width="1"/><text x="1006.0" y="722" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">이슈 닫기 · 완료 표시</text><text x="1006.0" y="740" text-anchor="middle" fill="#4f5d75" font-size="10.5">GitHub · 프로젝트</text></g>
+<path d="M1074 726.0 L1089 726.0" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#iw-arrow)"/>
+<g><rect x="1090" y="700" width="136" height="52" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="1158.0" y="722" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">원래 브랜치로</text><text x="1158.0" y="740" text-anchor="middle" fill="#4f5d75" font-size="10.5">복귀</text></g>
+<path d="M1226 726.0 L1241 726.0" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#iw-arrow)"/>
+<g><rect x="1242" y="700" width="136" height="52" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="1310.0" y="722" text-anchor="middle" fill="#2d3142" font-size="13" font-weight="600">브랜치 삭제</text><text x="1310.0" y="740" text-anchor="middle" fill="#4f5d75" font-size="10.5">작업 브랜치</text></g>
+<path d="M398.0 752 L398.0 774 L94.0 774 L94.0 753" fill="none" stroke="#bf4520" stroke-width="1.3" stroke-dasharray="5,4" marker-end="url(#iw-arrow-acc)"/>
+<text x="246.0" y="790" fill="#bf4520" font-size="11.5" font-weight="500" text-anchor="middle">추가 의견이 있으면 추가 작업 후 다시 확인</text>
+<rect x="26" y="826" width="16" height="11" rx="2" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="50" y="836" fill="#4f5d75" font-size="12" font-weight="400" text-anchor="start">Claude Code 작업</text>
+<rect x="234" y="826" width="16" height="11" rx="2" fill="rgba(191,69,32,0.09)" stroke="#bf4520" stroke-width="1.4"/>
+<text x="258" y="836" fill="#4f5d75" font-size="12" font-weight="400" text-anchor="start">사용자를 기다림</text>
+<rect x="370" y="826" width="16" height="11" rx="2" fill="#e6f2ec" stroke="#2f6b4f" stroke-width="1.4"/>
+<text x="394" y="836" fill="#4f5d75" font-size="12" font-weight="400" text-anchor="start">관문 (통과해야 진행)</text>
+<rect x="554" y="826" width="16" height="11" rx="2" fill="rgba(79,93,117,0.12)" stroke="#4f5d75" stroke-width="1"/>
+<text x="578" y="836" fill="#4f5d75" font-size="12" font-weight="400" text-anchor="start">기록 (work_history · 프로젝트)</text>
+<rect x="882" y="826" width="16" height="11" rx="2" fill="#ffffff" stroke="#2d3142" stroke-width="2.2"/>
+<text x="906" y="836" fill="#4f5d75" font-size="12" font-weight="400" text-anchor="start">세 도구 리뷰</text>
+</svg>
+    </div>
+    <div class="cols">
+      <div><h2>사용자를 기다리는 지점</h2><ul class="notes">
+        <li>FIX: 사용자가 버그를 재현한 뒤 부른다.</li>
+        <li>DATA · CHORE · RESEARCH: 완료 의사를 듣기 전에는 after 로 가지 않는다.</li>
+        <li>after: PR 확인. 추가 의견이 있으면 추가 작업 후 다시 확인받는다.</li></ul></div>
+      <div><h2>work_history 기록</h2><ul class="notes">
+        <li>단계가 끝날 때마다 이력을 아래에 덧붙인다. 앞의 줄은 고치지 않는다.</li>
+        <li>시작 시간과 완료 시간을 적는다.</li>
+        <li>중단될 때마다 중단 시간, 중단 사유, 재개 시간을 적는다.</li>
+        <li>이슈 카테고리는 공통코드로 적는다.</li></ul></div>
+      <div><h2>구현 규칙과 리뷰</h2><ul class="notes">
+        <li>이름만 봐도 하는 일을 알 수 있는 함수로 구현한다.</li>
+        <li>함수는 20줄을 넘지 않는다.</li>
+        <li>타입을 명시할 수 있는 곳에는 반드시 명시한다.</li>
+        <li>세 도구가 각각 한 번 리뷰하고, Claude Code 가 지적을 검증해 적합한 것만 반영한다.</li></ul></div>
+      <div><h2>커밋 메시지와 회고</h2><ul class="notes">
+        <li>커밋 메시지에 바뀐 내용, 작동 증거, 지금 머지하면 생기는 위험을 적는다.</li>
+        <li>회고는 코드가 아니라 일하는 환경(안내 문서, 규칙, 검사, 도구)을 돌아본다.</li>
+        <li>회고는 제안까지만 한다. 받아들인 제안은 새 이슈로 등록한다.</li></ul></div>
+      <div><h2>GitHub 프로젝트와 마일스톤</h2><ul class="notes">
+        <li>칸반보드, WBS, 대시보드는 같은 값을 읽어 그린다.</li>
+        <li>등록하면 Todo 로 들어가고, 계획한 시작일과 마감일이 채워진다.</li>
+        <li>처리를 시작하면 In Progress 가 되고 실제 시작일이 채워진다.</li>
+        <li>이슈를 닫으면 Done 이 되고 실제 완료일이 채워진다.</li>
+        <li>마일스톤은 구현 순서 여덟 단계다. M7 실제 주문은 M6 시험 모드 실행을 닫은 뒤에 시작한다.</li>
+        <li>마일스톤의 마지막 이슈가 닫히면 알리고, 사용자가 확인한 뒤에 닫는다.</li></ul></div>
+    </div>
+  </div>
+</body>
+</html>

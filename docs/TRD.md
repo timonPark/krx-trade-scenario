@@ -84,6 +84,110 @@ prototype/
 - 한 계정에서 진행 중(켜짐·멈춤)인 전략이 하나라는 규칙은 부분 유일 인덱스로 저장소가 보장한다.
 - 다른 계정의 행은 모든 조회에서 계정 조건으로 걸러진다. 관리자용 조회는 `accounts` 와 전략의 상태 열만 읽는 별도 경로다.
 
+### 관계 (ERD)
+
+아직 만들어진 테이블은 없다. 아래는 위 표를 관계로 그린 것이고, 열 이름과 타입은 각 테이블을 만드는 이슈에서 확정한 뒤 이 그림에 반영한다. 같은 그림이 `README.md` 에도 있으므로 함께 고친다. `sessions` 와 `accounts` 의 잠금 열, `account_secrets` 의 IP 확인 열은 M1 에픽(#1)에서 더하기로 한 것이다.
+
+```mermaid
+erDiagram
+    accounts ||--o| account_secrets : "비밀 정보 (계정마다 한 줄)"
+    accounts ||--o{ sessions : "로그인한 세션"
+    accounts ||--o{ strategies : "전략"
+    accounts ||--o{ notifications : "알림"
+    strategies ||--o| positions : "보유"
+    strategies ||--o{ orders : "주문"
+    strategies ||--o{ events : "실행 기록"
+    strategies ||--o{ minute_checks : "1분 확인"
+
+    accounts {
+        bigint id PK
+        text login_id UK "아이디"
+        text password_hash "Argon2id 해시"
+        text role "user 또는 admin"
+        boolean suspended "정지 여부"
+        int failed_logins "틀린 횟수 (M1)"
+        timestamptz locked_until "잠금이 풀리는 시각 (M1)"
+    }
+    account_secrets {
+        bigint account_id PK,FK
+        bytea toss_key_encrypted "무작위 열쇠로 암호화된 토스 키"
+        bytea toss_data_key_wrapped "비밀번호에서 계산한 열쇠로 감싼 무작위 열쇠"
+        bytea salt "소금 값"
+        text brokerage_account "선택한 계좌"
+        bytea telegram_encrypted "서버 열쇠로 암호화된 텔레그램 정보"
+        text ip_address "마지막 IP 확인의 주소 (M1)"
+        boolean ip_allowed "마지막 IP 확인의 허용 여부 (M1)"
+        timestamptz ip_checked_at "마지막 IP 확인 시각 (M1)"
+    }
+    sessions {
+        text id PK "세션 (M1)"
+        bigint account_id FK
+        timestamptz expires_at "로그인한 때부터 12시간"
+    }
+    strategies {
+        bigint id PK
+        bigint account_id FK
+        text stock_code "종목코드 6자리"
+        text status "작성됨, 켜짐, 멈춤, 완료, 중단"
+        jsonb rules "전략 (규칙의 목록)"
+        text original_text "전략 원문"
+        jsonb source_data "작성 근거 자료"
+        bigint committed_amount "투입 금액"
+        jsonb execution_plan "실행 계획"
+        timestamptz approval_deadline "승인 기한"
+        boolean dry_run "승인 때의 모드"
+        text end_reason "끝난 사유"
+        bigint profit "손익"
+    }
+    positions {
+        bigint strategy_id PK,FK
+        int quantity "보유 수량"
+        int entry_quantity "진입분"
+        int added_quantity "증액분"
+        bigint bought_amount "누적 매수액"
+        bigint sold_amount "누적 매도액"
+        int stop_price "현재 손절선"
+    }
+    orders {
+        bigint id PK
+        bigint strategy_id FK
+        text rule_name "단계"
+        text side "매수 또는 매도"
+        int quantity "수량"
+        int price "가격"
+        text order_type "지정가 또는 시장가"
+        text toss_order_id "토스 주문 번호"
+        text status "상태"
+        int filled_quantity "체결 수량"
+        text reject_reason "거부 사유"
+    }
+    events {
+        bigint id PK
+        bigint strategy_id FK
+        timestamptz occurred_at "시각"
+        text kind "종류"
+        text actor "주체"
+        jsonb content "내용"
+    }
+    minute_checks {
+        bigint id PK
+        bigint strategy_id FK
+        timestamptz checked_at "시각"
+        int price "가격"
+        jsonb rule_results "조건별 판정 결과"
+    }
+    notifications {
+        bigint id PK
+        bigint account_id FK
+        timestamptz sent_at "시각"
+        text content "내용"
+        text delivery_result "전송 결과"
+    }
+```
+
+- `events`, `minute_checks`, `notifications` 는 추가만 한다.
+- `strategies` 에는 한 계정에 진행 중(켜짐·멈춤)인 전략이 하나만 있도록 부분 유일 인덱스를 둔다.
+
 ## 5. 전략의 데이터 표현
 
 전략은 **규칙의 목록**이다. 규칙 하나는 "조건들이 모두 맞으면 행동 하나를 한다"이다.

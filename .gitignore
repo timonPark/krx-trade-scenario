@@ -18,3 +18,4 @@ dist/
 
 # 다이어그램 생성 부산물
 docs/.archify/
+.archify/
