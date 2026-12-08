@@ -4,7 +4,7 @@ from krx_trade_scenario.api.app import create_app
 
 
 def test_health_reports_ok_and_dry_run_default():
-    client = TestClient(create_app())
+    client: TestClient = TestClient(create_app(), client=("127.0.0.1", 50000))
 
     response = client.get("/api/health")
 

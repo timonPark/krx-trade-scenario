@@ -6,6 +6,7 @@
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -24,6 +25,24 @@ class Settings(BaseSettings):
     # 시험 모드: 주문을 내지 않고 기록과 알림만 남긴다. 실제 주문은 명시적으로 꺼야 나간다.
     dry_run: bool = True
     frontend_dist: Path = REPO_ROOT / "frontend" / "dist"
+    # 같은 네트워크의 기기에서 접속할 때 쓰는 HTTPS 인증서. 둘 다 있어야 HTTPS 로 뜬다.
+    tls_cert_file: Path | None = None
+    tls_key_file: Path | None = None
+
+    @field_validator("tls_cert_file", "tls_key_file", mode="before")
+    @classmethod
+    def read_certificate_path(cls, value: object) -> object:
+        """비워 두거나 공백만 넣은 값은 설정하지 않은 것으로, `~` 는 홈 폴더로 읽는다."""
+        if isinstance(value, str):
+            if value.strip() == "":
+                return None
+            return Path(value.strip()).expanduser()
+        return value
+
+    @property
+    def tls_enabled(self) -> bool:
+        """서버가 HTTPS 로 뜨는가. 로그인 쿠키의 Secure 여부를 정할 때 쓴다."""
+        return self.tls_cert_file is not None and self.tls_key_file is not None
 
 
 @lru_cache
