@@ -234,7 +234,7 @@ flowchart TB
         REFACTOR["REFACTOR 리팩토링<br/>리팩토링 → 리뷰 → 반영"]
         DATA["DATA 데이터패치<br/>수행 → 완료 확인"]
         DOCS["DOCS 문서작성<br/>문서 작성"]
-        CHORE["CHORE 환경·설정<br/>설정 → 완료 확인"]
+        CHORE["CHORE 환경·설정<br/>설정 → (사용자 할 일이 있으면) 완료 확인"]
         RESEARCH["RESEARCH 조사<br/>조사 → 완료 확인"]
     end
     subgraph AFTER["after (공통)"]
@@ -244,10 +244,10 @@ flowchart TB
     BEFORE --> BRANCH --> AFTER
     a3 -. 추가 의견 .-> a1
     classDef wait fill:#fbe9e3,stroke:#bf4520
-    class FIX,DATA,CHORE,RESEARCH,a3,b4 wait
+    class FIX,DATA,RESEARCH,a3,b4 wait
 ```
 
-- **멈추고 사용자를 기다리는 곳**은 넷이다: 브레인스토밍에서 사용자만 정할 수 있는 것이 나왔을 때, `FIX` 의 버그 재현, `DATA`·`CHORE`·`RESEARCH` 의 완료 확인, PR 확인.
+- **멈추고 사용자를 기다리는 곳**은 넷이다: 브레인스토밍에서 사용자만 정할 수 있는 것이 나왔을 때, `FIX` 의 버그 재현, `DATA`·`RESEARCH` 의 완료 확인(사용자가 직접 한 일이 있었던 `CHORE` 도), PR 확인.
 - **코드 리뷰**는 Claude Code, Codex, agy 세 도구가 각각 한 번 하고, 지적이 적합한지 검증한 뒤 적합한 것만 반영한다.
 - **커밋 메시지**에는 바뀐 내용, 작동 증거, 지금 머지하면 생기는 위험을 적는다.
 - **회고**는 코드가 아니라 일하는 환경(안내 문서, 규칙, 검사, 도구)에서 고칠 점을 제안한다.
