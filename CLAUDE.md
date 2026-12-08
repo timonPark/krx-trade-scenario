@@ -126,7 +126,7 @@ after (공통)   테스트·검사 통과 → 커밋·푸시·PR → 사용자�
 
 - AI 는 작성 가능 판정의 매수 근거 판단과 전략 작성까지 한다. 조건 판정, 금액과 수량 계산, 주문은 코드가 한다.
 - `strategy/` 는 순수 함수다. 입력으로 받은 값만 쓰고, 네트워크·저장소·현재 시각은 `runner/` 가 넘겨준다.
-- 백엔드와 프론트엔드의 약속은 `/api` 의 HTTP 와 SSE 다. API 타입은 백엔드의 OpenAPI 에서 만들어 낸다.
+- 백엔드와 프론트엔드의 약속은 `/api` 의 HTTP 와 SSE 다. API 타입은 백엔드의 OpenAPI 에서 만들어 낸다: API 를 더하거나 고치면 `cd frontend && npm run gen:api` 를 돌리고, 화면은 `src/api-types.gen.ts` 의 타입을 쓴다.
 
 **기록과 비밀**
 
@@ -146,7 +146,7 @@ after (공통)   테스트·검사 통과 → 커밋·푸시·PR → 사용자�
 
 ```bash
 cd backend  && uv run pytest && uv run ruff check . && uv run ruff format --check .
-cd frontend && npm test && npm run lint && npm run build
+cd frontend && npm test && npm run lint && npm run build && npm run check:api
 ```
 
 규칙 판정과 실행 계획 계산을 고쳤으면 `REQUIREMENTS.md` 7장 예시 전략의 해당 줄이 테스트에 있어야 한다.

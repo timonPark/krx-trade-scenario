@@ -8,7 +8,10 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "postinstall": "npm ci --prefix scripts/api-types --no-audit --no-fund",
+    "gen:api": "node scripts/api-types/generate.ts write",
+    "check:api": "node scripts/api-types/generate.ts check"
   },
   "dependencies": {
     "react": "^19.3.1",
