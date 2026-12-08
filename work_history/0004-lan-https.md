@@ -7,12 +7,13 @@
 | 이슈 카테고리 | FEAT |
 | 시작 시간 | 2026-12-08 17:06 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/19 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
+| 2026-12-08 17:17 | after 3. PR 확인 대기 (사용자가 PR 을 확인하고 의견을 주기를 기다림) | |
 
 ## 이력
 
@@ -150,3 +151,11 @@
 ### 2026-12-08 17:17 after 1. 테스트·검사 통과
 
 `uv run pytest` → 42 passed, `ruff check` · `ruff format --check` 통과, `npm test` → 2 passed, `npm run lint` → 0 warnings 0 errors, `npm run build` 통과, `npm run check:api` → 같다.
+
+### 2026-12-08 17:17 after 2. 커밋 · 푸시 · PR
+
+`issue/4-lan-https` 에 커밋해 푸시했다. PR: https://github.com/timonPark/krx-trade-scenario/pull/19
+
+### 2026-12-08 17:17 after 3. PR 확인
+
+PR 주소를 사용자에게 알리고 멈췄다.
