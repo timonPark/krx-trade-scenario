@@ -200,4 +200,4 @@
 
 - 토스증권 Open API 개요: https://openapi.tossinvest.com/openapi-docs/overview.md
 - 토스증권 Open API FAQ: https://openapi.tossinvest.com/openapi-docs/faq.md
-- 코드 참고용: `/Users/2309-n0018/Project/TradingAgents-KR`, `/Users/2309-n0018/Project/krx-screener`
+- 코드 참고용: https://github.com/timonPark/TradingAgents-KR, https://github.com/timonPark/krx-screener (이 PC 에서는 이 저장소와 같은 폴더 아래에 있다)
