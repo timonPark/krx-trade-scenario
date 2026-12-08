@@ -1,0 +1,171 @@
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from krx_trade_scenario import cli
+from krx_trade_scenario.config import get_settings
+
+
+@pytest.fixture
+def started(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    """uvicorn 을 실제로 띄우지 않고, 넘긴 값만 모은다."""
+    captured: dict[str, Any] = {}
+
+    def record_uvicorn_run(*args: Any, **kwargs: Any) -> None:
+        captured.update(kwargs)
+
+    monkeypatch.setattr(cli.uvicorn, "run", record_uvicorn_run)
+    return captured
+
+
+@pytest.fixture(autouse=True)
+def clear_listen_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("KRX_HOST", "KRX_TLS_CERT_FILE", "KRX_TLS_KEY_FILE"):
+        monkeypatch.delenv(name, raising=False)
+
+
+@pytest.fixture
+def cert_files(tmp_path: Path) -> tuple[Path, Path]:
+    cert: Path = tmp_path / "cert.pem"
+    key: Path = tmp_path / "key.pem"
+    cert.write_text("가짜 인증서")
+    key.write_text("가짜 열쇠")
+    return cert, key
+
+
+def set_env_and_reload_settings(monkeypatch: pytest.MonkeyPatch, **env: str) -> None:
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    get_settings.cache_clear()
+
+
+def refuse_to_serve(capsys: pytest.CaptureFixture[str], started: dict[str, Any]) -> str:
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main(["serve"])
+    assert exit_info.value.code == 1
+    assert started == {}
+    message: str = capsys.readouterr().err.strip()
+    assert len(message.splitlines()) == 1
+    return message
+
+
+@pytest.mark.parametrize("host", ["127.0.0.1", "localhost", "::1"])
+def test_this_pc_only_without_certificate_serves_http(
+    monkeypatch: pytest.MonkeyPatch, started: dict[str, Any], host: str
+) -> None:
+    set_env_and_reload_settings(monkeypatch, KRX_HOST=host)
+
+    cli.main(["serve"])
+
+    assert started["host"] == host
+    assert started["ssl_certfile"] is None
+    assert get_settings().tls_enabled is False
+
+
+@pytest.mark.parametrize("host", ["10.1.203.224", "127.0.0.1"])
+def test_certificate_pair_serves_https(
+    monkeypatch: pytest.MonkeyPatch,
+    started: dict[str, Any],
+    cert_files: tuple[Path, Path],
+    host: str,
+) -> None:
+    cert: Path = cert_files[0]
+    key: Path = cert_files[1]
+    set_env_and_reload_settings(
+        monkeypatch, KRX_HOST=host, KRX_TLS_CERT_FILE=str(cert), KRX_TLS_KEY_FILE=str(key)
+    )
+
+    cli.main(["serve"])
+
+    assert started["ssl_certfile"] == str(cert)
+    assert started["ssl_keyfile"] == str(key)
+    assert get_settings().tls_enabled is True
+
+
+def test_forwarded_headers_are_not_trusted(
+    monkeypatch: pytest.MonkeyPatch, started: dict[str, Any]
+) -> None:
+    set_env_and_reload_settings(monkeypatch, KRX_HOST="127.0.0.1")
+
+    cli.main(["serve"])
+
+    assert started["proxy_headers"] is False
+
+
+@pytest.mark.parametrize("host", ["10.1.203.224", "0.0.0.0", "::"])
+def test_network_address_without_certificate_refuses(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    started: dict[str, Any],
+    host: str,
+) -> None:
+    set_env_and_reload_settings(monkeypatch, KRX_HOST=host)
+
+    assert "인증서" in refuse_to_serve(capsys, started)
+
+
+@pytest.mark.parametrize(
+    "given, missing",
+    [("KRX_TLS_CERT_FILE", "KRX_TLS_KEY_FILE"), ("KRX_TLS_KEY_FILE", "KRX_TLS_CERT_FILE")],
+)
+def test_only_one_certificate_setting_refuses(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    started: dict[str, Any],
+    cert_files: tuple[Path, Path],
+    given: str,
+    missing: str,
+) -> None:
+    set_env_and_reload_settings(monkeypatch, KRX_HOST="127.0.0.1", **{given: str(cert_files[0])})
+
+    assert missing in refuse_to_serve(capsys, started)
+
+
+@pytest.mark.parametrize("which", ["cert", "key", "directory"])
+def test_certificate_path_that_is_not_a_file_refuses(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    started: dict[str, Any],
+    cert_files: tuple[Path, Path],
+    tmp_path: Path,
+    which: str,
+) -> None:
+    bad: Path = tmp_path if which == "directory" else tmp_path / "없는-파일.pem"
+    cert: Path = cert_files[0] if which == "key" else bad
+    key: Path = bad if which == "key" else cert_files[1]
+    set_env_and_reload_settings(
+        monkeypatch, KRX_HOST="10.1.203.224", KRX_TLS_CERT_FILE=str(cert), KRX_TLS_KEY_FILE=str(key)
+    )
+
+    assert str(bad) in refuse_to_serve(capsys, started)
+
+
+@pytest.mark.parametrize("blank", ["", "   "])
+def test_blank_certificate_settings_mean_no_certificate(
+    monkeypatch: pytest.MonkeyPatch, started: dict[str, Any], blank: str
+) -> None:
+    """.env.example 를 그대로 복사하면 두 값이 빈 글자다. 인증서가 없는 것으로 읽는다."""
+    set_env_and_reload_settings(
+        monkeypatch, KRX_HOST="127.0.0.1", KRX_TLS_CERT_FILE=blank, KRX_TLS_KEY_FILE=blank
+    )
+
+    cli.main(["serve"])
+
+    assert get_settings().tls_enabled is False
+    assert started["ssl_certfile"] is None
+
+
+def test_home_folder_in_certificate_path_is_expanded(
+    monkeypatch: pytest.MonkeyPatch, started: dict[str, Any], tmp_path: Path
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    (tmp_path / "cert.pem").write_text("가짜 인증서")
+    (tmp_path / "key.pem").write_text("가짜 열쇠")
+    set_env_and_reload_settings(
+        monkeypatch, KRX_TLS_CERT_FILE="~/cert.pem", KRX_TLS_KEY_FILE="~/key.pem"
+    )
+
+    cli.main(["serve"])
+
+    assert started["ssl_certfile"] == str(tmp_path / "cert.pem")

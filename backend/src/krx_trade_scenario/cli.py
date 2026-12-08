@@ -2,6 +2,9 @@
 
 import argparse
 import json
+import sys
+from ipaddress import ip_address
+from pathlib import Path
 
 import uvicorn
 
@@ -18,14 +21,49 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def is_this_pc_only(host: str) -> bool:
+    """듣는 주소가 이 PC 자신이라 네트워크의 다른 기기가 닿을 수 없는가."""
+    if host == "localhost":
+        return True
+    try:
+        return ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def find_reason_not_to_serve(settings: Settings) -> str | None:
+    """인증서와 듣는 주소를 보고, 서버를 띄우면 안 되는 사유를 돌려준다. 없으면 None."""
+    cert: Path | None = settings.tls_cert_file
+    key: Path | None = settings.tls_key_file
+    if (cert is None) != (key is None):
+        return "KRX_TLS_CERT_FILE 과 KRX_TLS_KEY_FILE 은 둘 다 설정해야 합니다."
+    for path in (cert, key):
+        if path is not None and not path.is_file():
+            return f"인증서 파일이 없습니다: {path}"
+    if not settings.tls_enabled and not is_this_pc_only(settings.host):
+        return (
+            f"{settings.host} 에서 들으려면 HTTPS 인증서가 필요합니다. "
+            "KRX_TLS_CERT_FILE 과 KRX_TLS_KEY_FILE 을 설정하세요 (backend/README.md)."
+        )
+    return None
+
+
 def serve(reload: bool) -> None:
     settings: Settings = get_settings()
+    problem: str | None = find_reason_not_to_serve(settings)
+    if problem is not None:
+        print(problem, file=sys.stderr)
+        sys.exit(1)
     uvicorn.run(
         "krx_trade_scenario.api.app:create_app",
         factory=True,
         host=settings.host,
         port=settings.port,
         reload=reload,
+        # 보낸 주소는 연결의 상대 주소로만 판단한다. X-Forwarded-For 같은 머리말을 믿지 않는다.
+        proxy_headers=False,
+        ssl_certfile=str(settings.tls_cert_file) if settings.tls_enabled else None,
+        ssl_keyfile=str(settings.tls_key_file) if settings.tls_enabled else None,
     )
 
 
