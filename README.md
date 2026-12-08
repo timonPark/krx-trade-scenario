@@ -49,7 +49,7 @@ work_history/  이슈를 처리한 과정의 기록
 
 ## 저장 구조 (ERD)
 
-테이블 아홉 개와 그 관계다. **아직 설계도이고, 만들어진 테이블은 없다.** 열 이름과 타입은 각 테이블을 만드는 이슈에서 확정한다. "(M1)" 은 M1 에서 더하기로 한 것이다. 원본은 [docs/TRD.md](docs/TRD.md) 4장이고, 바뀌면 두 곳을 함께 고친다.
+테이블 아홉 개와 그 관계다. `accounts` 와 `sessions` 는 만들어졌고("만들어짐" 표시), **나머지는 아직 설계도다.** 열 이름과 타입은 각 테이블을 만드는 이슈에서 확정한다. "(M1)" 은 M1 에서 더하기로 한 것이다. 원본은 [docs/TRD.md](docs/TRD.md) 4장이고, 바뀌면 두 곳을 함께 고친다.
 
 ```mermaid
 erDiagram
@@ -63,10 +63,10 @@ erDiagram
     strategies ||--o{ minute_checks : "1분 확인"
 
     accounts {
-        bigint id PK
-        text login_id UK "아이디"
-        text password_hash "Argon2id 해시"
-        text role "user 또는 admin"
+        bigint id PK "만들어짐 (#5)"
+        varchar64 login_id UK "아이디"
+        varchar256 password_hash "Argon2id 해시"
+        varchar16 role "user 또는 admin"
         boolean suspended "정지 여부"
         int failed_logins "틀린 횟수 (M1)"
         timestamptz locked_until "잠금이 풀리는 시각 (M1)"
@@ -83,7 +83,7 @@ erDiagram
         timestamptz ip_checked_at "마지막 IP 확인 시각 (M1)"
     }
     sessions {
-        text id PK "세션 (M1)"
+        varchar64 id PK "쿠키 토큰의 HMAC 값. 만들어짐 (#5)"
         bigint account_id FK
         timestamptz expires_at "로그인한 때부터 12시간"
     }

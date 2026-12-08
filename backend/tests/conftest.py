@@ -1,14 +1,132 @@
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 
 import pytest
+from alembic import command
+from alembic.config import Config
+from fastapi.testclient import TestClient
+from httpx import Response
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import Engine, make_url
+from sqlalchemy.orm import Session
 
-from krx_trade_scenario.config import Settings, get_settings
+from krx_trade_scenario.accounts.models import AccountRow
+from krx_trade_scenario.accounts.passwords import hash_password
+from krx_trade_scenario.api.app import create_app
+from krx_trade_scenario.config import REPO_ROOT, Settings, get_settings
+from krx_trade_scenario.db import get_engine, open_db_session
+
+TEST_DATABASE: str = "krx_trade_scenario_test"
+TEST_SESSION_SECRET: str = "test-only-session-secret-0123456789abcdef"
+TEST_PASSWORD: str = "테스트-비밀번호-1234"
+
+
+def build_test_database_url() -> str:
+    """개발용 저장소와 같은 서버의, 테스트 전용 데이터베이스 주소. 주소 뒤의 매개변수는 버린다."""
+    url = make_url(Settings(_env_file=None).database_url)
+    return url.set(database=TEST_DATABASE, query={}).render_as_string(hide_password=False)
+
+
+def clear_cached_settings() -> None:
+    if get_engine.cache_info().currsize:
+        get_engine().dispose()
+    get_settings.cache_clear()
+    get_engine.cache_clear()
 
 
 @pytest.fixture(autouse=True)
-def ignore_local_env_file(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """테스트는 저장소 루트의 .env 를 읽지 않는다. 사용자의 설정에 따라 결과가 바뀌지 않게 한다."""
+def isolate_settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """모든 테스트는 저장소 루트의 .env 를 읽지 않는다.
+
+    저장소는 늘 테스트 전용 데이터베이스를 가리킨다.
+    """
     monkeypatch.setitem(Settings.model_config, "env_file", None)
-    get_settings.cache_clear()
+    monkeypatch.setenv("KRX_SESSION_SECRET", TEST_SESSION_SECRET)
+    monkeypatch.setenv("KRX_DATABASE_URL", build_test_database_url())
+    clear_cached_settings()
     yield
+    clear_cached_settings()
+
+
+def create_test_database_if_missing(url: str) -> None:
+    admin: Engine = create_engine(
+        make_url(url).set(database="postgres"), isolation_level="AUTOCOMMIT"
+    )
+    with admin.connect() as connection:
+        exists: object = connection.execute(
+            text("SELECT 1 FROM pg_database WHERE datname = :name"), {"name": TEST_DATABASE}
+        ).scalar()
+        if not exists:
+            connection.execute(text(f'CREATE DATABASE "{TEST_DATABASE}"'))
+    admin.dispose()
+
+
+@pytest.fixture(scope="session")
+def migrated_test_database() -> None:
+    url: str = build_test_database_url()
+    create_test_database_if_missing(url)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("KRX_DATABASE_URL", url)
+        get_settings.cache_clear()
+        command.upgrade(Config(str(REPO_ROOT / "backend" / "alembic.ini")), "head")
     get_settings.cache_clear()
+
+
+def empty_test_tables(session: Session) -> None:
+    """지금 붙은 데이터베이스가 테스트 전용인지 확인한 뒤에만 표를 비운다."""
+    connected: object = session.execute(text("SELECT current_database()")).scalar()
+    assert connected == TEST_DATABASE, f"테스트가 {connected} 에 붙었다. 비우지 않는다."
+    session.execute(text("TRUNCATE accounts, sessions RESTART IDENTITY CASCADE"))
+    session.commit()
+
+
+@pytest.fixture
+def db(migrated_test_database: None) -> Iterator[Session]:
+    """비워 둔 테스트 전용 데이터베이스. 앱도 이 데이터베이스를 쓴다."""
+    with open_db_session() as session:
+        empty_test_tables(session)
+        yield session
+
+
+@pytest.fixture
+def make_account(db: Session) -> Callable[..., AccountRow]:
+    """계정을 저장소에 바로 만든다. 비밀번호를 주지 않으면 TEST_PASSWORD."""
+
+    def create(
+        login_id: str, role: str = "user", suspended: bool = False, password: str = TEST_PASSWORD
+    ) -> AccountRow:
+        row: AccountRow = AccountRow(
+            login_id=login_id, password_hash=hash_password(password), role=role, suspended=suspended
+        )
+        db.add(row)
+        db.commit()
+        return row
+
+    return create
+
+
+def new_client() -> TestClient:
+    """같은 네트워크(127.0.0.1)에서 보내는 요청 도구. 쿠키를 따로 갖는다."""
+    return TestClient(create_app(), client=("127.0.0.1", 50000))
+
+
+@pytest.fixture
+def client(db: Session) -> TestClient:
+    return new_client()
+
+
+@pytest.fixture
+def logged_in(db: Session, make_account: Callable[..., AccountRow]) -> Callable[..., TestClient]:
+    """계정을 만들고 로그인한 요청 도구를 돌려준다. 부를 때마다 쿠키가 따로인 새 도구다."""
+
+    def log_in(
+        login_id: str = "jiho", role: str = "user", password: str = TEST_PASSWORD
+    ) -> TestClient:
+        make_account(login_id, role=role, password=password)
+        client: TestClient = new_client()
+        response: Response = client.post(
+            "/api/auth/login", json={"login_id": login_id, "password": password}
+        )
+        assert response.status_code == 200
+        return client
+
+    return log_in

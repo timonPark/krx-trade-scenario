@@ -3,6 +3,7 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
+from krx_trade_scenario.accounts import models as _account_models  # noqa: F401  테이블을 metadata 에 올린다
 from krx_trade_scenario.config import get_settings
 from krx_trade_scenario.db import Base
 
