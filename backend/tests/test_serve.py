@@ -169,3 +169,19 @@ def test_home_folder_in_certificate_path_is_expanded(
     cli.main(["serve"])
 
     assert started["ssl_certfile"] == str(tmp_path / "cert.pem")
+
+
+@pytest.mark.parametrize("secret", [None, "", "too-short-secret"])
+def test_missing_or_short_session_secret_refuses(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    started: dict[str, Any],
+    secret: str | None,
+) -> None:
+    if secret is None:
+        monkeypatch.delenv("KRX_SESSION_SECRET")
+    else:
+        monkeypatch.setenv("KRX_SESSION_SECRET", secret)
+    set_env_and_reload_settings(monkeypatch, KRX_HOST="127.0.0.1")
+
+    assert "KRX_SESSION_SECRET" in refuse_to_serve(capsys, started)

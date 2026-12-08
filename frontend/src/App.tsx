@@ -1,25 +1,35 @@
-import { useEffect, useState } from 'react'
-import { getHealth, type Health } from './api'
+import { useEffect, useState, type ReactElement } from 'react'
+import AppShell from './AppShell'
+import LoginScreen from './LoginScreen'
+import { fetchMe, logOut, type LoggedInAccount } from './auth'
 
-type ServerState = { kind: 'loading' } | { kind: 'ok'; health: Health } | { kind: 'error'; message: string }
+type AuthState =
+  | { kind: 'checking' }
+  | { kind: 'out' }
+  | { kind: 'in'; account: LoggedInAccount; logOutError: string | null }
+  | { kind: 'error'; message: string }
 
-export default function App() {
-  const [server, setServer] = useState<ServerState>({ kind: 'loading' })
+export default function App(): ReactElement {
+  const [auth, setAuth] = useState<AuthState>({ kind: 'checking' })
 
   useEffect(() => {
-    getHealth()
-      .then((health) => setServer({ kind: 'ok', health }))
-      .catch((error: Error) => setServer({ kind: 'error', message: error.message }))
+    fetchMe()
+      .then((account) => setAuth(account ? { kind: 'in', account, logOutError: null } : { kind: 'out' }))
+      .catch((error: Error) => setAuth({ kind: 'error', message: error.message }))
   }, [])
 
-  return (
-    <main>
-      <h1>krx·trade scenario</h1>
-      {server.kind === 'loading' && <p>서버를 확인하고 있습니다…</p>}
-      {server.kind === 'ok' && (
-        <p>서버에 연결되었습니다. {server.health.dry_run ? '시험 모드입니다. 주문은 나가지 않습니다.' : '실제 주문 모드입니다.'}</p>
-      )}
-      {server.kind === 'error' && <p role="alert">서버에 연결하지 못했습니다. ({server.message})</p>}
-    </main>
-  )
+  function handleLogOut(account: LoggedInAccount): void {
+    logOut()
+      .then(() => setAuth({ kind: 'out' }))
+      .catch((error: Error) => setAuth({ kind: 'in', account, logOutError: error.message }))
+  }
+
+  return renderScreen(auth, setAuth, handleLogOut)
+}
+
+function renderScreen(auth: AuthState, setAuth: (state: AuthState) => void, onLogOut: (account: LoggedInAccount) => void): ReactElement {
+  if (auth.kind === 'checking') return <p className="center">확인하고 있습니다…</p>
+  if (auth.kind === 'error') return <p className="center" role="alert">서버에 연결하지 못했습니다. ({auth.message})</p>
+  if (auth.kind === 'out') return <LoginScreen onLoggedIn={(account) => setAuth({ kind: 'in', account, logOutError: null })} />
+  return <AppShell account={auth.account} logOutError={auth.logOutError} onLogOut={() => onLogOut(auth.account)} />
 }

@@ -1,15 +1,19 @@
 """명령줄 진입점: `uv run krx-trade-scenario <명령>`."""
 
 import argparse
+import getpass
 import json
 import sys
 from ipaddress import ip_address
 from pathlib import Path
 
 import uvicorn
+from sqlalchemy.exc import OperationalError
 
+from krx_trade_scenario.accounts.service import Account, AccountInputError, create_account
 from krx_trade_scenario.api.app import create_app
-from krx_trade_scenario.config import Settings, get_settings
+from krx_trade_scenario.config import MIN_SESSION_SECRET_LENGTH, Settings, get_settings
+from krx_trade_scenario.db import open_db_session
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -18,6 +22,7 @@ def build_parser() -> argparse.ArgumentParser:
     serve = sub.add_parser("serve", help="웹 서버를 띄운다")
     serve.add_argument("--reload", action="store_true", help="코드가 바뀌면 다시 시작한다 (개발용)")
     sub.add_parser("openapi", help="OpenAPI 문서를 JSON 으로 출력한다 (서버를 띄우지 않는다)")
+    sub.add_parser("create-admin", help="관리자 계정을 만든다 (아이디와 비밀번호를 묻는다)")
     return parser
 
 
@@ -48,9 +53,21 @@ def find_reason_not_to_serve(settings: Settings) -> str | None:
     return None
 
 
+def find_session_secret_problem(settings: Settings) -> str | None:
+    """세션 열쇠가 없거나 짧아 서버를 띄우면 안 되는 사유. 문제가 없으면 None."""
+    if settings.usable_session_secret is None:
+        return (
+            f"KRX_SESSION_SECRET 을 {MIN_SESSION_SECRET_LENGTH}자 이상으로 설정하세요 "
+            "(만드는 방법은 .env.example)."
+        )
+    return None
+
+
 def serve(reload: bool) -> None:
     settings: Settings = get_settings()
-    problem: str | None = find_reason_not_to_serve(settings)
+    problem: str | None = find_session_secret_problem(settings) or find_reason_not_to_serve(
+        settings
+    )
     if problem is not None:
         print(problem, file=sys.stderr)
         sys.exit(1)
@@ -71,9 +88,37 @@ def print_openapi() -> None:
     print(json.dumps(create_app().openapi(), ensure_ascii=False, indent=2, sort_keys=True))
 
 
+def ask_new_password() -> str:
+    first: str = getpass.getpass("비밀번호 (화면에 보이지 않음): ")
+    second: str = getpass.getpass("비밀번호 한 번 더: ")
+    if first != second:
+        raise AccountInputError("두 비밀번호가 같지 않습니다.")
+    return first
+
+
+def create_admin() -> None:
+    login_id: str = input("관리자 아이디: ")
+    try:
+        password: str = ask_new_password()
+        with open_db_session() as db:
+            account: Account = create_account(db, login_id, password, role="admin")
+    except AccountInputError as error:
+        print(error, file=sys.stderr)
+        sys.exit(1)
+    except OperationalError:
+        print(
+            "저장소에 연결하지 못했습니다. 저장소를 켜고(docker compose up -d) 다시 하세요.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+    print(f"관리자 계정을 만들었습니다: {account.login_id}")
+
+
 def main(argv: list[str] | None = None) -> None:
     args: argparse.Namespace = build_parser().parse_args(argv)
     if args.command == "serve":
         serve(args.reload)
     elif args.command == "openapi":
         print_openapi()
+    elif args.command == "create-admin":
+        create_admin()

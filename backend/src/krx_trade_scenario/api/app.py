@@ -2,10 +2,12 @@
 
 from pathlib import Path
 
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from krx_trade_scenario.api import auth
 from krx_trade_scenario.api.access import SameNetworkOnly
 from krx_trade_scenario.config import get_settings
 
@@ -24,9 +26,18 @@ def health() -> Health:
     return Health(status="ok", dry_run=get_settings().dry_run)
 
 
+async def answer_refusal(request: Request, error: Exception) -> JSONResponse:
+    """거절(Refused)을 `{ reason }` 본문으로 바꾼다. 이 처리기는 Refused 에만 걸린다."""
+    if not isinstance(error, auth.Refused):
+        raise error
+    return JSONResponse({"reason": error.reason}, status_code=error.status_code)
+
+
 def create_app() -> FastAPI:
     app = FastAPI(title="krx-trade-scenario")
     app.include_router(router)
+    app.include_router(auth.router)
+    app.add_exception_handler(auth.Refused, answer_refusal)
     app.add_middleware(SameNetworkOnly)
 
     # 빌드한 화면이 있으면 같은 주소에서 내준다. 개발 중에는 Vite 개발 서버를 쓴다.
