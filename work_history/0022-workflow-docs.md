@@ -7,12 +7,13 @@
 | 이슈 카테고리 | DOCS |
 | 시작 시간 | 2026-12-08 17:52 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/28 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
+| 2026-12-08 17:54 | after 3. PR 확인 대기 (사용자가 PR 을 확인하고 의견을 주기를 기다림) | |
 
 ## 이력
 
@@ -75,3 +76,11 @@ DOCS 기록은 없다. 고칠 내용의 출처는 `0002-api-types.md`, `0003-tos
 ### 2026-12-08 17:54 after 1. 테스트·검사 통과
 
 문서만 바뀌었지만 모두 돌렸다. `uv run pytest` → 75 passed, `ruff check` · `ruff format --check` 통과, `npm test` → 12 passed, `npm run lint`, `npm run build`, `npm run check:api` 통과.
+
+### 2026-12-08 17:54 after 2. 커밋 · 푸시 · PR
+
+`issue/22-workflow-docs` 에 커밋해 푸시했다. PR: https://github.com/timonPark/krx-trade-scenario/pull/28
+
+### 2026-12-08 17:54 after 3. PR 확인
+
+PR 주소를 사용자에게 알리고 멈췄다.
