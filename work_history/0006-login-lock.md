@@ -6,7 +6,7 @@
 | 브랜치 | issue/6-login-lock |
 | 이슈 카테고리 | FEAT |
 | 시작 시간 | 2026-12-09 17:33 |
-| 완료 시간 | |
+| 완료 시간 | 2026-12-09 17:44 |
 | PR | https://github.com/timonPark/krx-trade-scenario/pull/30 |
 
 ## 중단
@@ -135,3 +135,19 @@ PR 주소를 사용자에게 알리고 멈췄다.
 ### 2026-12-09 17:44 after 4. 추가 작업 또는 머지
 
 사용자가 "머지하세요"라고 했다. 추가 의견 없음. squash 머지한다.
+
+### 2026-12-09 17:44 after 5. 회고
+
+1. 도구: "일부러 깨뜨려 확인"하는 방법이 문서에 없다
+   - 겪은 일: FEAT 5 에서 `FOR UPDATE` 를 지워 본 뒤 `git checkout` 으로 되돌리려 했는데, 커밋하지 않은 리뷰 반영분까지 지우는 명령이라 권한 검사에 막혔다. 파일을 scratchpad 에 복사해 두고 바꾼 뒤 복사본으로 되돌리는 방법으로 바꿨다. #26 에서도 같은 확인을 했다.
+   - 고칠 곳: `docs/issue-workflow/categories.md` FEAT 1 에 "테스트가 그 동작을 지키는지는 구현의 핵심 줄을 잠시 바꿔 실패를 본다. 되돌릴 때는 git 이 아니라 미리 복사해 둔 파일로 되돌린다"를 적는다.
+2. 정보: 개발용 저장소가 최신이 아니면 마이그레이션을 만들 수 없다는 안내가 없다
+   - 겪은 일: FEAT 1 에서 `alembic revision --autogenerate` 가 "Target database is not up to date" 로 멈췄다. 개발용 저장소에 #5 마이그레이션이 올라가 있지 않았다.
+   - 고칠 곳: `backend/README.md` 명령 블록에 `uv run alembic revision --autogenerate -m "<이름>"  # 개발용 저장소가 head 여야 한다` 를 더한다.
+3. 정보: 앱에 시험용 경로를 붙이면 화면 mount 뒤에 붙어 405 가 난다
+   - 겪은 일: FEAT 1 에서 현재 비밀번호 경로 테스트가 405 로 실패했고, 원인이 `create_app` 이 "/" 에 빌드한 화면을 붙이는 것임을 찾는 데 한 번 더 돌렸다. #8, #9 도 같은 일을 겪을 수 있다.
+   - 고칠 곳: `backend/tests/conftest.py` 에 시험용 경로를 맨 앞에 붙이는 도우미를 두거나, `create_app` 의 주석에 "화면 mount 는 마지막이어야 한다"를 적는다.
+
+### 2026-12-09 17:44 after 6. 최종 기록
+
+결과: 로그인 잠금(5번 연속 실패 → 10분, 423 `{ reason: "locked", retry_after_seconds }`, 화면 안내)을 만들었다. 로그인과 현재 비밀번호가 한 횟수를 쓰고 행 잠금으로 동시 시도를 막는다. PR #30 squash 머지(`56ec4bb`). 이슈의 완료 기준 아홉 개 모두 테스트로 채움. 개발용 저장소에도 `alembic upgrade head` 를 돌렸다.
