@@ -27,6 +27,21 @@
 - **시각은 명령으로 얻는다.** `date '+%Y-%m-%d %H:%M'` 의 출력을 그대로 적는다.
 - **중단은 모두 적는다.** 사용자를 기다리는 것(버그 재현 대기, 완료 확인 대기, PR 확인 대기, 질문의 답 대기)과 그 밖의 이유로 멈춘 것을 중단 표에 한 줄씩 적는다. 다시 시작할 때 그 줄의 재개 시간을 채운다.
 
+## 고치는 명령
+
+기록을 만든 뒤에는 `scripts/work_history.py` 로 고친다. 이슈 번호로 파일을 찾고, 시각은 지금 시각을 넣는다.
+
+```bash
+python3 scripts/work_history.py append <번호> "<구간 단계. 이름>" <본문 파일 또는 ->   # 이력 맨 아래에 항목을 덧붙인다
+python3 scripts/work_history.py pause  <번호> "<사유>"                                # 중단 표에 줄을 더한다
+python3 scripts/work_history.py resume <번호>                                         # 재개 시간이 빈 마지막 중단 줄을 채운다
+python3 scripts/work_history.py set    <번호> "<이슈 카테고리 | 완료 시간 | PR>" <값>    # 머리말의 빈 칸을 채운다
+```
+
+- 표는 `## 중단` 절 안에서만 고친다. 이력 안의 다른 표(리뷰 검증 표 등)는 건드리지 않는다.
+- `set` 은 이미 채워진 칸을 바꾸지 않고 실패한다. `append` 는 앞의 이력을 바꾸지 않는다.
+- 본문을 `-` 로 주면 표준 입력에서 읽는다: `python3 scripts/work_history.py append 7 "after 1. 테스트·검사 통과" - <<'EOF'`
+
 ## 양식
 
 ```markdown
