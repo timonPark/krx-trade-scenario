@@ -6,7 +6,7 @@
 | 브랜치 | issue/26-screen-tests |
 | 이슈 카테고리 | CHORE |
 | 시작 시간 | 2026-12-09 15:06 |
-| 완료 시간 | |
+| 완료 시간 | 2026-12-09 15:10 |
 | PR | https://github.com/timonPark/krx-trade-scenario/pull/29 |
 
 ## 중단
@@ -100,3 +100,22 @@ PR 주소를 사용자에게 알리고 멈췄다.
 ### 2026-12-09 15:10 after 4. 추가 작업 또는 머지
 
 사용자가 "머지해"라고 했다. 추가 의견 없음. squash 머지한다.
+
+### 2026-12-09 15:10 after 5. 회고
+
+1. 정보: "실행과 검사" 명령 앞에 저장소(Docker)를 띄우는 줄이 없다
+   - 겪은 일: after 1 에서 `uv run pytest` 가 26 errors 를 냈다. 원인은 Docker 가 꺼져 54320 에 연결하지 못한 것이었고, 출력의 오류 줄을 따로 찾아 확인했다.
+   - 고칠 곳: `CLAUDE.md` "실행과 검사" 의 명령 블록 맨 앞에 `docker compose up -d` (Docker 가 꺼져 있으면 먼저 켠다)를 적는다.
+2. 자동 검사: 화면 테스트 파일이 타입 검사를 받지 않는다
+   - 겪은 일: CHORE 1 에서 `npm run build` 의 `tsc -b` 가 `tsconfig.app.json` 의 `include: ["src"]` 만 보는 것을 알았다. `tests/` 의 타입 오류는 어느 검사도 잡지 않는다.
+   - 고칠 곳: `frontend/tsconfig` 에 `tests/` 를 포함하는 설정을 더하거나 `npm test` 에 `vitest --typecheck` 를 건다.
+3. 안내 문서: PR 본문의 절 이름이 두 곳에서 다르다
+   - 겪은 일: after 2 에서 `pr` 스킬의 양식(Summary, Evidence, Merge Danger)과 워크플로우 README 의 절(바뀐 내용, 작동한다는 증거, 지금 머지하면 생기는 위험)이 달라, 워크플로우의 절 이름에 스킬의 내용 모양을 넣어 합쳤다.
+   - 고칠 곳: `docs/issue-workflow/README.md` after 의 PR 본문 설명에 "pr 스킬의 모양(그림, 이전/이후, 되돌릴 수 있는가·영향 범위)을 이 세 절 안에 쓴다"를 적는다.
+4. 도구: `gh issue view <번호> --comments` 가 아무것도 출력하지 않았다
+   - 겪은 일: before 2 에서 위 명령이 빈 출력이었고 `--json title,body,labels,milestone,comments` 로 다시 읽었다.
+   - 고칠 곳: `docs/issue-workflow/README.md` before 2 의 명령을 `gh issue view <번호> --json title,body,labels,milestone,comments` 로 바꾼다.
+
+### 2026-12-09 15:10 after 6. 최종 기록
+
+결과: 화면 테스트 도구(Testing Library, jsdom)를 넣고 #5 의 로그인 화면 여섯 동작을 `frontend/tests/App.test.tsx` 로 옮겼다. TRD 2장과 categories.md FEAT 에 방법을 적었다. PR #29 squash 머지(`cc6336b`). 완료 기준 셋 모두 채움.
