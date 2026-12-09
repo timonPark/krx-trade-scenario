@@ -39,6 +39,13 @@ class Refusal(BaseModel):
     reason: str
 
 
+class Locked(BaseModel):
+    """잠긴 계정의 423 본문. reason 은 늘 "locked" 다."""
+
+    reason: str
+    retry_after_seconds: int
+
+
 class Refused(Exception):
     """요청을 거절한다. 앱이 `{ reason }` 본문과 상태 코드로 바꿔 돌려준다."""
 
@@ -81,7 +88,7 @@ def set_session_cookie(response: Response, token: str) -> None:
 
 @router.post(
     "/login",
-    responses={401: {"model": Refusal}, 403: {"model": Refusal}},
+    responses={401: {"model": Refusal}, 403: {"model": Refusal}, 423: {"model": Locked}},
 )
 def login(
     body: LoginRequest, response: Response, db: Annotated[Session, Depends(get_db)]

@@ -95,3 +95,13 @@ test('로그아웃이 실패하면 안내가 보이고 메뉴 화면에 남는�
   expect((await screen.findByRole('alert')).textContent).toBe('로그아웃하지 못했습니다. (서버 응답 500)')
   expect(screen.getByRole('button', { name: '전략' })).toBeTruthy()
 })
+
+test('잠긴 계정으로 로그인하면 남은 시간이 분 단위로 보인다', async (): Promise<void> => {
+  serve({ 'GET /api/auth/me': NOT_LOGGED_IN, 'POST /api/auth/login': { status: 423, body: { reason: 'locked', retry_after_seconds: 541 } } })
+  render(<App />)
+
+  await logInAs(userEvent.setup(), 'jiho', 'pw')
+
+  expect((await screen.findByRole('alert')).textContent).toBe('로그인이 잠겼습니다. 10분 뒤에 다시 시도해 주세요')
+  expect(screen.queryByRole('button', { name: '전략' })).toBeNull()
+})

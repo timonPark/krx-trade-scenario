@@ -4,6 +4,7 @@ import type { components } from './api-types.gen'
 export type LoggedInAccount = components['schemas']['LoggedInAccount']
 type LoginRequest = components['schemas']['LoginRequest']
 type Refusal = components['schemas']['Refusal']
+type Locked = components['schemas']['Locked']
 export type LoginResult = { kind: 'ok'; account: LoggedInAccount } | { kind: 'refused'; message: string }
 
 const REFUSAL_MESSAGES: Record<string, string> = {
@@ -11,8 +12,14 @@ const REFUSAL_MESSAGES: Record<string, string> = {
   suspended: '정지된 계정입니다',
 }
 
+function lockedMessage(body: Locked): string {
+  const minutes: number = Math.ceil(body.retry_after_seconds / 60)
+  return `로그인이 잠겼습니다. ${minutes}분 뒤에 다시 시도해 주세요`
+}
+
 async function refusalMessage(response: Response): Promise<string> {
-  const body: Refusal | null = await response.json().catch(() => null)
+  const body: Refusal | Locked | null = await response.json().catch(() => null)
+  if (body?.reason === 'locked' && 'retry_after_seconds' in body) return lockedMessage(body)
   return REFUSAL_MESSAGES[body?.reason ?? ''] ?? `서버 응답 ${response.status}`
 }
 

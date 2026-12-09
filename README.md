@@ -68,8 +68,8 @@ erDiagram
         varchar256 password_hash "Argon2id 해시"
         varchar16 role "user 또는 admin"
         boolean suspended "정지 여부"
-        int failed_logins "틀린 횟수 (M1)"
-        timestamptz locked_until "잠금이 풀리는 시각 (M1)"
+        int failed_logins "연속으로 틀린 횟수. 만들어짐 (#6)"
+        timestamptz locked_until "잠금이 풀리는 시각. 만들어짐 (#6)"
     }
     account_secrets {
         bigint account_id PK,FK
