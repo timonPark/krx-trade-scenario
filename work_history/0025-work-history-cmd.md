@@ -6,7 +6,7 @@
 | 브랜치 | issue/25-work-history-cmd |
 | 이슈 카테고리 | CHORE |
 | 시작 시간 | 2026-12-09 18:10 |
-| 완료 시간 | |
+| 완료 시간 | 2026-12-09 18:29 |
 | PR | https://github.com/timonPark/krx-trade-scenario/pull/37 |
 
 ## 중단
@@ -95,3 +95,15 @@ PR 주소를 사용자에게 알리고 멈췄다.
 ### 2026-12-09 18:29 after 4. 추가 작업 또는 머지
 
 사용자가 "네 머지해주세요"라고 했다. 추가 의견 없음. squash 머지한다.
+
+### 2026-12-09 18:29 after 5. 회고
+
+1. 자동 검사: 저장소 루트의 `scripts/` 에 있는 파이썬 파일을 검사 명령이 보지 않는다
+   - 겪은 일: CHORE 1 에서 `scripts/work_history.py` 가 `cd backend && uv run ruff check .` 와 줄 수 검사 밖이라, 두 검사를 경로를 붙여 따로 돌렸다. 다음에 이 파일을 고치는 이슈는 검사 없이 지나갈 수 있다.
+   - 고칠 곳: `CLAUDE.md` "실행과 검사" 와 `README.md` 의 백엔드 줄에 `uv run ruff check . ../scripts`, `uv run ruff format --check . ../scripts`, `uv run python scripts/check_function_length.py src tests scripts ../scripts` 로 루트 `scripts/` 를 더한다 (또는 `check_function_length.py` 의 기본 폴더에 `../scripts` 를 더한다).
+
+참고: after 4 에서 푸시 뒤 3초를 기다리고 머지하니 처음에 머지됐다. #27 회고의 제안("Base branch was modified" 면 몇 초 뒤 다시)을 뒷받침한다.
+
+### 2026-12-09 18:29 after 6. 최종 기록
+
+결과: `scripts/work_history.py` (append, pause, resume, set) 와 테스트 9개, 두 README 의 사용법. PR #37 squash 머지(`ff6d90e`). 완료 기준 네 개 모두 채움. 이 기록 파일의 before 6 이후는 모두 이 명령으로 썼다.
