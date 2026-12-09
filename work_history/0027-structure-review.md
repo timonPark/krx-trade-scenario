@@ -6,7 +6,7 @@
 | 브랜치 | issue/27-structure-review |
 | 이슈 카테고리 | DOCS |
 | 시작 시간 | 2026-12-09 18:03 |
-| 완료 시간 | |
+| 완료 시간 | 2026-12-09 18:09 |
 | PR | https://github.com/timonPark/krx-trade-scenario/pull/36 |
 
 ## 중단
@@ -112,3 +112,13 @@ PR 주소를 사용자에게 알리고 멈췄다. `/structure` 명령은 새 대
 ### 2026-12-09 18:09 after 4. 추가 작업 또는 머지
 
 사용자가 "네 머지해주세요"라고 했다. 추가 의견 없음. `/structure` 를 새 대화에서 불러 봤는지는 듣지 못했다(확인하지 못한 채로 머지). squash 머지한다.
+
+### 2026-12-09 18:09 after 5. 회고
+
+1. 워크플로우: 푸시 바로 뒤의 머지가 "Base branch was modified" 로 실패한다
+   - 겪은 일: after 4 에서 재개 기록을 푸시하자마자 `gh pr merge 36 --squash` 가 "GraphQL: Base branch was modified" 로 실패했고, 3초 뒤 같은 명령으로 머지됐다. #32 의 after 4 에서도 똑같이 겪었다 (`0032-workflow-docs.md` 회고에서는 한 번뿐이라 제안하지 않았다). 두 번 모두 푸시 직후였다.
+   - 고칠 곳: `docs/issue-workflow/README.md` after 4 의 "하는 일"에 "머지가 `Base branch was modified` 로 실패하면 몇 초 뒤 같은 명령을 한 번 다시 돌린다"를 더한다.
+
+### 2026-12-09 18:09 after 6. 최종 기록
+
+결과: 세 번째 프로세스 "구조 점검"(`docs/issue-workflow/structure-review.md`, `/structure`)을 만들고 CLAUDE.md, 워크플로우 README, README.md 에 같은 문장으로 넣었다. 새 서브에이전트의 시험 수행에서 나온 모호한 곳 아홉을 반영했다. PR #36 squash 머지(`0c59495`). 확인하지 못한 것: `/structure` 명령을 새 대화에서 부르는 것.
