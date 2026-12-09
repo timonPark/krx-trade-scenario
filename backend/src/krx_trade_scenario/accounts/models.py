@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, String
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from krx_trade_scenario.db import Base
@@ -16,6 +16,9 @@ class AccountRow(Base):
     password_hash: Mapped[str] = mapped_column(String(256))
     role: Mapped[str] = mapped_column(String(16))
     suspended: Mapped[bool] = mapped_column(Boolean, default=False)
+    # 잠기기 전까지 연속으로 틀린 횟수. 잠글 때와 맞혔을 때 0 으로 돌아간다.
+    failed_logins: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
 
 
 class SessionRow(Base):

@@ -88,6 +88,16 @@ export interface components {
             /** Status */
             status: string;
         };
+        /**
+         * Locked
+         * @description 잠긴 계정의 423 본문. reason 은 늘 "locked" 다.
+         */
+        Locked: {
+            /** Reason */
+            reason: string;
+            /** Retry After Seconds */
+            retry_after_seconds: number;
+        };
         /** LoggedInAccount */
         LoggedInAccount: {
             /** Id */
@@ -184,6 +194,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Locked */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Locked"];
                 };
             };
         };

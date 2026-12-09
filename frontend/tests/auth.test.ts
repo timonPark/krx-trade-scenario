@@ -76,3 +76,17 @@ test('logOut 은 서버가 실패하면 던진다', async () => {
 
   await expect(logOut()).rejects.toThrow('서버 응답 500')
 })
+
+test('logIn 은 잠긴 계정이면 남은 시간을 분으로 올려 알린다', async (): Promise<void> => {
+  answer(423, { reason: 'locked', retry_after_seconds: 600 })
+  expect(await logIn('jiho', 'pw')).toEqual({ kind: 'refused', message: '로그인이 잠겼습니다. 10분 뒤에 다시 시도해 주세요' })
+
+  answer(423, { reason: 'locked', retry_after_seconds: 1 })
+  expect(await logIn('jiho', 'pw')).toEqual({ kind: 'refused', message: '로그인이 잠겼습니다. 1분 뒤에 다시 시도해 주세요' })
+})
+
+test('logIn 은 거절 본문이 객체가 아니어도 상태 코드로 알린다', async (): Promise<void> => {
+  answer(423, 'locked')
+
+  expect(await logIn('jiho', 'pw')).toEqual({ kind: 'refused', message: '서버 응답 423' })
+})

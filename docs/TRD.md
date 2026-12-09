@@ -86,7 +86,7 @@ prototype/
 
 ### 관계 (ERD)
 
-`accounts` 와 `sessions` 는 #5 에서 만들어 열이 확정됐다 ("만들어짐" 표시). 나머지는 위 표를 관계로 그린 설계이고, 열 이름과 타입은 각 테이블을 만드는 이슈에서 확정한 뒤 이 그림에 반영한다. 같은 그림이 `README.md` 에도 있으므로 함께 고친다. `sessions` 와 `accounts` 의 잠금 열, `account_secrets` 의 IP 확인 열은 M1 에픽(#1)에서 더하기로 한 것이다.
+`accounts` 와 `sessions` 는 #5 에서 만들어 열이 확정됐다 ("만들어짐" 표시). 나머지는 위 표를 관계로 그린 설계이고, 열 이름과 타입은 각 테이블을 만드는 이슈에서 확정한 뒤 이 그림에 반영한다. 같은 그림이 `README.md` 에도 있으므로 함께 고친다. `sessions` 와 `accounts` 의 잠금 열(#6 에서 만들어짐), `account_secrets` 의 IP 확인 열은 M1 에픽(#1)에서 더하기로 한 것이다.
 
 ```mermaid
 erDiagram
@@ -105,8 +105,8 @@ erDiagram
         varchar256 password_hash "Argon2id 해시"
         varchar16 role "user 또는 admin"
         boolean suspended "정지 여부"
-        int failed_logins "틀린 횟수 (M1)"
-        timestamptz locked_until "잠금이 풀리는 시각 (M1)"
+        int failed_logins "연속으로 틀린 횟수. 만들어짐 (#6)"
+        timestamptz locked_until "잠금이 풀리는 시각. 만들어짐 (#6)"
     }
     account_secrets {
         bigint account_id PK,FK
@@ -292,6 +292,7 @@ AI 는 이 구조의 JSON 으로 전략을 내고, 서버가 스키마로 검증
 - 정지된 계정은 로그인할 수 없다. 정지 때 켜져 있던 전략은 그날 장 마감까지 돈다.
 - 서버는 이 PC 의 내부 IP 에서 HTTPS 로만 듣는다. 요청을 보낸 주소가 사설 IP 대역(또는 이 PC 자신)이 아니면 거절한다. 세션 쿠키는 Secure, HttpOnly, SameSite=Strict 로 낸다.
 - 로그인을 5번 연속 틀리면 그 계정은 10분 동안 로그인할 수 없다.
+- 로그인 잠금 (#6 에서 정함): 로그인과 현재 비밀번호(`verify_account_password`)의 틀린 시도를 계정마다 한 횟수(`accounts.failed_logins`)로 센다. 5번째에 `locked_until` 을 10분 뒤로 두고 횟수를 0 으로 돌린다. 맞히면 횟수는 0 이다. 잠긴 동안의 시도는 비밀번호를 비교하지도 세지도 않고 풀리는 시각도 밀지 않는다. 없는 아이디는 세지 않는다. 확인은 행을 `FOR UPDATE` 로 잡고 해 동시에 온 시도가 횟수를 덮어쓰지 않는다. 잠긴 계정은 로그인과 현재 비밀번호를 받는 모든 경로에서 423 `{ "reason": "locked", "retry_after_seconds": <남은 초, 올림> }` 이고(앱의 예외 처리기 하나가 바꾼다), 화면은 남은 시간을 분으로 올려 보인다. 이미 로그인한 세션은 끊지 않는다.
 - 로그인 세션 (#5 에서 정함): 쿠키 `krx_session` 에는 무작위 토큰을 담고, `sessions` 에는 `KRX_SESSION_SECRET` 으로 만든 그 토큰의 HMAC-SHA256 값만 둔다. 세션은 로그인한 때부터 12시간 뒤에 끝나고, 로그아웃하면 바로 끝나며, 서버를 다시 시작해도 남는다. `KRX_SESSION_SECRET` 은 32자 이상이어야 서버가 뜨고, 바꾸면 모든 세션이 끝난다. 로그인한 뒤 정지된 계정은 다음 요청부터 403 이다.
 - 거절한 요청의 본문은 `{ "reason": "<사유>" }` 이다. 화면은 사유로 안내 문구를 고른다.
 - 로그인 없이 부를 수 있는 API 는 `/api/health`, `/api/auth/login`, `/api/auth/logout` 뿐이다. 그 밖의 `/api` 경로가 로그인을 요구하지 않으면 테스트가 실패한다.
