@@ -6,7 +6,7 @@
 
 ## 전체에 걸리는 규칙
 
-- **기록**: 단계가 끝날 때마다 그 이슈의 `work_history` 기록에 이력을 덧붙인 뒤 다음 단계로 간다. 양식은 [work_history/README.md](../../work_history/README.md).
+- **기록**: 단계가 끝날 때마다 그 이슈의 `work_history` 기록에 이력을 덧붙인 뒤 다음 단계로 간다. 양식은 [work_history/README.md](../../work_history/README.md). 기록을 만든 뒤 고치는 일(이력 덧붙이기, 중단 줄, 재개 시간, 머리말 칸)은 `python3 scripts/work_history.py` 로 한다. 일회용 코드로 고치지 않는다.
 - **멈추는 지점**: 아래 네 곳에서 멈추고 사용자를 기다린다. 그 밖의 구간은 이어서 진행한다.
   - 브레인스토밍에서 사용자만 정할 수 있는 것이 나왔을 때
   - `FIX` 의 버그 재현 대기
