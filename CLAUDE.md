@@ -147,7 +147,7 @@ after (공통)   테스트·검사 통과 → 커밋·푸시·PR → 사용자�
 작업은 아래가 모두 통과해야 끝난 것이다.
 
 ```bash
-cd backend  && uv run pytest && uv run ruff check . && uv run ruff format --check .
+cd backend  && uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run python scripts/check_function_length.py
 cd frontend && npm test && npm run lint && npm run build && npm run check:api
 ```
 

@@ -173,7 +173,7 @@ npm run dev                                   # http://127.0.0.1:8201
 ## 검사
 
 ```bash
-cd backend  && uv run pytest && uv run ruff check . && uv run ruff format --check .
+cd backend  && uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run python scripts/check_function_length.py
 cd frontend && npm test && npm run lint && npm run build && npm run check:api
 ```
 

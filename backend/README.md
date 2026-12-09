@@ -8,7 +8,8 @@ uv run alembic upgrade head          # 저장소가 떠 있어야 한다 (루트
 uv run krx-trade-scenario create-admin  # 처음 한 번: 관리자 계정을 만든다 (아이디와 비밀번호를 묻는다)
 uv run krx-trade-scenario serve --reload
 uv run pytest
-uv run ruff check . && uv run ruff format --check .
+uv run ruff check . && uv run ruff format --check .   # 타입 표기(ANN) 포함
+uv run python scripts/check_function_length.py         # 함수 하나 20줄 이내 (빈 줄, 주석, docstring 제외)
 ```
 
 서버를 띄우려면 `.env` 에 `KRX_SESSION_SECRET` 이 32자 이상으로 있어야 한다 (만드는 방법은 `.env.example`). 테스트는 같은 PostgreSQL 의 `krx_trade_scenario_test` 데이터베이스를 만들어 쓰고, 개발용 데이터베이스는 건드리지 않는다.

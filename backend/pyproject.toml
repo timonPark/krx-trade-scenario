@@ -37,4 +37,6 @@ line-length = 100
 src = ["src", "tests"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B"]
+# ANN: 인자와 반환값의 타입 표기 (CLAUDE.md 코드 규칙 3). Any 도 명시한 타입이므로 ANN401 은 끈다.
+select = ["E", "F", "I", "UP", "B", "ANN"]
+ignore = ["ANN401"]
