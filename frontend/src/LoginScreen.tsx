@@ -6,21 +6,16 @@ type Props = { onLoggedIn: (account: LoggedInAccount) => void }
 export default function LoginScreen({ onLoggedIn }: Props): ReactElement {
   const [loginId, setLoginId] = useState<string>('')
   const [password, setPassword] = useState<string>('')
-  const [message, setMessage] = useState<string | null>(null)
-  const [sending, setSending] = useState<boolean>(false)
+  const { message, sending, submit }: LoginSubmit = useLoginSubmit(onLoggedIn)
 
-  async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
+  function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault()
-    setSending(true)
-    const result: LoginResult = await logIn(loginId, password)
-    setSending(false)
-    if (result.kind === 'ok') onLoggedIn(result.account)
-    else setMessage(result.message)
+    void submit(loginId, password)
   }
 
   return (
     <div className="center">
-      <form className="login card" onSubmit={submit}>
+      <form className="login card" onSubmit={handleSubmit}>
         <LoginFields loginId={loginId} password={password} onLoginId={setLoginId} onPassword={setPassword} />
         {message && <div className="note danger" role="alert">{message}</div>}
         <button className="btn primary big" type="submit" disabled={sending}>로그인</button>
@@ -28,6 +23,24 @@ export default function LoginScreen({ onLoggedIn }: Props): ReactElement {
       </form>
     </div>
   )
+}
+
+type LoginSubmit = { message: string | null; sending: boolean; submit: (loginId: string, password: string) => Promise<void> }
+
+// 로그인 요청을 보내고, 거절되면 안내 문구를 남긴다.
+function useLoginSubmit(onLoggedIn: (account: LoggedInAccount) => void): LoginSubmit {
+  const [message, setMessage] = useState<string | null>(null)
+  const [sending, setSending] = useState<boolean>(false)
+
+  async function submit(loginId: string, password: string): Promise<void> {
+    setSending(true)
+    const result: LoginResult = await logIn(loginId, password)
+    setSending(false)
+    if (result.kind === 'ok') onLoggedIn(result.account)
+    else setMessage(result.message)
+  }
+
+  return { message, sending, submit }
 }
 
 type FieldsProps = { loginId: string; password: string; onLoginId: (value: string) => void; onPassword: (value: string) => void }
