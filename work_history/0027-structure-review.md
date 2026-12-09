@@ -7,12 +7,13 @@
 | 이슈 카테고리 | DOCS |
 | 시작 시간 | 2026-12-09 18:03 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/36 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
+| 2026-12-09 18:08 | after 3. PR 확인 대기 (사용자가 PR 을 확인하고 의견을 주기를 기다림. 새 대화에서 /structure 를 불러 보는 것 포함) | |
 
 ## 이력
 
@@ -99,3 +100,11 @@
 ### 2026-12-09 18:08 after 1. 테스트·검사 통과
 
 backend: `uv run pytest` → 90 passed / `ruff check` → All checks passed / `ruff format --check` → 36 files already formatted / `check_function_length.py` → 통과. frontend: `npm test` → 21 passed / `npm run lint` 통과 / `npm run build` → built / `npm run check:api` → 백엔드와 같다.
+
+### 2026-12-09 18:08 after 2. 커밋 · 푸시 · PR
+
+커밋 `213b882` 를 푸시하고 PR https://github.com/timonPark/krx-trade-scenario/pull/36 를 만들었다.
+
+### 2026-12-09 18:08 after 3. PR 확인
+
+PR 주소를 사용자에게 알리고 멈췄다. `/structure` 명령은 새 대화에서 불러 봐 달라고 했다.
