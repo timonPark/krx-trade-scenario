@@ -31,7 +31,7 @@
 | 화면 | React, Vite, TypeScript | 개발 서버 8201, 빌드 미리보기 8202. 포트가 쓰이고 있으면 옮겨 가지 않고 멈춘다 |
 | 화면 실시간 갱신 | SSE | |
 | 알림 | 텔레그램 Bot API, httpx | |
-| 테스트 | pytest, 가짜 토스 서버, time-machine. 화면은 vitest | |
+| 테스트 | pytest, 가짜 토스 서버, time-machine. 화면은 vitest, 화면 동작은 Testing Library(jsdom) | 화면 테스트는 사용자가 보는 글자로 요소를 찾고 `fetch` 를 바꿔 끼운다 (`frontend/tests/App.test.tsx`) |
 | 코드 검사 | ruff, tsc, oxlint | |
 
 ## 3. 구성 요소
