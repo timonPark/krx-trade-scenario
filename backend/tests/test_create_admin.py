@@ -6,8 +6,7 @@ from sqlalchemy.orm import Session
 
 from krx_trade_scenario import cli
 from krx_trade_scenario.accounts.models import AccountRow
-from krx_trade_scenario.config import get_settings
-from krx_trade_scenario.db import get_engine
+from tests.conftest import UseSettings
 
 
 def answer_prompts(monkeypatch: pytest.MonkeyPatch, login_id: str, *passwords: str) -> None:
@@ -86,11 +85,9 @@ def test_create_admin_refuses_too_long_login_id(
 
 
 def test_create_admin_explains_when_database_is_down(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], use_settings: UseSettings
 ) -> None:
-    monkeypatch.setenv("KRX_DATABASE_URL", "postgresql+psycopg://nobody@127.0.0.1:1/unreachable")
-    get_settings.cache_clear()
-    get_engine.cache_clear()
+    use_settings(KRX_DATABASE_URL="postgresql+psycopg://nobody@127.0.0.1:1/unreachable")
     answer_prompts(monkeypatch, "admin", "관리자-비밀번호-1", "관리자-비밀번호-1")
 
     assert "저장소에 연결하지 못했습니다" in refuse_create_admin(capsys)

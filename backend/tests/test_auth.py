@@ -14,8 +14,7 @@ from krx_trade_scenario.accounts import service
 from krx_trade_scenario.accounts.models import AccountRow, SessionRow
 from krx_trade_scenario.api.app import create_app
 from krx_trade_scenario.api.auth import PUBLIC_API_PATHS, require_account
-from krx_trade_scenario.config import get_settings
-from tests.conftest import TEST_PASSWORD
+from tests.conftest import TEST_PASSWORD, UseSettings
 
 
 def log_in(client: TestClient, login_id: str, password: str = TEST_PASSWORD) -> Response:
@@ -51,14 +50,14 @@ def cookie_attributes(response: Response) -> list[str]:
 def test_session_cookie_is_secure_when_served_over_https(
     client: TestClient,
     make_account: Callable[..., AccountRow],
-    monkeypatch: pytest.MonkeyPatch,
+    use_settings: UseSettings,
     tmp_path: Path,
 ) -> None:
     for name in ("cert", "key"):
         (tmp_path / f"{name}.pem").write_text("가짜")
-    monkeypatch.setenv("KRX_TLS_CERT_FILE", str(tmp_path / "cert.pem"))
-    monkeypatch.setenv("KRX_TLS_KEY_FILE", str(tmp_path / "key.pem"))
-    get_settings.cache_clear()
+    use_settings(
+        KRX_TLS_CERT_FILE=str(tmp_path / "cert.pem"), KRX_TLS_KEY_FILE=str(tmp_path / "key.pem")
+    )
     make_account("jiho")
 
     assert "secure" in cookie_attributes(log_in(client, "jiho"))
@@ -190,11 +189,10 @@ def test_logout_clears_the_cookie_and_works_without_one(client: TestClient) -> N
 
 
 def test_changing_the_session_secret_ends_every_session(
-    logged_in: Callable[..., TestClient], monkeypatch: pytest.MonkeyPatch
+    logged_in: Callable[..., TestClient], use_settings: UseSettings
 ) -> None:
     client: TestClient = logged_in()
-    monkeypatch.setenv("KRX_SESSION_SECRET", "another-session-secret-0123456789abcdef")
-    get_settings.cache_clear()
+    use_settings(KRX_SESSION_SECRET="another-session-secret-0123456789abcdef")
 
     assert client.get("/api/auth/me").status_code == 401
 

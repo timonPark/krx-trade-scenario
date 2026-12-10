@@ -5,18 +5,20 @@ ip_refused_at 으로 토큰 발급이나 계좌 목록에서의 IP 거부를, ac
 만든다. 받은 요청의 경로를 모은다.
 """
 
-import json
-import threading
 import time
 from dataclasses import dataclass, field
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs
+
+from tests.fake_server import FakeReply, FakeRequest, json_reply, text_reply
 
 FAKE_CLIENT_ID: str = "tsck_live_fake-client-id-for-tests"
 FAKE_CLIENT_SECRET: str = "fake-client-secret-for-tests-0123"
 FAKE_ACCESS_TOKEN: str = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJmYWtlIn0.ZmFrZS1zaWduYXR1cmU"
 # 같은 가짜 서버가 공인 IP 를 알려 주는 바깥 서비스(GET /ip, 평문 본문)도 흉내 낸다.
 FAKE_PUBLIC_IP: str = "203.0.113.7"
+PUBLIC_IP_PATH: str = "/ip"
+# 토스의 조회 경로. 이 저장소의 테스트가 부르는 토스 경로는 이 둘뿐이다 (주문 API 는 없다).
+TOSS_READ_PATHS: frozenset[str] = frozenset({"/oauth2/token", "/api/v1/accounts"})
 FIRST_ACCOUNT_NO: str = "12345678901"
 SECOND_ACCOUNT_NO: str = "98765432109"
 Answer = tuple[int, dict[str, object]]
@@ -71,6 +73,14 @@ class FakeToss:
             return 403, toss_error("ip-not-allowed", "허용되지 않은 IP 주소입니다.")
         return 200, {"result": self.accounts}
 
+    def refuse_key(self) -> None:
+        """어떤 키도 받지 않는다 (401 invalid_client)."""
+        self.valid_keys = set()
+
+    def stop_answering(self) -> None:
+        """공인 IP 말고 모든 요청에 503 으로 답한다."""
+        self.forced_status = 503
+
     def over_accounts_limit(self) -> bool:
         now: float = time.monotonic()
         over: bool = now - self.last_accounts_call < 1.0
@@ -80,7 +90,7 @@ class FakeToss:
     def answer(self, method: str, path: str, form: dict[str, str], authorization: str) -> Answer:
         """요청 하나에 대한 상태 코드와 응답 본문. 받은 경로를 paths 에 쌓는다."""
         self.paths.append(path)
-        if (method, path) == ("GET", "/ip"):
+        if (method, path) == ("GET", PUBLIC_IP_PATH):
             return (500, {}) if self.public_ip is None else (200, {"text": self.public_ip})
         if self.forced_status is not None:
             return self.forced_status, toss_error("forced", "정해 둔 응답")
@@ -90,42 +100,10 @@ class FakeToss:
             return self.answer_accounts(authorization)
         return 404, toss_error("not-found", "없는 경로")
 
-
-def read_form(handler: BaseHTTPRequestHandler) -> dict[str, str]:
-    length: int = int(handler.headers.get("Content-Length", "0"))
-    parsed: dict[str, list[str]] = parse_qs(handler.rfile.read(length).decode())
-    return {name: values[0] for name, values in parsed.items()}
-
-
-def make_handler(fake: FakeToss) -> type[BaseHTTPRequestHandler]:
-    class Handler(BaseHTTPRequestHandler):
-        def do_POST(self) -> None:
-            self.reply(*fake.answer("POST", self.path, read_form(self), ""))
-
-        def do_GET(self) -> None:
-            self.reply(*fake.answer("GET", self.path, {}, self.headers.get("Authorization", "")))
-
-        def reply(self, status: int, body: dict[str, object]) -> None:
-            # {"text": ...} 는 평문으로 보낸다 (공인 IP 서비스의 응답 모양).
-            text: object = body.get("text")
-            payload: bytes = str(text).encode() if text is not None else json.dumps(body).encode()
-            self.send_response(status)
-            self.send_header(
-                "Content-Type", "text/plain" if text is not None else "application/json"
-            )
-            self.send_header("Content-Length", str(len(payload)))
-            self.end_headers()
-            self.wfile.write(payload)
-
-        def log_message(self, format: str, *args: object) -> None:
-            """요청마다 표준 오류에 찍지 않는다."""
-
-    return Handler
-
-
-def start_fake_toss() -> tuple[FakeToss, ThreadingHTTPServer]:
-    fake: FakeToss = FakeToss()
-    server: ThreadingHTTPServer = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(fake))
-    fake.base_url = f"http://127.0.0.1:{server.server_address[1]}"
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    return fake, server
+    def reply(self, request: FakeRequest) -> FakeReply:
+        """가짜 서버 뼈대가 부르는 응답 함수. {"text": ...} 는 평문으로 보낸다 (공인 IP 서비스)."""
+        form: dict[str, str] = {k: v[0] for k, v in parse_qs(request.body.decode()).items()}
+        authorization: str = request.headers.get("Authorization", "")
+        status, body = self.answer(request.method, request.path, form, authorization)
+        text: object = body.get("text")
+        return text_reply(status, str(text)) if text is not None else json_reply(status, body)

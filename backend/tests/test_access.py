@@ -7,7 +7,7 @@ from starlette.websockets import WebSocketDisconnect
 
 from krx_trade_scenario.api.access import is_allowed_client
 from krx_trade_scenario.api.app import create_app
-from krx_trade_scenario.config import get_settings
+from tests.conftest import UseSettings
 
 
 def get_health_from(address: str) -> int:
@@ -70,11 +70,10 @@ def test_websocket_from_outside_is_closed() -> None:
 
 
 def test_built_screen_opens_for_same_network_only(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    use_settings: UseSettings, tmp_path: Path
 ) -> None:
     (tmp_path / "index.html").write_text("<title>krx-trade-scenario</title>")
-    monkeypatch.setenv("KRX_FRONTEND_DIST", str(tmp_path))
-    get_settings.cache_clear()
+    use_settings(KRX_FRONTEND_DIST=str(tmp_path))
     inside: TestClient = TestClient(create_app(), client=("192.168.0.10", 50000))
     outside: TestClient = TestClient(create_app(), client=("8.8.8.8", 50000))
 

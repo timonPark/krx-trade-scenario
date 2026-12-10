@@ -9,34 +9,23 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from krx_trade_scenario.accounts.models import AccountRow
-from tests.conftest import TEST_PASSWORD, new_client
+from tests.conftest import TEST_PASSWORD, WRONG_PASSWORD, lock_account, new_client, save_toss_key
 from tests.fake_toss import (
     FAKE_ACCESS_TOKEN,
     FAKE_CLIENT_ID,
     FAKE_CLIENT_SECRET,
     FAKE_PUBLIC_IP,
     FIRST_ACCOUNT_NO,
+    PUBLIC_IP_PATH,
+    TOSS_READ_PATHS,
     FakeToss,
 )
 
-WRONG_PASSWORD: str = "틀린-비밀번호-0000"
 MINA_PASSWORD: str = "미나-비밀번호-5678"
 MINA_SECRET: str = "mina-client-secret-0123"
 NOT_CHECKED: dict[str, object] = {"address": None, "allowed": None, "checked_at": None}
-# 이 이슈가 부르는 경로. 주문 API 는 부르지 않는다.
-READ_ONLY_PATHS: set[str] = {"/oauth2/token", "/api/v1/accounts", "/ip"}
-
-
-def save_toss_key(
-    client: TestClient, secret: str = FAKE_CLIENT_SECRET, password: str = TEST_PASSWORD
-) -> None:
-    body: dict[str, str] = {
-        "client_id": FAKE_CLIENT_ID,
-        "client_secret": secret,
-        "password": password,
-        "account_ref": "1",
-    }
-    assert client.put("/api/connection/toss", json=body).status_code == 200
+# IP 확인이 부르는 경로. 토스의 조회와 공인 IP 서비스뿐이다 (주문 API 는 부르지 않는다).
+READ_ONLY_PATHS: frozenset[str] = TOSS_READ_PATHS | {PUBLIC_IP_PATH}
 
 
 def check_ip(client: TestClient, password: str = TEST_PASSWORD) -> Response:
@@ -47,22 +36,16 @@ def ip_status(client: TestClient) -> dict[str, object]:
     return client.get("/api/connection").json()["ip"]
 
 
-def connected_client(logged_in: Callable[..., TestClient], login_id: str = "jiho") -> TestClient:
-    client: TestClient = logged_in(login_id)
-    save_toss_key(client)
-    return client
-
-
 def test_ip_check_requires_login(client: TestClient) -> None:
     assert check_ip(client).status_code == 401
 
 
 def test_allowed_ip_is_reported_with_address_and_time(
-    logged_in: Callable[..., TestClient], fake_toss: FakeToss
+    toss_connected: Callable[..., TestClient], fake_toss: FakeToss
 ) -> None:
     before: datetime = datetime.now(UTC)
 
-    response: Response = check_ip(connected_client(logged_in))
+    response: Response = check_ip(toss_connected())
 
     assert response.status_code == 200
     body: dict[str, object] = response.json()
@@ -72,9 +55,9 @@ def test_allowed_ip_is_reported_with_address_and_time(
 
 
 def test_refused_ip_is_reported_as_not_allowed(
-    logged_in: Callable[..., TestClient], fake_toss: FakeToss
+    toss_connected: Callable[..., TestClient], fake_toss: FakeToss
 ) -> None:
-    client: TestClient = connected_client(logged_in)
+    client: TestClient = toss_connected()
     fake_toss.ip_refused_at = "accounts"
 
     response: Response = check_ip(client)
@@ -84,21 +67,15 @@ def test_refused_ip_is_reported_as_not_allowed(
 
 
 def test_last_result_is_kept_after_a_restart(
-    logged_in: Callable[..., TestClient], fake_toss: FakeToss
+    toss_connected: Callable[..., TestClient], fake_toss: FakeToss
 ) -> None:
-    client: TestClient = connected_client(logged_in)
+    client: TestClient = toss_connected()
     result: dict[str, object] = check_ip(client).json()
     restarted: TestClient = new_client()
     restarted.cookies = client.cookies
 
     assert ip_status(client) == result
     assert ip_status(restarted) == result
-
-
-def lock(db: Session) -> None:
-    account: AccountRow = db.scalars(select(AccountRow)).one()
-    account.locked_until = datetime.now(UTC) + timedelta(minutes=10)
-    db.commit()
 
 
 @pytest.mark.parametrize(
@@ -110,18 +87,18 @@ def lock(db: Session) -> None:
     ],
 )
 def test_wrong_password_or_locked_account_does_not_call_toss_and_keeps_the_result(
-    logged_in: Callable[..., TestClient],
+    toss_connected: Callable[..., TestClient],
     fake_toss: FakeToss,
     db: Session,
     locked: bool,
     password: str,
     expected: tuple[int, str],
 ) -> None:
-    client: TestClient = connected_client(logged_in)
+    client: TestClient = toss_connected()
     last: dict[str, object] = check_ip(client).json()
     fake_toss.paths.clear()
     if locked:
-        lock(db)
+        lock_account(db, "jiho")
 
     response: Response = check_ip(client, password=password)
 
@@ -131,9 +108,9 @@ def test_wrong_password_or_locked_account_does_not_call_toss_and_keeps_the_resul
 
 
 def test_wrong_password_counts_toward_the_login_lock(
-    logged_in: Callable[..., TestClient], fake_toss: FakeToss, db: Session
+    toss_connected: Callable[..., TestClient], fake_toss: FakeToss, db: Session
 ) -> None:
-    client: TestClient = connected_client(logged_in)
+    client: TestClient = toss_connected()
 
     check_ip(client, password=WRONG_PASSWORD)
 
@@ -150,26 +127,18 @@ def test_account_without_a_toss_key_gets_409(
     assert fake_toss.paths == []
 
 
-def refuse_key(fake: FakeToss) -> None:
-    fake.valid_keys = set()
-
-
-def stop_answering(fake: FakeToss) -> None:
-    fake.forced_status = 503
-
-
 @pytest.mark.parametrize(
     ("break_toss", "status", "reason"),
-    [(refuse_key, 422, "invalid_key"), (stop_answering, 502, "unreachable")],
+    [(FakeToss.refuse_key, 422, "invalid_key"), (FakeToss.stop_answering, 502, "unreachable")],
 )
 def test_failed_check_keeps_the_last_result_and_the_toss_connection(
-    logged_in: Callable[..., TestClient],
+    toss_connected: Callable[..., TestClient],
     fake_toss: FakeToss,
     break_toss: Callable[[FakeToss], None],
     status: int,
     reason: str,
 ) -> None:
-    client: TestClient = connected_client(logged_in)
+    client: TestClient = toss_connected()
     last: dict[str, object] = check_ip(client).json()
     break_toss(fake_toss)
 
@@ -181,10 +150,12 @@ def test_failed_check_keeps_the_last_result_and_the_toss_connection(
 
 
 def test_each_account_checks_with_its_own_key_and_keeps_its_own_result(
-    logged_in: Callable[..., TestClient], fake_toss: FakeToss
+    logged_in: Callable[..., TestClient],
+    toss_connected: Callable[..., TestClient],
+    fake_toss: FakeToss,
 ) -> None:
     fake_toss.valid_keys.add((FAKE_CLIENT_ID, MINA_SECRET))
-    jiho: TestClient = connected_client(logged_in, "jiho")
+    jiho: TestClient = toss_connected("jiho")
     mina: TestClient = logged_in("mina", password=MINA_PASSWORD)
     save_toss_key(mina, secret=MINA_SECRET, password=MINA_PASSWORD)
     fake_toss.valid_keys.discard((FAKE_CLIENT_ID, MINA_SECRET))
@@ -196,9 +167,11 @@ def test_each_account_checks_with_its_own_key_and_keeps_its_own_result(
 
 
 def test_account_without_a_key_does_not_use_anothers_key(
-    logged_in: Callable[..., TestClient], fake_toss: FakeToss
+    logged_in: Callable[..., TestClient],
+    toss_connected: Callable[..., TestClient],
+    fake_toss: FakeToss,
 ) -> None:
-    connected_client(logged_in, "jiho")
+    toss_connected("jiho")
     mina: TestClient = logged_in("mina")
     fake_toss.paths.clear()
 
@@ -209,9 +182,9 @@ def test_account_without_a_key_does_not_use_anothers_key(
 
 
 def test_only_read_only_paths_are_called(
-    logged_in: Callable[..., TestClient], fake_toss: FakeToss
+    toss_connected: Callable[..., TestClient], fake_toss: FakeToss
 ) -> None:
-    check_ip(connected_client(logged_in))
+    check_ip(toss_connected())
 
     assert set(fake_toss.paths) <= READ_ONLY_PATHS
     assert "/ip" in fake_toss.paths
@@ -227,11 +200,11 @@ def send_every_kind_of_ip_check(client: TestClient, fake: FakeToss) -> list[Resp
 
 
 def test_no_response_or_log_reveals_the_key_or_password(
-    logged_in: Callable[..., TestClient],
+    toss_connected: Callable[..., TestClient],
     fake_toss: FakeToss,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    client: TestClient = connected_client(logged_in)
+    client: TestClient = toss_connected()
     caplog.set_level(logging.DEBUG)
 
     responses: list[Response] = send_every_kind_of_ip_check(client, fake_toss)
@@ -243,9 +216,9 @@ def test_no_response_or_log_reveals_the_key_or_password(
 
 
 def test_request_without_a_password_is_refused_without_calling_toss(
-    logged_in: Callable[..., TestClient], fake_toss: FakeToss
+    toss_connected: Callable[..., TestClient], fake_toss: FakeToss
 ) -> None:
-    client: TestClient = connected_client(logged_in)
+    client: TestClient = toss_connected()
     fake_toss.paths.clear()
 
     response: Response = client.post("/api/connection/ip-check", json={})
@@ -255,9 +228,9 @@ def test_request_without_a_password_is_refused_without_calling_toss(
 
 
 def test_unknown_public_address_is_saved_without_an_address(
-    logged_in: Callable[..., TestClient], fake_toss: FakeToss
+    toss_connected: Callable[..., TestClient], fake_toss: FakeToss
 ) -> None:
-    client: TestClient = connected_client(logged_in)
+    client: TestClient = toss_connected()
     fake_toss.public_ip = None
 
     response: Response = check_ip(client)

@@ -7,7 +7,7 @@ from httpx import Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from krx_trade_scenario.accounts.models import AccountRow, AccountSecretRow
+from krx_trade_scenario.accounts.models import AccountSecretRow
 from krx_trade_scenario.api.app import create_app
 from krx_trade_scenario.config import get_settings
 from krx_trade_scenario.notify.telegram import (
@@ -15,6 +15,8 @@ from krx_trade_scenario.notify.telegram import (
     TelegramMissing,
     send_telegram_to_account,
 )
+from tests.conftest import UseSettings, find_account
+from tests.fake_server import closed_port_url
 from tests.fake_telegram import (
     ANOTHER_BOT_TOKEN,
     ANOTHER_CHAT_ID,
@@ -22,7 +24,6 @@ from tests.fake_telegram import (
     FAKE_CHAT_ID,
     FakeTelegram,
     ReceivedMessage,
-    closed_port_url,
 )
 
 NOT_CONNECTED: dict[str, object] = {
@@ -43,10 +44,6 @@ def telegram_connected(client: TestClient) -> bool:
 def stored_telegram(db: Session) -> list[bytes | None]:
     db.expire_all()
     return list(db.scalars(select(AccountSecretRow.telegram_encrypted)))
-
-
-def account_id(db: Session, login_id: str) -> int:
-    return db.scalars(select(AccountRow.id).where(AccountRow.login_id == login_id)).one()
 
 
 def test_connection_requires_login(client: TestClient) -> None:
@@ -80,7 +77,7 @@ def test_saving_again_replaces_the_destination(
     save_telegram(client, FAKE_BOT_TOKEN, FAKE_CHAT_ID)
 
     assert save_telegram(client, ANOTHER_BOT_TOKEN, ANOTHER_CHAT_ID).status_code == 200
-    send_telegram_to_account(db, account_id(db, "jiho"), "교체 확인")
+    send_telegram_to_account(db, find_account(db, "jiho").id, "교체 확인")
 
     assert fake_telegram.received[-1] == ReceivedMessage(
         ANOTHER_BOT_TOKEN, ANOTHER_CHAT_ID, "교체 확인"
@@ -140,13 +137,12 @@ def test_unreachable_telegram_is_502_and_keeps_the_previous_destination(
     logged_in: Callable[..., TestClient],
     fake_telegram: FakeTelegram,
     db: Session,
-    monkeypatch: pytest.MonkeyPatch,
+    use_settings: UseSettings,
 ) -> None:
     client: TestClient = logged_in()
     save_telegram(client, FAKE_BOT_TOKEN, FAKE_CHAT_ID)
     before: list[bytes | None] = stored_telegram(db)
-    monkeypatch.setenv("KRX_TELEGRAM_BASE_URL", closed_port_url())
-    get_settings.cache_clear()
+    use_settings(KRX_TELEGRAM_BASE_URL=closed_port_url())
 
     response: Response = save_telegram(client, ANOTHER_BOT_TOKEN, ANOTHER_CHAT_ID)
 
@@ -227,7 +223,7 @@ def test_one_accounts_telegram_is_not_anothers(
     assert telegram_connected(jiho) is True
     assert telegram_connected(mina) is False
     with pytest.raises(TelegramMissing):
-        send_telegram_to_account(db, account_id(db, "mina"), "보내지면 안 됨")
+        send_telegram_to_account(db, find_account(db, "mina").id, "보내지면 안 됨")
 
 
 def test_saved_destination_is_used_to_send_to_the_account(
@@ -235,7 +231,7 @@ def test_saved_destination_is_used_to_send_to_the_account(
 ) -> None:
     save_telegram(logged_in(), FAKE_BOT_TOKEN, FAKE_CHAT_ID)
 
-    send_telegram_to_account(db, account_id(db, "jiho"), "알림 시험")
+    send_telegram_to_account(db, find_account(db, "jiho").id, "알림 시험")
 
     assert fake_telegram.received[-1] == ReceivedMessage(FAKE_BOT_TOKEN, FAKE_CHAT_ID, "알림 시험")
 
@@ -291,8 +287,8 @@ def test_each_account_sends_to_its_own_destination(
     save_telegram(mina, ANOTHER_BOT_TOKEN, ANOTHER_CHAT_ID)
     save_telegram(mina, ANOTHER_BOT_TOKEN, FAKE_CHAT_ID)
 
-    send_telegram_to_account(db, account_id(db, "jiho"), "지호에게")
-    send_telegram_to_account(db, account_id(db, "mina"), "미나에게")
+    send_telegram_to_account(db, find_account(db, "jiho").id, "지호에게")
+    send_telegram_to_account(db, find_account(db, "mina").id, "미나에게")
 
     assert fake_telegram.received[-2:] == [
         ReceivedMessage(FAKE_BOT_TOKEN, FAKE_CHAT_ID, "지호에게"),
@@ -309,10 +305,9 @@ def test_each_account_sends_to_its_own_destination(
     ],
 )
 def test_blank_telegram_base_url_means_real_telegram(
-    monkeypatch: pytest.MonkeyPatch, value: str, expected: str
+    use_settings: UseSettings, value: str, expected: str
 ) -> None:
-    monkeypatch.setenv("KRX_TELEGRAM_BASE_URL", value)
-    get_settings.cache_clear()
+    use_settings(KRX_TELEGRAM_BASE_URL=value)
 
     assert get_settings().telegram_base_url == expected
 

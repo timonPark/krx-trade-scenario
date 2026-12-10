@@ -5,6 +5,7 @@ import pytest
 
 from krx_trade_scenario import cli
 from krx_trade_scenario.config import get_settings
+from tests.conftest import UseSettings
 
 
 @pytest.fixture
@@ -34,12 +35,6 @@ def cert_files(tmp_path: Path) -> tuple[Path, Path]:
     return cert, key
 
 
-def set_env_and_reload_settings(monkeypatch: pytest.MonkeyPatch, **env: str) -> None:
-    for name, value in env.items():
-        monkeypatch.setenv(name, value)
-    get_settings.cache_clear()
-
-
 def refuse_to_serve(capsys: pytest.CaptureFixture[str], started: dict[str, Any]) -> str:
     with pytest.raises(SystemExit) as exit_info:
         cli.main(["serve"])
@@ -52,9 +47,9 @@ def refuse_to_serve(capsys: pytest.CaptureFixture[str], started: dict[str, Any])
 
 @pytest.mark.parametrize("host", ["127.0.0.1", "localhost", "::1"])
 def test_this_pc_only_without_certificate_serves_http(
-    monkeypatch: pytest.MonkeyPatch, started: dict[str, Any], host: str
+    started: dict[str, Any], host: str, use_settings: UseSettings
 ) -> None:
-    set_env_and_reload_settings(monkeypatch, KRX_HOST=host)
+    use_settings(KRX_HOST=host)
 
     cli.main(["serve"])
 
@@ -65,16 +60,14 @@ def test_this_pc_only_without_certificate_serves_http(
 
 @pytest.mark.parametrize("host", ["10.1.203.224", "127.0.0.1"])
 def test_certificate_pair_serves_https(
-    monkeypatch: pytest.MonkeyPatch,
     started: dict[str, Any],
     cert_files: tuple[Path, Path],
     host: str,
+    use_settings: UseSettings,
 ) -> None:
     cert: Path = cert_files[0]
     key: Path = cert_files[1]
-    set_env_and_reload_settings(
-        monkeypatch, KRX_HOST=host, KRX_TLS_CERT_FILE=str(cert), KRX_TLS_KEY_FILE=str(key)
-    )
+    use_settings(KRX_HOST=host, KRX_TLS_CERT_FILE=str(cert), KRX_TLS_KEY_FILE=str(key))
 
     cli.main(["serve"])
 
@@ -84,9 +77,9 @@ def test_certificate_pair_serves_https(
 
 
 def test_forwarded_headers_are_not_trusted(
-    monkeypatch: pytest.MonkeyPatch, started: dict[str, Any]
+    started: dict[str, Any], use_settings: UseSettings
 ) -> None:
-    set_env_and_reload_settings(monkeypatch, KRX_HOST="127.0.0.1")
+    use_settings(KRX_HOST="127.0.0.1")
 
     cli.main(["serve"])
 
@@ -95,12 +88,12 @@ def test_forwarded_headers_are_not_trusted(
 
 @pytest.mark.parametrize("host", ["10.1.203.224", "0.0.0.0", "::"])
 def test_network_address_without_certificate_refuses(
-    monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
     started: dict[str, Any],
     host: str,
+    use_settings: UseSettings,
 ) -> None:
-    set_env_and_reload_settings(monkeypatch, KRX_HOST=host)
+    use_settings(KRX_HOST=host)
 
     assert "인증서" in refuse_to_serve(capsys, started)
 
@@ -110,45 +103,41 @@ def test_network_address_without_certificate_refuses(
     [("KRX_TLS_CERT_FILE", "KRX_TLS_KEY_FILE"), ("KRX_TLS_KEY_FILE", "KRX_TLS_CERT_FILE")],
 )
 def test_only_one_certificate_setting_refuses(
-    monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
     started: dict[str, Any],
     cert_files: tuple[Path, Path],
     given: str,
     missing: str,
+    use_settings: UseSettings,
 ) -> None:
-    set_env_and_reload_settings(monkeypatch, KRX_HOST="127.0.0.1", **{given: str(cert_files[0])})
+    use_settings(KRX_HOST="127.0.0.1", **{given: str(cert_files[0])})
 
     assert missing in refuse_to_serve(capsys, started)
 
 
 @pytest.mark.parametrize("which", ["cert", "key", "directory"])
 def test_certificate_path_that_is_not_a_file_refuses(
-    monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
     started: dict[str, Any],
     cert_files: tuple[Path, Path],
     tmp_path: Path,
     which: str,
+    use_settings: UseSettings,
 ) -> None:
     bad: Path = tmp_path if which == "directory" else tmp_path / "없는-파일.pem"
     cert: Path = cert_files[0] if which == "key" else bad
     key: Path = bad if which == "key" else cert_files[1]
-    set_env_and_reload_settings(
-        monkeypatch, KRX_HOST="10.1.203.224", KRX_TLS_CERT_FILE=str(cert), KRX_TLS_KEY_FILE=str(key)
-    )
+    use_settings(KRX_HOST="10.1.203.224", KRX_TLS_CERT_FILE=str(cert), KRX_TLS_KEY_FILE=str(key))
 
     assert str(bad) in refuse_to_serve(capsys, started)
 
 
 @pytest.mark.parametrize("blank", ["", "   "])
 def test_blank_certificate_settings_mean_no_certificate(
-    monkeypatch: pytest.MonkeyPatch, started: dict[str, Any], blank: str
+    started: dict[str, Any], blank: str, use_settings: UseSettings
 ) -> None:
     """.env.example 를 그대로 복사하면 두 값이 빈 글자다. 인증서가 없는 것으로 읽는다."""
-    set_env_and_reload_settings(
-        monkeypatch, KRX_HOST="127.0.0.1", KRX_TLS_CERT_FILE=blank, KRX_TLS_KEY_FILE=blank
-    )
+    use_settings(KRX_HOST="127.0.0.1", KRX_TLS_CERT_FILE=blank, KRX_TLS_KEY_FILE=blank)
 
     cli.main(["serve"])
 
@@ -157,14 +146,15 @@ def test_blank_certificate_settings_mean_no_certificate(
 
 
 def test_home_folder_in_certificate_path_is_expanded(
-    monkeypatch: pytest.MonkeyPatch, started: dict[str, Any], tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch,
+    started: dict[str, Any],
+    tmp_path: Path,
+    use_settings: UseSettings,
 ) -> None:
     monkeypatch.setenv("HOME", str(tmp_path))
     (tmp_path / "cert.pem").write_text("가짜 인증서")
     (tmp_path / "key.pem").write_text("가짜 열쇠")
-    set_env_and_reload_settings(
-        monkeypatch, KRX_TLS_CERT_FILE="~/cert.pem", KRX_TLS_KEY_FILE="~/key.pem"
-    )
+    use_settings(KRX_TLS_CERT_FILE="~/cert.pem", KRX_TLS_KEY_FILE="~/key.pem")
 
     cli.main(["serve"])
 
@@ -177,12 +167,13 @@ def test_missing_or_short_session_secret_refuses(
     capsys: pytest.CaptureFixture[str],
     started: dict[str, Any],
     secret: str | None,
+    use_settings: UseSettings,
 ) -> None:
     if secret is None:
         monkeypatch.delenv("KRX_SESSION_SECRET")
     else:
         monkeypatch.setenv("KRX_SESSION_SECRET", secret)
-    set_env_and_reload_settings(monkeypatch, KRX_HOST="127.0.0.1")
+    use_settings(KRX_HOST="127.0.0.1")
 
     assert "KRX_SESSION_SECRET" in refuse_to_serve(capsys, started)
 
@@ -193,11 +184,12 @@ def test_missing_or_short_telegram_key_refuses(
     capsys: pytest.CaptureFixture[str],
     started: dict[str, Any],
     key: str | None,
+    use_settings: UseSettings,
 ) -> None:
     if key is None:
         monkeypatch.delenv("KRX_TELEGRAM_KEY")
     else:
         monkeypatch.setenv("KRX_TELEGRAM_KEY", key)
-    set_env_and_reload_settings(monkeypatch, KRX_HOST="127.0.0.1")
+    use_settings(KRX_HOST="127.0.0.1")
 
     assert "KRX_TELEGRAM_KEY" in refuse_to_serve(capsys, started)
