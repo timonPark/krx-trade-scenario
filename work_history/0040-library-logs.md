@@ -7,12 +7,13 @@
 | 이슈 카테고리 | CHORE |
 | 시작 시간 | 2026-12-10 10:58 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/43 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
+| 2026-12-10 11:01 | PR 확인 대기 | |
 
 ## 이력
 
@@ -67,3 +68,7 @@
 
 - `uv run pytest` → 138 passed. ruff check·format, 함수 길이 검사 통과
 - `npm test` → 31 passed, lint 오류 없음, build 성공, check:api 같음
+
+### 2026-12-10 11:01 after 2. 커밋 · 푸시 · PR
+
+PR #43: https://github.com/timonPark/krx-trade-scenario/pull/43
