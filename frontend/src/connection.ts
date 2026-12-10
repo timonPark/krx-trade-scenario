@@ -4,7 +4,7 @@ import { getJson, send, type Result } from './api'
 
 export type Connection = components['schemas']['Connection']
 type TelegramSetting = components['schemas']['TelegramSetting']
-type TelegramStatus = components['schemas']['TelegramStatus']
+export type TelegramStatus = components['schemas']['TelegramStatus']
 
 const TELEGRAM_REFUSALS: Record<string, string> = {
   invalid_token: '봇 토큰이 맞지 않습니다',

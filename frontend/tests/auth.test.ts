@@ -90,3 +90,11 @@ test('logIn 은 거절 본문이 객체가 아니어도 상태 코드로 알린�
 
   expect(await logIn('jiho', 'pw')).toEqual({ kind: 'refused', message: '서버 응답 423' })
 })
+
+test('logOut 은 본문과 Content-Type 없이 보낸다', async (): Promise<void> => {
+  const fetchMock: Mock = answer(204)
+
+  await logOut()
+
+  expect(fetchMock).toHaveBeenCalledWith('/api/auth/logout', { method: 'POST' })
+})

@@ -1,6 +1,6 @@
 import { useState, type ReactElement } from 'react'
 import type { Result } from './api'
-import { saveTelegram } from './connection'
+import { saveTelegram, type TelegramStatus } from './connection'
 import NoteView from './NoteView'
 import { SAVED_PLACEHOLDER, useSubmit, type Note, type Submit } from './submit'
 
@@ -58,7 +58,7 @@ function useTelegramForm(initiallyConnected: boolean): TelegramForm {
   const { botToken, chatId }: TelegramInputs = inputs
   const form: Submit = useSubmit()
 
-  function applyResult(result: Result<unknown>): void {
+  function applyResult(result: Result<TelegramStatus>): void {
     if (result.kind === 'refused') return form.refuse(result.message)
     setConnected(true)
     inputs.clear()

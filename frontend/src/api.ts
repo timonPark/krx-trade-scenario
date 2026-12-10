@@ -7,7 +7,7 @@ export type Result<T> = { kind: 'ok'; body: T } | { kind: 'refused'; message: st
 
 const UNREACHABLE_MESSAGE: string = '서버에 연결하지 못했습니다'
 
-export function lockedMessage(body: Locked): string {
+function lockedMessage(body: Locked): string {
   const minutes: number = Math.ceil(body.retry_after_seconds / 60)
   return `로그인이 잠겼습니다. ${minutes}분 뒤에 다시 시도해 주세요`
 }

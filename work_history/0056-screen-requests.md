@@ -51,3 +51,37 @@
 
 - `npm test` 59 passed, lint 오류·경고 없음 (useSubmit 23줄을 useNotes·useSending 으로 나눔), build 성공, check:api 같음
 - `uv run pytest` 227 passed, ruff·format·함수 길이 통과
+
+### 2026-12-10 15:04 REFACTOR 3. 코드 리뷰
+
+| 도구 | 모델 | 걸린 시간 |
+|---|---|---|
+| Claude Code | 새 서브에이전트 (general-purpose) | 약 52초 |
+| Codex | gpt-6-astra | 48초 |
+| agy | Gemini 4 Neon (Medium) | 159초 |
+
+세 도구 모두 테스트를 돌리지 않았다. agy 실행 앞뒤 `git status` 같음.
+
+### 2026-12-10 15:04 REFACTOR 4. 리뷰 검증
+
+| 지적한 도구 | 파일:줄 | 내용 | 판정 | 확인한 것 / 부적합 이유 |
+|---|---|---|---|---|
+| Codex | LoginScreen.tsx:37 외 | 인라인 async 콜백에 반환 타입 없음 | 부적합 | 받는 쪽 매개변수 타입(`() => Promise<void>`)이 정한다. onChange 등 기존 인라인 콜백과 같은 모양 (#8·#9 판정과 같음) |
+| Codex | tests/App.test.tsx:466 | 기다리는 동안 막힘과 다시 보내기를 확인하지 않아 `setSending(true)` 가 빠져도 통과 | 적합 | 사실 |
+| Claude | submit.ts:39-41 | 예외를 말없이 삼킨다 (console 에도 남지 않음) | 부적합 | 이슈가 정한 동작("예외는 삼킨다"). 문구를 바꾸지 않기로 한 범위 |
+| Claude, agy | api.ts:10 | `lockedMessage` 를 내보내지만 밖에서 쓰지 않음 | 적합 | |
+| Claude | TelegramCard.tsx:61 | `Result<unknown>` — 명시할 수 있는 타입이 있다 | 적합 | `Result<TelegramStatus>` |
+| Claude, agy | tests/auth.test.ts | 로그아웃이 본문·Content-Type 없이 가는지 보지 않는다 | 적합 | 기존 테스트는 `method` 만 본다 |
+
+### 2026-12-10 15:04 REFACTOR 5. 반영
+
+- `lockedMessage` 의 export 제거, 텔레그램 `applyResult` 를 `Result<TelegramStatus>` 로 (`TelegramStatus` 를 `connection.ts` 에서 내보냄).
+- 더한 테스트와 일부러 깨뜨려 본 실패 (모두 되돌리고 `cmp` 로 같음 확인):
+  - 로그아웃에 Content-Type 을 붙이면 → "logOut 은 본문과 Content-Type 없이 보낸다" 실패
+  - `setSending(true)` 를 지우면 → "로그인 요청을 기다리는 동안 버튼이 막히고, 끝나면 다시 보낼 수 있다" 실패
+  - 처음 더한 "로그인 응답을 읽지 못해도…": `setSending(false)` 를 `true` 로 바꾸면 실패. 예외 삼키기(catch)를 지우면 테스트 자체는 통과하지만 vitest 가 처리되지 않은 rejection 으로 실행 전체를 실패시킨다.
+
+### 2026-12-10 15:04 after 1. 테스트·검사 통과
+
+- `npm test` 61 passed, lint 오류·경고 없음, build 성공, check:api 같음
+- `uv run pytest` 227 passed, ruff·format·함수 길이 통과

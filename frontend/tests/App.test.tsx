@@ -2,7 +2,7 @@
 // 화면 동작을 사용자가 보는 글자로 확인한다. API 는 fetch 를 경로별 응답표로 바꿔 끼운다.
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, expect, test, vi, type Mock } from 'vitest'
 import App from '../src/App'
 import type { LoggedInAccount } from '../src/auth'
 import type { Connection } from '../src/connection'
@@ -473,4 +473,24 @@ test('로그인 응답을 읽지 못해도 로그인 버튼이 다시 눌린다'
   await logInAs(userEvent.setup(), 'jiho', 'pw')
 
   await vi.waitFor(() => expect((screen.getByRole('button', { name: '로그인' }) as HTMLButtonElement).disabled).toBe(false))
+})
+
+test('로그인 요청을 기다리는 동안 버튼이 막히고, 끝나면 다시 보낼 수 있다', async () => {
+  let release: (response: Response) => void = () => {}
+  const fetchMock: Mock = vi.fn(async (url: string): Promise<Response> => {
+    if (url === '/api/auth/me') return new Response(JSON.stringify(NOT_LOGGED_IN.body), { status: 401 })
+    return new Promise<Response>((resolve) => { release = resolve })
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  render(<App />)
+  const user: UserEvent = userEvent.setup()
+
+  await logInAs(user, 'jiho', 'pw')
+  const button: HTMLButtonElement = screen.getByRole('button', { name: '로그인' }) as HTMLButtonElement
+  await vi.waitFor(() => expect(button.disabled).toBe(true))
+  release(new Response(JSON.stringify({ reason: 'wrong_credentials' }), { status: 401 }))
+  await vi.waitFor(() => expect(button.disabled).toBe(false))
+  await user.click(button)
+
+  expect(fetchMock.mock.calls.filter(([url]) => url === '/api/auth/login')).toHaveLength(2)
 })
