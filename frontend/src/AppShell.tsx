@@ -1,5 +1,6 @@
 import { useState, type ReactElement } from 'react'
 import type { LoggedInAccount } from './auth'
+import ConnectionScreen from './ConnectionScreen'
 import { menuFor, roleLabel, type MenuItem, type PageKey } from './menu'
 
 type Props = { account: LoggedInAccount; logOutError: string | null; onLogOut: () => void }
@@ -14,10 +15,19 @@ export default function AppShell({ account, logOutError, onLogOut }: Props): Rea
       <SideMenu account={account} menu={menu} current={current} onSelect={setCurrent} onLogOut={onLogOut} />
       <section className="page">
         {logOutError && <div className="note danger" role="alert">로그아웃하지 못했습니다. ({logOutError})</div>}
-        <h1>{page.label}</h1>
-        <p className="sub">준비 중</p>
+        <PageBody page={page} />
       </section>
     </div>
+  )
+}
+
+function PageBody({ page }: { page: MenuItem }): ReactElement {
+  if (page.key === 'connection') return <ConnectionScreen />
+  return (
+    <>
+      <h1>{page.label}</h1>
+      <p className="sub">준비 중</p>
+    </>
   )
 }
 

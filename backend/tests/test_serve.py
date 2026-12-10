@@ -185,3 +185,19 @@ def test_missing_or_short_session_secret_refuses(
     set_env_and_reload_settings(monkeypatch, KRX_HOST="127.0.0.1")
 
     assert "KRX_SESSION_SECRET" in refuse_to_serve(capsys, started)
+
+
+@pytest.mark.parametrize("key", [None, "", "too-short-key"])
+def test_missing_or_short_telegram_key_refuses(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    started: dict[str, Any],
+    key: str | None,
+) -> None:
+    if key is None:
+        monkeypatch.delenv("KRX_TELEGRAM_KEY")
+    else:
+        monkeypatch.setenv("KRX_TELEGRAM_KEY", key)
+    set_env_and_reload_settings(monkeypatch, KRX_HOST="127.0.0.1")
+
+    assert "KRX_TELEGRAM_KEY" in refuse_to_serve(capsys, started)

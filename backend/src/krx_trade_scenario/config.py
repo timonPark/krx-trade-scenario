@@ -11,6 +11,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 MIN_SESSION_SECRET_LENGTH: int = 32
+MIN_TELEGRAM_KEY_LENGTH: int = 32
+REAL_TELEGRAM_BASE_URL: str = "https://api.telegram.org"
 
 
 class Settings(BaseSettings):
@@ -31,6 +33,10 @@ class Settings(BaseSettings):
     # 같은 네트워크의 기기에서 접속할 때 쓰는 HTTPS 인증서. 둘 다 있어야 HTTPS 로 뜬다.
     tls_cert_file: Path | None = None
     tls_key_file: Path | None = None
+    # 계정마다 넣은 텔레그램 정보를 암호화하는 서버 열쇠. 없으면 서버가 뜨지 않는다.
+    telegram_key: str | None = None
+    # 텔레그램 Bot API 의 주소. 테스트는 가짜 서버를 가리킨다.
+    telegram_base_url: str = REAL_TELEGRAM_BASE_URL
 
     @field_validator("tls_cert_file", "tls_key_file", mode="before")
     @classmethod
@@ -42,11 +48,25 @@ class Settings(BaseSettings):
             return Path(value.strip()).expanduser()
         return value
 
+    @field_validator("telegram_base_url", mode="before")
+    @classmethod
+    def read_telegram_base_url(cls, value: object) -> object:
+        """비워 두면 실제 텔레그램이다. 끝의 `/` 는 뗀다 (뒤에 `/bot...` 을 붙인다)."""
+        if isinstance(value, str):
+            return value.strip().rstrip("/") or REAL_TELEGRAM_BASE_URL
+        return value
+
     @property
     def usable_session_secret(self) -> str | None:
         """앞뒤 공백을 뺀 세션 열쇠. 32자보다 짧거나 없으면 None (서버를 띄우면 안 된다)."""
         secret: str = (self.session_secret or "").strip()
         return secret if len(secret) >= MIN_SESSION_SECRET_LENGTH else None
+
+    @property
+    def usable_telegram_key(self) -> str | None:
+        """앞뒤 공백을 뺀 텔레그램 열쇠. 32자보다 짧거나 없으면 None (서버를 띄우면 안 된다)."""
+        key: str = (self.telegram_key or "").strip()
+        return key if len(key) >= MIN_TELEGRAM_KEY_LENGTH else None
 
     @property
     def tls_enabled(self) -> bool:

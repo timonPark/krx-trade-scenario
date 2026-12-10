@@ -72,12 +72,12 @@ erDiagram
         timestamptz locked_until "잠금이 풀리는 시각. 만들어짐 (#6)"
     }
     account_secrets {
-        bigint account_id PK,FK
+        bigint account_id PK,FK "만들어짐 (#7)"
         bytea toss_key_encrypted "무작위 열쇠로 암호화된 토스 키"
         bytea toss_data_key_wrapped "비밀번호에서 계산한 열쇠로 감싼 무작위 열쇠"
         bytea salt "소금 값"
         text brokerage_account "선택한 계좌"
-        bytea telegram_encrypted "서버 열쇠로 암호화된 텔레그램 정보"
+        bytea telegram_encrypted "서버 열쇠로 AES-GCM 암호화한 봇 토큰과 대화방 ID. 만들어짐 (#7)"
         text ip_address "마지막 IP 확인의 주소 (M1)"
         boolean ip_allowed "마지막 IP 확인의 허용 여부 (M1)"
         timestamptz ip_checked_at "마지막 IP 확인 시각 (M1)"

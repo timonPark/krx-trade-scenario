@@ -14,10 +14,12 @@ from krx_trade_scenario.accounts.passwords import hash_password
 from krx_trade_scenario.api.app import create_app
 from krx_trade_scenario.config import REPO_ROOT, Settings, get_settings
 from krx_trade_scenario.db import get_engine, open_db_session
+from tests.fake_telegram import FakeTelegram, closed_port_url, start_fake_telegram
 
 TEST_DATABASE: str = "krx_trade_scenario_test"
 TEST_SESSION_SECRET: str = "test-only-session-secret-0123456789abcdef"
 TEST_PASSWORD: str = "테스트-비밀번호-1234"
+TEST_TELEGRAM_KEY: str = "test-only-telegram-key-0123456789abcdef"
 
 
 def build_test_database_url() -> str:
@@ -41,7 +43,10 @@ def isolate_settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """
     monkeypatch.setitem(Settings.model_config, "env_file", None)
     monkeypatch.setenv("KRX_SESSION_SECRET", TEST_SESSION_SECRET)
+    monkeypatch.setenv("KRX_TELEGRAM_KEY", TEST_TELEGRAM_KEY)
     monkeypatch.setenv("KRX_DATABASE_URL", build_test_database_url())
+    # 가짜 서버를 띄우지 않은 테스트가 실제 텔레그램에 닿지 않게 한다.
+    monkeypatch.setenv("KRX_TELEGRAM_BASE_URL", closed_port_url())
     clear_cached_settings()
     yield
     clear_cached_settings()
@@ -75,7 +80,7 @@ def empty_test_tables(session: Session) -> None:
     """지금 붙은 데이터베이스가 테스트 전용인지 확인한 뒤에만 표를 비운다."""
     connected: object = session.execute(text("SELECT current_database()")).scalar()
     assert connected == TEST_DATABASE, f"테스트가 {connected} 에 붙었다. 비우지 않는다."
-    session.execute(text("TRUNCATE accounts, sessions RESTART IDENTITY CASCADE"))
+    session.execute(text("TRUNCATE accounts, sessions, account_secrets RESTART IDENTITY CASCADE"))
     session.commit()
 
 
@@ -130,3 +135,14 @@ def logged_in(db: Session, make_account: Callable[..., AccountRow]) -> Callable[
         return client
 
     return log_in
+
+
+@pytest.fixture
+def fake_telegram(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeTelegram]:
+    """가짜 텔레그램 서버를 띄우고 앱이 그곳을 부르게 한다."""
+    fake, server = start_fake_telegram()
+    monkeypatch.setenv("KRX_TELEGRAM_BASE_URL", fake.base_url)
+    get_settings.cache_clear()
+    yield fake
+    server.shutdown()
+    server.server_close()

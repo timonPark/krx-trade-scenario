@@ -12,7 +12,7 @@ uv run ruff check . && uv run ruff format --check .   # 타입 표기(ANN) 포�
 uv run python scripts/check_function_length.py         # 함수 하나 20줄 이내 (빈 줄, 주석, docstring 제외)
 ```
 
-서버를 띄우려면 `.env` 에 `KRX_SESSION_SECRET` 이 32자 이상으로 있어야 한다 (만드는 방법은 `.env.example`). 테스트는 같은 PostgreSQL 의 `krx_trade_scenario_test` 데이터베이스를 만들어 쓰고, 개발용 데이터베이스는 건드리지 않는다.
+서버를 띄우려면 `.env` 에 `KRX_SESSION_SECRET` 과 `KRX_TELEGRAM_KEY` 가 각각 32자 이상으로 있어야 한다 (만드는 방법은 `.env.example`). 테스트는 같은 PostgreSQL 의 `krx_trade_scenario_test` 데이터베이스를 만들어 쓰고, 개발용 데이터베이스는 건드리지 않는다.
 
 ## 화면용 API 타입
 
