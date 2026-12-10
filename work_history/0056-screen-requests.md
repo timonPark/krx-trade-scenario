@@ -6,7 +6,7 @@
 | 브랜치 | issue/56-screen-requests |
 | 이슈 카테고리 | REFACTOR |
 | 시작 시간 | 2026-12-10 14:55 |
-| 완료 시간 | |
+| 완료 시간 | 2026-12-10 15:08 |
 | PR | https://github.com/timonPark/krx-trade-scenario/pull/59 |
 
 ## 중단
@@ -94,3 +94,15 @@ PR: https://github.com/timonPark/krx-trade-scenario/pull/59
 ### 2026-12-10 15:07 after 3. PR 확인
 
 사용자가 추가 의견 없이 머지하라고 했다.
+
+### 2026-12-10 15:08 after 4. 추가 작업 또는 머지
+
+추가 의견 없음. `mergeable` 이 MERGEABLE 인 것을 확인한 뒤 PR #59 를 squash 머지했다 (상태 MERGED 확인).
+
+### 2026-12-10 15:08 after 5. 회고
+
+없음. 겪은 일(fast refresh 경고, 20줄 넘는 훅)은 lint 가 잡았고, 리뷰가 찾은 빠진 테스트는 일부러 깨뜨려 보기로 확인했다.
+
+### 2026-12-10 15:08 after 6. 최종 기록
+
+결과: 화면의 서버 요청은 `api.ts`, 보내는 중·안내 상태는 `useSubmit` 하나를 지난다. 로그인 버튼이 막힌 채 남는 결함을 고쳤다. PR #59 머지.
