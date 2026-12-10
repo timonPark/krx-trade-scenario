@@ -7,12 +7,13 @@
 | 이슈 카테고리 | FEAT |
 | 시작 시간 | 2026-12-10 13:24 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/46 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
+| 2026-12-10 13:42 | PR 확인 대기 | |
 
 ## 이력
 
@@ -123,3 +124,7 @@ agy 실행 앞뒤 `git status` 같음. Codex 는 `< /dev/null` 로 돌려 멈추
 
 - `uv run pytest` 185 passed, ruff·format·함수 길이 통과
 - `npm test` 47 passed, lint 오류 없음, build 성공, check:api 같음
+
+### 2026-12-10 13:42 after 2. 커밋 · 푸시 · PR
+
+PR #46: https://github.com/timonPark/krx-trade-scenario/pull/46
