@@ -191,6 +191,21 @@ export interface components {
             /** Status */
             status: string;
         };
+        /**
+         * IpCheckAnswer
+         * @description 방금 한 확인의 결과. 공인 IP 를 알아내지 못했으면 address 만 null 이다.
+         */
+        IpCheckAnswer: {
+            /** Address */
+            address: string | null;
+            /** Allowed */
+            allowed: boolean;
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+        };
         /** IpCheckRequest */
         IpCheckRequest: {
             /** Password */
@@ -531,7 +546,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["IpStatus"];
+                    "application/json": components["schemas"]["IpCheckAnswer"];
                 };
             };
             /** @description Unauthorized */

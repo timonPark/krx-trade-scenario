@@ -1,5 +1,5 @@
 import { useState, type ReactElement } from 'react'
-import { checkIp, formatCheckedAt, type IpStatus } from './ip'
+import { checkIp, formatCheckedAt, type IpCheckAnswer, type IpStatus } from './ip'
 import type { TossResult } from './toss'
 
 const ALLOWED_TEXT: string = '토스가 이 IP 의 호출을 받습니다'
@@ -72,7 +72,7 @@ function useIpForm(initialStatus: IpStatus): IpForm {
   const [error, setError] = useState<string | null>(null)
   const { sending, whileSending }: Sending = useSending()
 
-  function apply(result: TossResult<IpStatus>): void {
+  function apply(result: TossResult<IpCheckAnswer>): void {
     if (result.kind === 'refused') return setError(result.message)
     setError(null)
     setStatus(result.body)

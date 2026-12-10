@@ -20,7 +20,6 @@ from krx_trade_scenario.accounts.toss_key import (
     unlock_toss_key,
 )
 from krx_trade_scenario.api.auth import Locked, Refusal, Refused, require_account
-from krx_trade_scenario.api.connection import IpStatus
 from krx_trade_scenario.broker.toss import (
     IpCheckResult,
     TossKeyRejected,
@@ -36,6 +35,14 @@ class IpCheckRequest(BaseModel):
     password: str
 
 
+class IpCheckAnswer(BaseModel):
+    """방금 한 확인의 결과. 공인 IP 를 알아내지 못했으면 address 만 null 이다."""
+
+    address: str | None
+    allowed: bool
+    checked_at: datetime
+
+
 def unlock_or_refuse(account: Account, password: str) -> UnlockedToss:
     """틀린 비밀번호는 403, 넣은 키가 없으면 409 로 거절한다. 잠긴 계정은 앱이 423 으로 바꾼다."""
     try:
@@ -46,7 +53,8 @@ def unlock_or_refuse(account: Account, password: str) -> UnlockedToss:
         raise Refused(409, "no_toss_key") from None
 
 
-def ask_toss(unlocked: UnlockedToss) -> IpCheckResult:
+def check_ip_or_refuse(unlocked: UnlockedToss) -> IpCheckResult:
+    """토스에 IP 를 확인한다. 키가 거부되면 422, 닿지 못하면 502 로 거절한다."""
     try:
         return check_ip_allowed(unlocked.key)
     except TossKeyRejected:
@@ -70,8 +78,8 @@ def check_ip(
     body: IpCheckRequest,
     account: Annotated[Account, Depends(require_account)],
     db: Annotated[Session, Depends(get_db)],
-) -> IpStatus:
-    result: IpCheckResult = ask_toss(unlock_or_refuse(account, body.password))
-    record: IpCheckRecord = IpCheckRecord(result.address, result.allowed, datetime.now(UTC))
-    save_ip_check(db, account.id, record)
-    return IpStatus(address=record.address, allowed=record.allowed, checked_at=record.checked_at)
+) -> IpCheckAnswer:
+    result: IpCheckResult = check_ip_or_refuse(unlock_or_refuse(account, body.password))
+    checked_at: datetime = datetime.now(UTC)
+    save_ip_check(db, account.id, IpCheckRecord(result.address, result.allowed, checked_at))
+    return IpCheckAnswer(address=result.address, allowed=result.allowed, checked_at=checked_at)

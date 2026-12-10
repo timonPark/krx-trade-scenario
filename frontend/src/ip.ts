@@ -4,6 +4,7 @@ import { callWithRefusals, type TossResult } from './toss'
 
 export type IpStatus = components['schemas']['IpStatus']
 type IpCheckRequest = components['schemas']['IpCheckRequest']
+export type IpCheckAnswer = components['schemas']['IpCheckAnswer']
 
 const IP_REFUSALS: Record<string, string> = {
   wrong_password: '비밀번호가 맞지 않습니다',
@@ -20,7 +21,7 @@ export function formatCheckedAt(checkedAt: string): string {
   return SEOUL_TIME.format(new Date(checkedAt))
 }
 
-export function checkIp(password: string): Promise<TossResult<IpStatus>> {
+export function checkIp(password: string): Promise<TossResult<IpCheckAnswer>> {
   const request: IpCheckRequest = { password }
-  return callWithRefusals<IpStatus>('POST', '/api/connection/ip-check', request, IP_REFUSALS)
+  return callWithRefusals<IpCheckAnswer>('POST', '/api/connection/ip-check', request, IP_REFUSALS)
 }
