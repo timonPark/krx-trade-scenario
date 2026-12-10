@@ -7,13 +7,14 @@
 | 이슈 카테고리 | FIX |
 | 시작 시간 | 2026-12-10 11:10 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/44 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
 | 2026-12-10 11:11 | 버그 재현 대기 | 2026-12-10 11:13 |
+| 2026-12-10 11:24 | PR 확인 대기 | |
 
 ## 이력
 
@@ -100,3 +101,7 @@
 
 - `uv run pytest` 138 passed, ruff·format·함수 길이 통과 (FIX 3, 백엔드 변경 없음)
 - `npm test` 33 passed, lint 오류 없음, build 성공, check:api 같음
+
+### 2026-12-10 11:24 after 2. 커밋 · 푸시 · PR
+
+PR #44: https://github.com/timonPark/krx-trade-scenario/pull/44
