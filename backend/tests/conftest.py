@@ -46,9 +46,10 @@ def isolate_settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setenv("KRX_SESSION_SECRET", TEST_SESSION_SECRET)
     monkeypatch.setenv("KRX_TELEGRAM_KEY", TEST_TELEGRAM_KEY)
     monkeypatch.setenv("KRX_DATABASE_URL", build_test_database_url())
-    # 가짜 서버를 띄우지 않은 테스트가 실제 텔레그램과 토스에 닿지 않게 한다.
+    # 가짜 서버를 띄우지 않은 테스트가 실제 텔레그램, 토스, 공인 IP 서비스에 닿지 않게 한다.
     monkeypatch.setenv("KRX_TELEGRAM_BASE_URL", closed_port_url())
     monkeypatch.setenv("KRX_TOSS_BASE_URL", closed_port_url())
+    monkeypatch.setenv("KRX_PUBLIC_IP_URL", closed_port_url())
     clear_cached_settings()
     yield
     clear_cached_settings()
@@ -155,6 +156,7 @@ def fake_toss(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeToss]:
     """가짜 토스 서버를 띄우고 앱이 그곳을 부르게 한다."""
     fake, server = start_fake_toss()
     monkeypatch.setenv("KRX_TOSS_BASE_URL", fake.base_url)
+    monkeypatch.setenv("KRX_PUBLIC_IP_URL", f"{fake.base_url}/ip")
     get_settings.cache_clear()
     yield fake
     server.shutdown()

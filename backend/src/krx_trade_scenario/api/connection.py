@@ -1,4 +1,4 @@
-"""연결 설정: 계정의 토스·텔레그램·IP 상태와 텔레그램 저장. 토스 키 저장은 toss_connection.py.
+"""연결 설정: 계정의 토스·텔레그램·IP 상태와 텔레그램 저장. 토스 키 저장은 toss_connection.py, IP 확인은 ip_check.py.
 
 저장한 비밀 정보는 어떤 응답에도 담지 않는다. 연결됐는지만 알린다.
 """
@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, StringConstraints
 from sqlalchemy.orm import Session
 
+from krx_trade_scenario.accounts.ip_status import IpCheckRecord, find_ip_check
 from krx_trade_scenario.accounts.secrets import (
     TelegramDestination,
     has_telegram_destination,
@@ -57,14 +58,14 @@ class TelegramSetting(BaseModel):
 def read_connection(
     account: Annotated[Account, Depends(require_account)], db: Annotated[Session, Depends(get_db)]
 ) -> Connection:
-    # IP 는 #9 가 채운다.
     brokerage_account: str | None = find_brokerage_account(db, account.id)
+    ip: IpCheckRecord = find_ip_check(db, account.id)
     return Connection(
         toss=TossStatus(
             connected=brokerage_account is not None, brokerage_account=brokerage_account
         ),
         telegram=TelegramStatus(connected=has_telegram_destination(db, account.id)),
-        ip=IpStatus(address=None, allowed=None, checked_at=None),
+        ip=IpStatus(address=ip.address, allowed=ip.allowed, checked_at=ip.checked_at),
     )
 
 

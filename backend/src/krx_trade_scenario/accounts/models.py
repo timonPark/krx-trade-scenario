@@ -34,7 +34,7 @@ class SessionRow(Base):
 
 
 class AccountSecretRow(Base):
-    """계정마다 한 줄. 암호화된 형태로만 둔다. IP 확인 열은 뒤의 이슈가 더한다."""
+    """계정마다 한 줄. 비밀 정보는 암호화된 형태로만 둔다. 마지막 IP 확인 결과도 여기 둔다."""
 
     __tablename__ = "account_secrets"
 
@@ -52,3 +52,7 @@ class AccountSecretRow(Base):
     brokerage_account: Mapped[str | None] = mapped_column(Text, default=None)
     # 서버 열쇠(KRX_TELEGRAM_KEY)로 암호화한 봇 토큰과 대화방 ID. nonce 12바이트 + AES-GCM 암호문.
     telegram_encrypted: Mapped[bytes | None] = mapped_column(LargeBinary, default=None)
+    # 마지막 IP 확인의 공인 IP (알아내지 못했으면 None), 허용 여부, 확인한 시각.
+    ip_address: Mapped[str | None] = mapped_column(Text, default=None)
+    ip_allowed: Mapped[bool | None] = mapped_column(Boolean, default=None)
+    ip_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)

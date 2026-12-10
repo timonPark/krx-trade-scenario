@@ -15,6 +15,8 @@ from urllib.parse import parse_qs
 FAKE_CLIENT_ID: str = "tsck_live_fake-client-id-for-tests"
 FAKE_CLIENT_SECRET: str = "fake-client-secret-for-tests-0123"
 FAKE_ACCESS_TOKEN: str = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJmYWtlIn0.ZmFrZS1zaWduYXR1cmU"
+# 같은 가짜 서버가 공인 IP 를 알려 주는 바깥 서비스(GET /ip, 평문 본문)도 흉내 낸다.
+FAKE_PUBLIC_IP: str = "203.0.113.7"
 FIRST_ACCOUNT_NO: str = "12345678901"
 SECOND_ACCOUNT_NO: str = "98765432109"
 Answer = tuple[int, dict[str, object]]
@@ -40,11 +42,13 @@ class FakeToss:
     )
     # "token" 이면 토큰 발급에서, "accounts" 면 계좌 목록에서 이 PC 의 IP 를 거부한다.
     ip_refused_at: str | None = None
-    # 정해 두면 모든 요청에 이 상태 코드로 답한다 (429, 500 같은 드문 응답을 만든다).
+    # 정해 두면 공인 IP 말고 모든 요청에 이 상태 코드로 답한다 (429, 500 같은 드문 응답을 만든다).
     forced_status: int | None = None
     # 켜면 실제 토스처럼 계좌 목록을 초당 1회만 받고, 넘으면 429 를 돌려준다.
     accounts_rate_limited: bool = False
     last_accounts_call: float = 0.0
+    # 공인 IP 서비스가 돌려줄 본문. None 이면 500 으로 답한다.
+    public_ip: str | None = FAKE_PUBLIC_IP
     paths: list[str] = field(default_factory=list)
     base_url: str = ""
 
@@ -76,6 +80,8 @@ class FakeToss:
     def answer(self, method: str, path: str, form: dict[str, str], authorization: str) -> Answer:
         """요청 하나에 대한 상태 코드와 응답 본문. 받은 경로를 paths 에 쌓는다."""
         self.paths.append(path)
+        if (method, path) == ("GET", "/ip"):
+            return (500, {}) if self.public_ip is None else (200, {"text": self.public_ip})
         if self.forced_status is not None:
             return self.forced_status, toss_error("forced", "정해 둔 응답")
         if (method, path) == ("POST", "/oauth2/token"):
@@ -100,9 +106,13 @@ def make_handler(fake: FakeToss) -> type[BaseHTTPRequestHandler]:
             self.reply(*fake.answer("GET", self.path, {}, self.headers.get("Authorization", "")))
 
         def reply(self, status: int, body: dict[str, object]) -> None:
-            payload: bytes = json.dumps(body).encode()
+            # {"text": ...} 는 평문으로 보낸다 (공인 IP 서비스의 응답 모양).
+            text: object = body.get("text")
+            payload: bytes = str(text).encode() if text is not None else json.dumps(body).encode()
             self.send_response(status)
-            self.send_header("Content-Type", "application/json")
+            self.send_header(
+                "Content-Type", "text/plain" if text is not None else "application/json"
+            )
             self.send_header("Content-Length", str(len(payload)))
             self.end_headers()
             self.wfile.write(payload)
