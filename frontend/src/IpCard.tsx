@@ -1,6 +1,8 @@
 import { useState, type ReactElement } from 'react'
+import type { Result } from './api'
 import { checkIp, formatCheckedAt, type IpCheckAnswer, type IpStatus } from './ip'
-import type { TossResult } from './toss'
+import NoteView from './NoteView'
+import { useSubmit, type Note, type Submit } from './submit'
 
 const ALLOWED_TEXT: string = '토스가 이 IP 의 호출을 받습니다'
 const DENIED_TEXT: string = '토스가 이 IP 의 호출을 받지 않습니다. 토스증권에 이 IP 를 등록해 주세요'
@@ -8,7 +10,7 @@ type IpForm = {
   status: IpStatus
   password: string
   setPassword: (value: string) => void
-  error: string | null
+  note: Note
   sending: boolean
   submit: () => Promise<void>
 }
@@ -20,7 +22,7 @@ export default function IpCard({ initialStatus, tossConnected }: { initialStatus
       <h2 id="ip-title">이 PC 의 IP</h2>
       <LastCheck status={form.status} />
       {tossConnected ? <IpCheckFields form={form} /> : <p className="sub">토스 키를 먼저 넣어 주세요</p>}
-      {form.error && <div className="note danger" role="alert">{form.error}</div>}
+      <NoteView note={form.note} />
     </section>
   )
 }
@@ -49,40 +51,23 @@ function IpCheckFields({ form }: { form: IpForm }): ReactElement {
   )
 }
 
-type Sending = { sending: boolean; whileSending: (work: () => Promise<void>) => Promise<void> }
-
-// 요청 하나가 끝날 때까지 버튼을 막는다. 요청이 예외로 끝나도 막힌 채 남지 않는다.
-function useSending(): Sending {
-  const [sending, setSending] = useState<boolean>(false)
-  async function whileSending(work: () => Promise<void>): Promise<void> {
-    setSending(true)
-    try {
-      await work()
-    } finally {
-      setSending(false)
-    }
-  }
-  return { sending, whileSending }
-}
-
 // 확인에 성공하면 결과를 바꾸고 비밀번호 칸을 비운다. 실패하면 전의 결과를 그대로 두고 이유를 보여 준다.
 function useIpForm(initialStatus: IpStatus): IpForm {
   const [status, setStatus] = useState<IpStatus>(initialStatus)
   const [password, setPassword] = useState<string>('')
-  const [error, setError] = useState<string | null>(null)
-  const { sending, whileSending }: Sending = useSending()
+  const form: Submit = useSubmit()
 
-  function apply(result: TossResult<IpCheckAnswer>): void {
-    if (result.kind === 'refused') return setError(result.message)
-    setError(null)
+  function apply(result: Result<IpCheckAnswer>): void {
+    if (result.kind === 'refused') return form.refuse(result.message)
+    form.clear()
     setStatus(result.body)
     setPassword('')
   }
 
   async function submit(): Promise<void> {
-    if (password === '') return setError('현재 비밀번호를 입력해 주세요')
-    await whileSending(async () => apply(await checkIp(password)))
+    if (password === '') return form.refuse('현재 비밀번호를 입력해 주세요')
+    await form.run(async () => apply(await checkIp(password)))
   }
 
-  return { status, password, setPassword, error, sending, submit }
+  return { status, password, setPassword, note: form.note, sending: form.sending, submit }
 }

@@ -462,3 +462,15 @@ test('토스 키를 저장하면 새로 고치지 않아도 IP 확인 버튼이 
 
   expect(within(screen.getByRole('region', { name: '이 PC 의 IP' })).getByRole('button', { name: '토스 허용 여부 확인' })).toBeTruthy()
 })
+
+test('로그인 응답을 읽지 못해도 로그인 버튼이 다시 눌린다', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (url: string): Promise<Response> => {
+    if (url === '/api/auth/me') return new Response(JSON.stringify(NOT_LOGGED_IN.body), { status: 401 })
+    return new Response('<html>not json</html>', { status: 200 })
+  }))
+  render(<App />)
+
+  await logInAs(userEvent.setup(), 'jiho', 'pw')
+
+  await vi.waitFor(() => expect((screen.getByRole('button', { name: '로그인' }) as HTMLButtonElement).disabled).toBe(false))
+})

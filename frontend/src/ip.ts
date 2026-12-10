@@ -1,6 +1,6 @@
 // 연결 설정의 "이 PC 의 IP" 칸: 토스가 이 PC 의 IP 를 받는지 확인한다.
 import type { components } from './api-types.gen'
-import { callWithRefusals, type TossResult } from './toss'
+import { send, type Result } from './api'
 
 export type IpStatus = components['schemas']['IpStatus']
 type IpCheckRequest = components['schemas']['IpCheckRequest']
@@ -21,7 +21,7 @@ export function formatCheckedAt(checkedAt: string): string {
   return SEOUL_TIME.format(new Date(checkedAt))
 }
 
-export function checkIp(password: string): Promise<TossResult<IpCheckAnswer>> {
+export function checkIp(password: string): Promise<Result<IpCheckAnswer>> {
   const request: IpCheckRequest = { password }
-  return callWithRefusals<IpCheckAnswer>('POST', '/api/connection/ip-check', request, IP_REFUSALS)
+  return send<IpCheckAnswer>('POST', '/api/connection/ip-check', request, IP_REFUSALS)
 }

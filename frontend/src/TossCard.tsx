@@ -1,9 +1,10 @@
 import { useState, type ReactElement } from 'react'
-import { listTossAccounts, saveToss, type TossAccountOption, type TossKeyFields, type TossResult, type TossStatus } from './toss'
+import type { Result } from './api'
+import NoteView from './NoteView'
+import { SAVED_PLACEHOLDER, useSubmit, type Note, type Submit } from './submit'
+import { listTossAccounts, saveToss, type TossAccountOption, type TossKeyFields, type TossStatus } from './toss'
 
-const SAVED_PLACEHOLDER: string = '저장됨 · 다시 볼 수 없고 교체만 됩니다'
 const PASSWORD_LABEL: string = '현재 비밀번호 (키를 암호화하는 데 씁니다)'
-type Note = { kind: 'ok' | 'danger'; text: string } | null
 type TossInputs = TossKeyFields & {
   setClientId: (value: string) => void
   setClientSecret: (value: string) => void
@@ -15,13 +16,6 @@ type TossChoice = {
   chosenRef: string | null
   setChosenRef: (value: string | null) => void
   setOptions: (value: TossAccountOption[] | null) => void
-}
-type Feedback = {
-  note: Note
-  setNote: (value: Note) => void
-  sending: boolean
-  refuse: (message: string) => void
-  whileSending: (work: () => Promise<void>) => Promise<void>
 }
 type TossSave = { status: TossStatus; save: (accountRef: string) => Promise<void> }
 type TossActions = { submit: () => Promise<void>; saveChosen: () => Promise<void> }
@@ -41,7 +35,7 @@ export default function TossCard({ initialStatus, onConnected }: { initialStatus
         <button className="btn primary" disabled={form.sending} onClick={() => void form.submit()}>저장하고 연결 확인</button>
       </div>
       {form.options && <AccountChoice form={form} />}
-      {form.note && <div className={`note ${form.note.kind}`} role={form.note.kind === 'danger' ? 'alert' : 'status'}>{form.note.text}</div>}
+      <NoteView note={form.note} />
     </section>
   )
 }
@@ -94,65 +88,47 @@ function useTossChoice(): TossChoice {
   return { options, chosenRef, setChosenRef, setOptions }
 }
 
-function useFeedback(): Feedback {
-  const [note, setNote] = useState<Note>(null)
-  const [sending, setSending] = useState<boolean>(false)
-  function refuse(message: string): void {
-    setNote({ kind: 'danger', text: message })
-  }
-  // 요청 하나가 끝날 때까지 버튼을 막는다. 요청이 예외로 끝나도 막힌 채 남지 않는다.
-  async function whileSending(work: () => Promise<void>): Promise<void> {
-    setSending(true)
-    try {
-      await work()
-    } finally {
-      setSending(false)
-    }
-  }
-  return { note, setNote, sending, refuse, whileSending }
-}
-
 function trimmedFields(inputs: TossInputs): TossKeyFields {
   return { clientId: inputs.clientId.trim(), clientSecret: inputs.clientSecret.trim(), password: inputs.password }
 }
 
 // 고른 계좌로 저장한다. 성공하면 입력 칸과 계좌 목록을 비우고, 실패하면 넣은 값을 그대로 둔다.
-function useTossSave(initialStatus: TossStatus, inputs: TossInputs, choice: TossChoice, feedback: Feedback, onConnected: () => void): TossSave {
+function useTossSave(initialStatus: TossStatus, inputs: TossInputs, choice: TossChoice, feedback: Submit, onConnected: () => void): TossSave {
   const [status, setStatus] = useState<TossStatus>(initialStatus)
   async function save(accountRef: string): Promise<void> {
-    const result: TossResult<TossStatus> = await saveToss(trimmedFields(inputs), accountRef)
+    const result: Result<TossStatus> = await saveToss(trimmedFields(inputs), accountRef)
     if (result.kind === 'refused') return feedback.refuse(result.message)
     setStatus(result.body)
     onConnected()
     inputs.clear()
     choice.setOptions(null)
-    feedback.setNote({ kind: 'ok', text: '토스증권에 연결했습니다.' })
+    feedback.ok('토스증권에 연결했습니다.')
   }
   return { status, save }
 }
 
 // 계좌가 하나면 바로 저장하고, 여럿이면 목록을 보여 고르게 한다.
-function useChooseOrSave(choice: TossChoice, feedback: Feedback, save: (accountRef: string) => Promise<void>): (listed: TossResult<TossAccountOption[]>) => Promise<void> {
-  return async function chooseOrSave(listed: TossResult<TossAccountOption[]>): Promise<void> {
+function useChooseOrSave(choice: TossChoice, feedback: Submit, save: (accountRef: string) => Promise<void>): (listed: Result<TossAccountOption[]>) => Promise<void> {
+  return async function chooseOrSave(listed: Result<TossAccountOption[]>): Promise<void> {
     if (listed.kind === 'refused') return feedback.refuse(listed.message)
     if (listed.body.length === 1) return save(listed.body[0].account_ref)
-    feedback.setNote(null)
+    feedback.clear()
     choice.setChosenRef(null)
     choice.setOptions(listed.body)
   }
 }
 
-function useTossActions(inputs: TossInputs, choice: TossChoice, feedback: Feedback, save: (accountRef: string) => Promise<void>): TossActions {
-  const chooseOrSave: (listed: TossResult<TossAccountOption[]>) => Promise<void> = useChooseOrSave(choice, feedback, save)
+function useTossActions(inputs: TossInputs, choice: TossChoice, feedback: Submit, save: (accountRef: string) => Promise<void>): TossActions {
+  const chooseOrSave: (listed: Result<TossAccountOption[]>) => Promise<void> = useChooseOrSave(choice, feedback, save)
   async function submit(): Promise<void> {
     const fields: TossKeyFields = trimmedFields(inputs)
     if (fields.clientId === '' || fields.clientSecret === '' || fields.password === '') return feedback.refuse('토스 키와 현재 비밀번호를 입력해 주세요')
     choice.setOptions(null)
-    await feedback.whileSending(async () => chooseOrSave(await listTossAccounts(fields)))
+    await feedback.run(async () => chooseOrSave(await listTossAccounts(fields)))
   }
   async function saveChosen(): Promise<void> {
     const chosenRef: string | null = choice.chosenRef
-    if (chosenRef !== null) await feedback.whileSending(() => save(chosenRef))
+    if (chosenRef !== null) await feedback.run(() => save(chosenRef))
   }
   return { submit, saveChosen }
 }
@@ -169,7 +145,7 @@ function useTossForm(initialStatus: TossStatus, onConnected: () => void): TossFo
   const typed: TossInputs = useTossInputs()
   const choice: TossChoice = useTossChoice()
   const inputs: TossInputs = { ...typed, setClientId: forgettingChoice(choice, typed.setClientId), setClientSecret: forgettingChoice(choice, typed.setClientSecret) }
-  const feedback: Feedback = useFeedback()
+  const feedback: Submit = useSubmit()
   const { status, save }: TossSave = useTossSave(initialStatus, inputs, choice, feedback, onConnected)
   const actions: TossActions = useTossActions(inputs, choice, feedback, save)
   return { ...inputs, ...choice, ...actions, status, note: feedback.note, sending: feedback.sending }
