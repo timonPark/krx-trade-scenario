@@ -7,12 +7,13 @@
 | 이슈 카테고리 | FEAT |
 | 시작 시간 | 2026-12-10 10:30 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/38 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
+| 2026-12-10 10:50 | PR 확인 대기 | |
 
 ## 이력
 
@@ -134,3 +135,7 @@ FEAT. 이슈의 라벨과 같다.
 
 - `uv run pytest` → 138 passed. ruff check, ruff format --check, check_function_length.py 통과
 - `npm test` → 31 passed, `npm run lint` 오류 없음, `npm run build` 성공, `npm run check:api` 같음
+
+### 2026-12-10 10:50 after 2. 커밋 · 푸시 · PR
+
+커밋 ec8fcbe 를 푸시하고 PR #38 을 만들었다: https://github.com/timonPark/krx-trade-scenario/pull/38
