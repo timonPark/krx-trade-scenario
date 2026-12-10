@@ -60,3 +60,43 @@
 
 - `uv run pytest` 221 passed (212 + 새 9), ruff·format·함수 길이 통과
 - `npm test` 58 passed, lint 오류 없음, build 성공, check:api 같음
+
+### 2026-12-10 14:51 REFACTOR 3. 코드 리뷰
+
+| 도구 | 모델 | 걸린 시간 |
+|---|---|---|
+| Claude Code | 새 서브에이전트 (general-purpose) | 약 95초 |
+| Codex | gpt-6-astra | 49초 |
+| agy | Gemini 4 Neon (Medium) | 162초 |
+
+세 도구 모두 테스트를 돌리지 않았다 (#52 의 지시). agy 실행 앞뒤 `git status` 같음.
+
+### 2026-12-10 14:51 REFACTOR 4. 리뷰 검증
+
+| 지적한 도구 | 파일:줄 | 내용 | 판정 | 확인한 것 / 부적합 이유 |
+|---|---|---|---|---|
+| Codex | tests/test_outbound.py:18, test_toss_client.py:143,152 | `with pytest.raises(...) as` 변수에 타입 없음 | 부적합 | `pytest.raises` 가 타입이 정해진 ExceptionInfo 를 돌려준다. #8·#9 의 테스트와 같은 모양이고 그때 지적되지 않았다 |
+| Claude | api/app.py:59,64 | `SERVICE_REFUSALS` 를 두고 isinstance 에 두 예외를 다시 씀 | 적합 | 목록이 둘로 갈라져 한쪽만 고치면 500 |
+| Claude, agy | api/app.py:66 | `FIXED_FAILURES[type(error)]` 는 하위 클래스에서 KeyError | 적합 | Starlette 는 MRO 로 처리기를 고른다 |
+| Claude | outbound.py:30-34 | `httpx.InvalidURL` 은 HTTPError 가 아니라 주소가 든 예외가 올라간다 | 적합 | `http://bad\x00host/...` 로 InvalidURL 을 확인함 |
+| Claude, agy | tests/test_service_urls.py | 텔레그램 바탕 주소, 빈 문자열 `""`, 공인 IP 의 앞뒤 공백을 보지 않는다 | 적합 | |
+| Claude | docs/TRD.md 3장 | 새 공용 모듈 `outbound.py` 가 구성 요소에 없다 | 적합 | M2 가 찾을 모듈 |
+| agy | outbound.py:14-15 | 타입이 명시된 튜플의 반복문 변수를 따로 선언 | 적합 | 코드 규칙 3 의 단서 (#42) |
+| agy | api/app.py:95-96 | 반복문 변수 `failure: type[Exception]` 따로 선언 | 적합 | 같은 이유 |
+
+### 2026-12-10 14:51 REFACTOR 5. 반영
+
+- `api/app.py`: `failure_answer` 가 `SERVICE_REFUSALS` 를 쓰고, 고정 실패는 isinstance 로 찾는다 (못 찾으면 다시 던진다). 반복문 변수 선언 제거.
+- `outbound.py`: `httpx.InvalidURL` 도 `Unreachable` 로. 반복문 변수 선언 제거.
+- TRD 3장에 `outbound.py` 한 줄.
+- 더한 테스트와 일부러 깨뜨려 본 실패 (모두 되돌리고 `cmp` 로 같음 확인):
+  - InvalidURL 잡기 제거 → `test_invalid_url_is_unreachable_without_the_url` 실패. 처음 쓴 주소(`http://[bad-host...`)는 ConnectError 라 깨뜨려도 통과했다. 제어 문자 주소로 바꿔 다시 확인.
+  - isinstance 찾기를 정확한 타입 찾기로 → `test_subclass_of_a_failure_gets_the_same_answer` 실패
+  - 바탕 주소에서 텔레그램 빼기 → `test_base_urls_..._slash[telegram_base_url]` 실패
+  - 공백 빼기 제거 → `test_public_ip_url_keeps_its_trailing_slash` 실패. 처음에는 서식 정리 뒤 내 문자열 교체가 걸리지 않아 공백 없는 값으로 시험하고 있었고 깨뜨려도 통과했다. 고쳐서 다시 확인.
+  - 빈 값 처리 바꾸기 → `test_blank_service_url_means_the_real_service` 의 `""`·`"  "` 경우 실패
+
+### 2026-12-10 14:51 after 1. 테스트·검사 통과
+
+- `uv run pytest` 227 passed, ruff·format·함수 길이 통과
+- `npm test` 58 passed, lint 오류 없음, build 성공, check:api 같음

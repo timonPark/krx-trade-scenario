@@ -11,7 +11,6 @@ import httpx
 
 TIMEOUT_SECONDS: float = 10.0
 _REQUEST_LOGGERS: tuple[str, ...] = ("httpx", "httpcore")
-_logger_name: str
 for _logger_name in _REQUEST_LOGGERS:
     logging.getLogger(_logger_name).setLevel(logging.WARNING)
 
@@ -33,7 +32,8 @@ def call(
         return httpx.request(
             method, url, json=json, data=form, headers=headers, timeout=TIMEOUT_SECONDS
         )
-    except httpx.HTTPError:
+    except (httpx.HTTPError, httpx.InvalidURL):
+        # InvalidURL 은 HTTPError 가 아니다. 메시지에 주소가 들어 있어 함께 막는다.
         pass
     # except 블록 밖에서 던져야 __context__ 에도 원래 예외가 남지 않는다.
     raise Unreachable()

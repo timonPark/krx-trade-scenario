@@ -29,3 +29,12 @@ def test_requests_are_not_logged(fake_toss: FakeToss, caplog: pytest.LogCaptureF
     call("GET", f"{fake_toss.base_url}{SECRET_PATH}")
 
     assert "secret-in-the-path" not in caplog.text
+
+
+def test_invalid_url_is_unreachable_without_the_url() -> None:
+    # 제어 문자가 든 주소는 httpx.InvalidURL 이 된다 (HTTPError 의 하위가 아니다).
+    with pytest.raises(Unreachable) as raised:
+        call("GET", "http://bad\x00host/bot123456:secret-in-the-path")
+
+    assert raised.value.__context__ is None
+    assert "secret-in-the-path" not in str(raised.value)

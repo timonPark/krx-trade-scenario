@@ -56,14 +56,20 @@ FIXED_FAILURES: dict[type[Exception], tuple[int, str]] = {
     TossKeyMissing: (409, "no_toss_key"),
     Unreachable: (502, "unreachable"),
 }
-SERVICE_REFUSALS: tuple[type[Exception], ...] = (TelegramRefused, TossRefused)
+SERVICE_REFUSALS: tuple[type[TelegramRefused], type[TossRefused]] = (TelegramRefused, TossRefused)
 
 
 def failure_answer(error: Exception) -> tuple[int, str]:
-    """바깥 서비스의 거절은 닿지 못함이면 502, 그 밖은 422 이고 reason 은 그 이유다."""
-    if isinstance(error, TelegramRefused | TossRefused):
+    """바깥 서비스의 거절은 닿지 못함이면 502, 그 밖은 422 이고 reason 은 그 이유다.
+
+    처리기는 하위 클래스에도 불리므로 정확한 타입이 아니라 isinstance 로 찾는다.
+    """
+    if isinstance(error, SERVICE_REFUSALS):
         return (502 if error.reason == "unreachable" else 422), error.reason
-    return FIXED_FAILURES[type(error)]
+    for failure, answer in FIXED_FAILURES.items():
+        if isinstance(error, failure):
+            return answer
+    raise error
 
 
 async def answer_failure(request: Request, error: Exception) -> JSONResponse:
@@ -92,7 +98,6 @@ def create_app() -> FastAPI:
     app.add_exception_handler(auth.Refused, answer_refusal)
     app.add_exception_handler(AccountLocked, answer_locked)
     app.add_exception_handler(RequestValidationError, answer_invalid_request)
-    failure: type[Exception]
     for failure in (*FIXED_FAILURES, *SERVICE_REFUSALS):
         app.add_exception_handler(failure, answer_failure)
     app.add_middleware(SameNetworkOnly)
