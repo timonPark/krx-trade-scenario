@@ -6,7 +6,7 @@
 | 브랜치 | issue/57-test-setup |
 | 이슈 카테고리 | REFACTOR |
 | 시작 시간 | 2026-12-10 15:12 |
-| 완료 시간 | |
+| 완료 시간 | 2026-12-10 15:23 |
 | PR | https://github.com/timonPark/krx-trade-scenario/pull/60 |
 
 ## 중단
@@ -100,3 +100,17 @@ PR: https://github.com/timonPark/krx-trade-scenario/pull/60
 ### 2026-12-10 15:23 after 3. PR 확인
 
 사용자가 추가 의견 없이 머지하라고 했다.
+
+### 2026-12-10 15:23 after 4. 추가 작업 또는 머지
+
+추가 의견 없음. `mergeable` 이 MERGEABLE 인 것을 확인한 뒤 PR #60 을 squash 머지했다 (상태 MERGED 확인).
+
+### 2026-12-10 15:23 after 5. 회고
+
+없음. 겪은 문제 둘은 이미 있는 장치가 잡았다.
+- 일회용 스크립트가 여러 줄 import 안에 줄을 넣어 문법 오류가 난 것은 ruff 가 잡았다 (REFACTOR 1).
+- 완료 기준 grep(`cache_clear`)이 "캐시를 비우지 않고 설정만 바꾼 곳"을 놓친 것은 코드 리뷰 둘이 잡았다 (REFACTOR 4). 기준을 등록할 때 내가 증상 하나만 세게 적은 실수다.
+
+### 2026-12-10 15:23 after 6. 최종 기록
+
+결과: 테스트의 설정 바꾸기는 `use_settings`, 가짜 바깥 서버는 `fake_server.py`, 토스 연결 준비는 `conftest` 의 공용 준비 하나를 지난다. 테스트 수 227 그대로. PR #60 머지. 에픽 #54 의 마지막 하위 이슈다.
