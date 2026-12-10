@@ -6,7 +6,7 @@
 | 브랜치 | issue/41-dev-servers-localhost |
 | 이슈 카테고리 | FIX |
 | 시작 시간 | 2026-12-10 11:10 |
-| 완료 시간 | |
+| 완료 시간 | 2026-12-10 11:25 |
 | PR | https://github.com/timonPark/krx-trade-scenario/pull/44 |
 
 ## 중단
@@ -109,3 +109,20 @@ PR #44: https://github.com/timonPark/krx-trade-scenario/pull/44
 ### 2026-12-10 11:25 after 3. PR 확인
 
 사용자가 추가 의견 없이 머지하라고 했다.
+
+### 2026-12-10 11:25 after 4. 추가 작업 또는 머지
+
+추가 의견 없음. `mergeable` 이 MERGEABLE 인 것을 확인한 뒤 PR #44 를 squash 머지했다 (상태 MERGED 확인).
+
+### 2026-12-10 11:25 after 5. 회고
+
+1. 도구: Codex 를 백그라운드로 돌리면 표준 입력을 기다리며 멈춘다
+   - 겪은 일: FIX 4 에서 Codex 가 "Reading additional input from stdin..." 에서 멈춰 다른 두 리뷰가 끝난 뒤에도 결과가 없었다. 사용자가 "아직도 검토중이냐"고 물은 뒤에야 알았다. `< /dev/null` 로 다시 돌려 34초에 끝났다.
+   - 고칠 곳: `docs/issue-workflow/code-review.md` 의 Codex 명령 끝에 `< /dev/null` 을 붙인다.
+2. 정보: 개발용 `.env` 의 필수 값이 비어 있는 것을 이슈를 시작하기 전에 알 수 없다
+   - 겪은 일: FIX 1 의 사용자 재현이 이 버그가 아니라 빈 `KRX_SESSION_SECRET` 때문에 먼저 실패했다.
+   - 고칠 곳: `scripts/dev-servers.sh start` 가 백엔드를 띄우기 전에 `KRX_SESSION_SECRET`·`KRX_TELEGRAM_KEY` 가 비었는지 보고, 비었으면 무엇을 넣어야 하는지 한 줄로 알리고 멈춘다.
+
+### 2026-12-10 11:25 after 6. 최종 기록
+
+결과: 개발 화면과 미리보기가 127.0.0.1 에서 들어 `dev-servers.sh start` 가 이 PC 에서 통과한다. PR #44 머지.
