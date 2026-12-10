@@ -7,12 +7,13 @@
 | 이슈 카테고리 | REFACTOR |
 | 시작 시간 | 2026-12-10 14:55 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/59 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
+| 2026-12-10 15:04 | PR 확인 대기 | |
 
 ## 이력
 
@@ -85,3 +86,7 @@
 
 - `npm test` 61 passed, lint 오류·경고 없음, build 성공, check:api 같음
 - `uv run pytest` 227 passed, ruff·format·함수 길이 통과
+
+### 2026-12-10 15:04 after 2. 커밋 · 푸시 · PR
+
+PR: https://github.com/timonPark/krx-trade-scenario/pull/59
