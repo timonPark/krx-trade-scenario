@@ -6,7 +6,7 @@
 | 브랜치 | issue/40-library-logs |
 | 이슈 카테고리 | CHORE |
 | 시작 시간 | 2026-12-10 10:58 |
-| 완료 시간 | |
+| 완료 시간 | 2026-12-10 11:08 |
 | PR | https://github.com/timonPark/krx-trade-scenario/pull/43 |
 
 ## 중단
@@ -76,3 +76,13 @@ PR #43: https://github.com/timonPark/krx-trade-scenario/pull/43
 ### 2026-12-10 11:08 after 3. PR 확인
 
 사용자가 추가 의견 없이 머지하라고 했다.
+
+### 2026-12-10 11:08 after 5. 회고
+
+1. 도구: 출력 비교에 쓸 "작업 전" 출력을 미리 남기는 방법이 정해져 있지 않다
+   - 겪은 일: CHORE 1 에서 `-rA` 출력은 미리 남겼지만 기본 출력은 남기지 않아, `git stash` 로 잠시 되돌려 얻었다. 커밋하지 않은 변경을 다루는 명령이라 위험하다 (code-review.md 가 되돌리기에 쓰지 말라는 명령).
+   - 고칠 곳: 출력 비교가 완료 기준에 있는 이슈는 before 9 플랜의 첫 단계에 "작업 전 출력을 scratchpad 에 남긴다"를 넣는다 — `docs/issue-workflow/README.md` before 9 "하는 일"에 한 줄.
+
+### 2026-12-10 11:08 after 6. 최종 기록
+
+결과: 테스트 중에도 라이브러리 로그가 켜져 있어, 로그 노출 테스트가 우회 없이 지킨다. PR #43 머지.
