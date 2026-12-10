@@ -5,9 +5,9 @@ httpx 의 요청 로그를 막고 실패를 알릴 때 원래 예외를 잇지 �
 """
 
 import logging
-from ipaddress import ip_address
 import time
 from dataclasses import dataclass, field
+from ipaddress import ip_address
 from typing import Literal
 
 import httpx
