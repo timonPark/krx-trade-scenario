@@ -14,7 +14,9 @@ config = context.config
 # Interpret the config file for Python logging.
 # This line sets up loggers basically.
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    # 테스트는 같은 프로세스에서 마이그레이션을 돌린다.
+    # 이미 있는 로거(httpx 등)를 끄면 로그에 비밀이 남는지 보는 테스트가 헛돈다.
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 # add your model's MetaData object here
 # for 'autogenerate' support

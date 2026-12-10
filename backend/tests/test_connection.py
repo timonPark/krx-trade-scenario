@@ -204,13 +204,9 @@ def test_no_response_or_log_reveals_the_saved_values(
     logged_in: Callable[..., TestClient],
     fake_telegram: FakeTelegram,
     caplog: pytest.LogCaptureFixture,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     client: TestClient = logged_in()
     caplog.set_level(logging.DEBUG)
-    # 테스트 저장소를 만든 Alembic 의 fileConfig 가 기존 로거를 꺼 두므로 다시 켠다.
-    for name in ("httpx", "httpcore"):
-        monkeypatch.setattr(logging.getLogger(name), "disabled", False)
 
     responses: list[Response] = send_every_kind_of_request(client, fake_telegram)
 
