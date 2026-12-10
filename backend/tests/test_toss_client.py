@@ -1,0 +1,94 @@
+import pytest
+
+from krx_trade_scenario.accounts.toss_key import TossKey
+from krx_trade_scenario.broker.toss import (
+    TossAccount,
+    TossRefused,
+    list_toss_accounts,
+    mask_account_no,
+)
+from tests.fake_toss import (
+    FAKE_CLIENT_ID,
+    FAKE_CLIENT_SECRET,
+    FIRST_ACCOUNT_NO,
+    SECOND_ACCOUNT_NO,
+    FakeToss,
+    toss_account,
+)
+
+KEY: TossKey = TossKey(client_id=FAKE_CLIENT_ID, client_secret=FAKE_CLIENT_SECRET)
+
+
+def test_accounts_come_back_with_seq_number_and_kind(fake_toss: FakeToss) -> None:
+    fake_toss.accounts = [toss_account(FIRST_ACCOUNT_NO, 1), toss_account(SECOND_ACCOUNT_NO, 3)]
+
+    accounts: list[TossAccount] = list_toss_accounts(KEY)
+
+    assert [(a.account_seq, a.account_no, a.kind) for a in accounts] == [
+        (1, FIRST_ACCOUNT_NO, "BROKERAGE"),
+        (3, SECOND_ACCOUNT_NO, "BROKERAGE"),
+    ]
+    assert fake_toss.paths == ["/oauth2/token", "/api/v1/accounts"]
+
+
+def test_account_repr_does_not_show_the_unmasked_number(fake_toss: FakeToss) -> None:
+    account: TossAccount = list_toss_accounts(KEY)[0]
+
+    assert FIRST_ACCOUNT_NO not in repr(account)
+
+
+def test_wrong_key_is_refused_as_invalid_key(fake_toss: FakeToss) -> None:
+    with pytest.raises(TossRefused) as refused:
+        list_toss_accounts(TossKey(client_id=FAKE_CLIENT_ID, client_secret="틀린-비밀"))
+
+    assert refused.value.reason == "invalid_key"
+    assert fake_toss.paths == ["/oauth2/token"]
+
+
+def test_refused_ip_is_refused_as_ip_not_allowed(fake_toss: FakeToss) -> None:
+    fake_toss.ip_refused_at = "token"
+
+    with pytest.raises(TossRefused) as refused:
+        list_toss_accounts(KEY)
+
+    assert refused.value.reason == "ip_not_allowed"
+
+
+def test_ip_refused_at_the_account_list_is_ip_not_allowed(fake_toss: FakeToss) -> None:
+    fake_toss.ip_refused_at = "accounts"
+
+    with pytest.raises(TossRefused) as refused:
+        list_toss_accounts(KEY)
+
+    assert refused.value.reason == "ip_not_allowed"
+    assert fake_toss.paths == ["/oauth2/token", "/api/v1/accounts"]
+
+
+def test_empty_account_list_is_no_account(fake_toss: FakeToss) -> None:
+    fake_toss.accounts = []
+
+    with pytest.raises(TossRefused) as refused:
+        list_toss_accounts(KEY)
+
+    assert refused.value.reason == "no_account"
+
+
+def test_unreachable_toss_is_unreachable() -> None:
+    with pytest.raises(TossRefused) as refused:
+        list_toss_accounts(KEY)
+
+    assert refused.value.reason == "unreachable"
+
+
+@pytest.mark.parametrize("status", [429, 500, 503])
+def test_other_failures_are_unreachable(fake_toss: FakeToss, status: int) -> None:
+    fake_toss.forced_status = status
+
+    with pytest.raises(TossRefused) as refused:
+        list_toss_accounts(KEY)
+
+    assert refused.value.reason == "unreachable"
+
+
+def test_masked_account_keeps_only_the_last_four_digits() -> None:
+    assert mask_account_no(FIRST_ACCOUNT_NO) == "*******8901"

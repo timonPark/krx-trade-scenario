@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from krx_trade_scenario.accounts.service import AccountLocked
-from krx_trade_scenario.api import auth, connection
+from krx_trade_scenario.api import auth, connection, toss_connection
 from krx_trade_scenario.api.access import SameNetworkOnly
 from krx_trade_scenario.config import get_settings
 
@@ -61,6 +61,7 @@ def create_app() -> FastAPI:
     app.include_router(router)
     app.include_router(auth.router)
     app.include_router(connection.router)
+    app.include_router(toss_connection.router)
     app.add_exception_handler(auth.Refused, answer_refusal)
     app.add_exception_handler(AccountLocked, answer_locked)
     app.add_exception_handler(RequestValidationError, answer_invalid_request)

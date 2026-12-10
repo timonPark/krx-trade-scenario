@@ -1,4 +1,4 @@
-"""연결 설정: 계정의 토스·텔레그램·IP 상태와 텔레그램 저장.
+"""연결 설정: 계정의 토스·텔레그램·IP 상태와 텔레그램 저장. 토스 키 저장은 toss_connection.py.
 
 저장한 비밀 정보는 어떤 응답에도 담지 않는다. 연결됐는지만 알린다.
 """
@@ -16,6 +16,7 @@ from krx_trade_scenario.accounts.secrets import (
     save_telegram_destination,
 )
 from krx_trade_scenario.accounts.service import Account
+from krx_trade_scenario.accounts.toss_key import find_brokerage_account
 from krx_trade_scenario.api.auth import Refusal, Refused, require_account
 from krx_trade_scenario.db import get_db
 from krx_trade_scenario.notify.telegram import TEST_MESSAGE, TelegramRefused, send_telegram_message
@@ -56,9 +57,12 @@ class TelegramSetting(BaseModel):
 def read_connection(
     account: Annotated[Account, Depends(require_account)], db: Annotated[Session, Depends(get_db)]
 ) -> Connection:
-    # 토스와 IP 는 #8, #9 가 채운다.
+    # IP 는 #9 가 채운다.
+    brokerage_account: str | None = find_brokerage_account(db, account.id)
     return Connection(
-        toss=TossStatus(connected=False, brokerage_account=None),
+        toss=TossStatus(
+            connected=brokerage_account is not None, brokerage_account=brokerage_account
+        ),
         telegram=TelegramStatus(connected=has_telegram_destination(db, account.id)),
         ip=IpStatus(address=None, allowed=None, checked_at=None),
     )

@@ -15,6 +15,7 @@ from krx_trade_scenario.api.app import create_app
 from krx_trade_scenario.config import REPO_ROOT, Settings, get_settings
 from krx_trade_scenario.db import get_engine, open_db_session
 from tests.fake_telegram import FakeTelegram, closed_port_url, start_fake_telegram
+from tests.fake_toss import FakeToss, start_fake_toss
 
 TEST_DATABASE: str = "krx_trade_scenario_test"
 TEST_SESSION_SECRET: str = "test-only-session-secret-0123456789abcdef"
@@ -45,8 +46,9 @@ def isolate_settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setenv("KRX_SESSION_SECRET", TEST_SESSION_SECRET)
     monkeypatch.setenv("KRX_TELEGRAM_KEY", TEST_TELEGRAM_KEY)
     monkeypatch.setenv("KRX_DATABASE_URL", build_test_database_url())
-    # 가짜 서버를 띄우지 않은 테스트가 실제 텔레그램에 닿지 않게 한다.
+    # 가짜 서버를 띄우지 않은 테스트가 실제 텔레그램과 토스에 닿지 않게 한다.
     monkeypatch.setenv("KRX_TELEGRAM_BASE_URL", closed_port_url())
+    monkeypatch.setenv("KRX_TOSS_BASE_URL", closed_port_url())
     clear_cached_settings()
     yield
     clear_cached_settings()
@@ -142,6 +144,17 @@ def fake_telegram(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeTelegram]:
     """가짜 텔레그램 서버를 띄우고 앱이 그곳을 부르게 한다."""
     fake, server = start_fake_telegram()
     monkeypatch.setenv("KRX_TELEGRAM_BASE_URL", fake.base_url)
+    get_settings.cache_clear()
+    yield fake
+    server.shutdown()
+    server.server_close()
+
+
+@pytest.fixture
+def fake_toss(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeToss]:
+    """가짜 토스 서버를 띄우고 앱이 그곳을 부르게 한다."""
+    fake, server = start_fake_toss()
+    monkeypatch.setenv("KRX_TOSS_BASE_URL", fake.base_url)
     get_settings.cache_clear()
     yield fake
     server.shutdown()
