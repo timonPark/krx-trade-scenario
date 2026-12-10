@@ -6,11 +6,11 @@ Argon2id(비밀번호, 소금)로 계산한 열쇠로 다시 AES-GCM 으로 감�
 """
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from argon2.low_level import Type, hash_secret_raw
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from krx_trade_scenario.accounts.models import AccountSecretRow
@@ -27,10 +27,10 @@ ARGON2_PARALLELISM: int = 4
 
 
 class TossKey(BaseModel):
-    """토스증권 Open API 키 (docs/toss-api.md 1장)."""
+    """토스증권 Open API 키 (docs/toss-api.md 1장). repr 에 값이 나오지 않는다."""
 
-    client_id: str
-    client_secret: str
+    client_id: str = Field(repr=False)
+    client_secret: str = Field(repr=False)
 
 
 @dataclass(frozen=True)
@@ -54,7 +54,7 @@ class ChosenAccount:
 class UnlockedToss:
     """비밀번호로 푼 토스 키와 고른 계좌. 메모리에만 둔다."""
 
-    key: TossKey
+    key: TossKey = field(repr=False)
     account_seq: int
 
 
@@ -144,21 +144,27 @@ def find_brokerage_account(db: Session, account_id: int) -> str | None:
 
 def read_sealed_toss(db: Session, account_id: int) -> tuple[SealedTossKey, int]:
     row: AccountSecretRow | None = db.get(AccountSecretRow, account_id)
-    if row is None or row.toss_key_encrypted is None:
+    """저장된 암호문과 고른 계좌. 하나라도 비어 있으면 넣지 않은 것으로 보고 TossKeyMissing."""
+    if (
+        row is None
+        or row.toss_key_encrypted is None
+        or row.toss_data_key_wrapped is None
+        or row.salt is None
+        or row.toss_account_seq is None
+    ):
         raise TossKeyMissing()
     sealed: SealedTossKey = SealedTossKey(
-        key_encrypted=row.toss_key_encrypted,
-        data_key_wrapped=row.toss_data_key_wrapped or b"",
-        salt=row.salt or b"",
+        row.toss_key_encrypted, row.toss_data_key_wrapped, row.salt
     )
-    return sealed, row.toss_account_seq or 0
+    return sealed, row.toss_account_seq
 
 
 def unlock_toss_key(account: Account, password: str) -> UnlockedToss:
     """현재 비밀번호로 계정의 토스 키를 푼다. 승인과 실행이 쓴다.
 
     비밀번호가 틀리면 WrongPassword (틀린 횟수에 센다), 잠긴 계정이면 AccountLocked,
-    넣은 키가 없으면 TossKeyMissing.
+    넣은 키가 없으면 TossKeyMissing. 비밀번호가 맞는데 풀리지 않으면(암호문이 손상됨)
+    cryptography 의 InvalidTag.
     """
     if not verify_account_password(account, password):
         raise WrongPassword()

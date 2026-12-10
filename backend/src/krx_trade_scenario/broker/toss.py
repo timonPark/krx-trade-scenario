@@ -5,6 +5,7 @@ httpx 의 요청 로그를 막고 실패를 알릴 때 원래 예외를 잇지 �
 """
 
 import logging
+import time
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -16,6 +17,8 @@ from krx_trade_scenario.config import get_settings
 
 REQUEST_TIMEOUT_SECONDS: float = 10.0
 VISIBLE_DIGITS: int = 4
+# 계좌 목록의 호출 한도는 초당 1회다 (docs/toss-api.md 3장). 넘으면 이만큼 기다려 한 번 더 부른다.
+RATE_LIMIT_WAIT_SECONDS: float = 1.0
 FailureReason = Literal["invalid_key", "ip_not_allowed", "no_account", "unreachable"]
 
 _REQUEST_LOGGERS: tuple[str, ...] = ("httpx", "httpcore")
@@ -119,9 +122,21 @@ def request_token(key: TossKey) -> str:
         raise TossRefused("unreachable") from None
 
 
-def fetch_accounts(token: str) -> list[TossAccount]:
+def get_accounts_once_more_if_limited(token: str) -> httpx.Response:
+    """계좌 목록을 부른다. 429 면 기다려 한 번 더 부른다.
+
+    목록을 보여 준 직후 저장하면 같은 초에 두 번 불러 한도에 걸린다.
+    """
     headers: dict[str, str] = {"Authorization": f"Bearer {token}"}
     response: httpx.Response = send("GET", "/api/v1/accounts", headers=headers)
+    if response.status_code != 429:
+        return response
+    time.sleep(RATE_LIMIT_WAIT_SECONDS)
+    return send("GET", "/api/v1/accounts", headers=headers)
+
+
+def fetch_accounts(token: str) -> list[TossAccount]:
+    response: httpx.Response = get_accounts_once_more_if_limited(token)
     if response.status_code != 200:
         raise TossRefused(reason_for_accounts_failure(response))
     try:

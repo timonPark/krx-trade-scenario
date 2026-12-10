@@ -70,3 +70,56 @@
 
 - `uv run pytest` 175 passed, ruff·format·함수 길이 통과
 - `npm test` 43 passed, lint 오류 없음 (useTossForm 37줄을 훅 다섯으로 나눔), build 성공, check:api 같음
+
+### 2026-12-10 13:41 FEAT 3. 코드 리뷰
+
+| 도구 | 모델 | 걸린 시간 |
+|---|---|---|
+| Claude Code | 새 서브에이전트 (general-purpose) | 약 94초 |
+| Codex | gpt-6-astra | 61초 |
+| agy | Gemini 4 Neon (Medium) | 207초 |
+
+agy 실행 앞뒤 `git status` 같음. Codex 는 `< /dev/null` 로 돌려 멈추지 않았다.
+
+### 2026-12-10 13:41 FEAT 4. 리뷰 검증
+
+| 지적한 도구 | 파일:줄 | 내용 | 판정 | 확인한 것 / 부적합 이유 |
+|---|---|---|---|---|
+| Codex | frontend/src/TossCard.tsx:126 | 계좌가 하나면 목록 직후 저장이 계좌 목록을 다시 불러 초당 1회 한도(429)에 걸린다 | 적합 | toss-api.md 3장의 ACCOUNT 초당 1회. 가짜 서버에 한도를 켜면 저장이 502 가 될 길이 있다 |
+| Codex, agy | frontend/src/TossCard.tsx:112, 123-144 | 목록을 받은 뒤 키를 고치거나 다시 눌러 거절돼도 앞의 계좌 목록이 남는다 | 적합 | 입력 변경과 submit 이 options 를 건드리지 않는다 |
+| Codex, agy | frontend/tests/App.test.tsx:234 | FIRST_OPTION·SECOND_OPTION 타입 없음 | 적합 | 코드 규칙 3 |
+| Codex | frontend/src/TossCard.tsx:100 | `refuse` 변수 타입 없음 | 적합 | 화살표 함수 상수. 함수 선언으로 바꿈 |
+| Codex | frontend/src/TossCard.tsx:54 | onChange 의 `e` 타입 없음 | 부적합 | JSX 속성이 타입을 정한다. TelegramCard 와 같은 기존 모양 |
+| Claude | backend/.../accounts/toss_key.py:29-58 | TossKey·UnlockedToss 의 repr 에 키 원래 값 | 적합 | pydantic 기본 repr 이 client_secret 을 보인다 |
+| Claude | backend/.../accounts/toss_key.py:145-154 | 일부만 찬 행을 빈 값·0 으로 채운다 | 적합 | `or b""`, `or 0` |
+| Claude | backend/.../accounts/toss_key.py:157-167 | 풀리지 않을 때 InvalidTag 가 문서에 없다 | 적합 | 문서 주석에 적음 |
+| Claude | backend/.../api/toss_connection.py:45 | 빈 비밀번호도 잠금 횟수에 센다 | 부적합 | 로그인도 같다. 현재 비밀번호 확인은 모두 verify_account_password 하나로 센다 (#6) |
+| Claude, agy | frontend/src/TossCard.tsx:135-139 | whileSending 에 finally 가 없어 예외 때 버튼이 막힌 채 남는다 | 적합 | 사실 |
+| Claude | frontend/src/toss.ts:27-31 | 세션이 끝나면 "서버 응답 401" | 부적합 | 텔레그램 칸도 같다. 세션 만료 안내는 화면 전체의 일이라 이 이슈 범위 밖 |
+| Claude | accounts/toss_key.py:20, secrets.py:18 | AES-GCM 봉인 코드 중복 | 부적합 | 이슈를 막지 않는 정리. 구조 점검 후보로 남긴다 |
+| Claude | backend/tests/test_toss_connection.py:212 | 틀린 비밀번호·없는 계좌로 교체 실패 때 전 값 유지 테스트 없음 | 적합 | 저장 없는 상태만 시험했다 |
+| Claude | backend/tests/test_toss_connection.py:266 | 다른 계정이 unlock 하면 TossKeyMissing 테스트 없음 | 적합 | |
+| Claude | backend/tests/test_toss_connection.py:248 | 비밀 노출 테스트가 unknown_account·423 과 repr 를 지나지 않는다 | 적합 | |
+| Claude, agy | frontend/tests/App.test.tsx | PUT 실패와 교체 실패 때 "연결됨" 유지 화면 테스트 없음 | 적합 | |
+| agy | backend/tests/test_toss_connection.py:109 | 토스 저장이 텔레그램을 지우지 않는지, 새 키 교체 뒤 unlock 이 새 키를 주는지 테스트 없음 | 적합 | |
+
+### 2026-12-10 13:41 FEAT 5. 반영
+
+- `broker/toss.py`: 계좌 목록이 429 면 1초 기다려 한 번 더 부른다. 가짜 서버에 `accounts_rate_limited`. TRD 7장에 적음.
+- `accounts/toss_key.py`: TossKey 두 값과 UnlockedToss.key 를 repr 에서 뺌. 일부만 찬 행은 TossKeyMissing. InvalidTag 를 문서 주석에 적음.
+- 화면: 키를 고치거나 다시 누르면 계좌 목록을 치운다. whileSending 을 try/finally 로. refuse 를 함수 선언으로. 테스트 상수 타입.
+- 더한 테스트와 일부러 깨뜨려 본 실패 (모두 되돌리고 `cmp` 로 같음 확인):
+  - TossKey repr 숨김 제거 → `test_key_repr_does_not_show_the_values` 실패
+  - 429 다시 부르기 제거 → `test_rate_limited_account_list_is_called_once_more`, `test_list_then_save_passes_the_one_per_second_account_limit` 실패
+  - toss_account_seq 빈 값 검사 제거 → `test_partly_stored_key_is_treated_as_missing` 실패
+  - 행을 계정 id 없이 읽기 → `test_another_account_cannot_unlock_a_key_it_did_not_save` 실패
+  - 계좌 확인 전에 저장 → `test_wrong_password_or_unknown_account_keeps_the_previous_connection[failing_save1]` 실패
+  - 키 암호문을 갱신하지 않기 → `test_replacing_with_a_new_key_unlocks_the_new_key_and_account` 실패
+  - 토스 저장 때 텔레그램 지우기 → `test_saving_toss_keeps_the_telegram_destination` 실패
+  - 화면: 키 변경 때 목록 치우기 제거 → "계좌 목록을 받은 뒤 키를 고치면 앞의 목록이 사라진다" 실패. submit 의 목록 치우기 제거 → "다시 눌러 거절되면 앞의 계좌 목록이 남지 않는다" 실패. 저장 거절 안내 제거 → "계좌를 고른 뒤 저장이 거절되면 이유가 보인다", "저장한 뒤 교체하다 실패하면…" 실패
+  - 확인하지 못함: `test_unlocked_toss_repr_does_not_show_the_key` 는 TossKey 숨김을 빼도 UnlockedToss 쪽 숨김으로 통과한다 (두 겹이라). `test_wrong_password_..._[failing_save0]` 과 whileSending 의 finally 는 깨뜨려 보지 않았다.
+
+### 2026-12-10 13:41 after 1. 테스트·검사 통과
+
+- `uv run pytest` 185 passed, ruff·format·함수 길이 통과
+- `npm test` 47 passed, lint 오류 없음, build 성공, check:api 같음

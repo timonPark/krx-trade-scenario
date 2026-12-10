@@ -49,3 +49,8 @@ def test_each_sealing_uses_a_new_salt_and_data_key() -> None:
     assert first.salt != second.salt
     assert first.data_key_wrapped != second.data_key_wrapped
     assert first.key_encrypted != second.key_encrypted
+
+
+def test_key_repr_does_not_show_the_values() -> None:
+    assert FAKE_CLIENT_ID not in repr(KEY)
+    assert FAKE_CLIENT_SECRET not in repr(KEY)

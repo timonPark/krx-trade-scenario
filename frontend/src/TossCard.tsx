@@ -20,8 +20,8 @@ type Feedback = {
   note: Note
   setNote: (value: Note) => void
   sending: boolean
-  setSending: (value: boolean) => void
   refuse: (message: string) => void
+  whileSending: (work: () => Promise<void>) => Promise<void>
 }
 type TossSave = { status: TossStatus; save: (accountRef: string) => Promise<void> }
 type TossActions = { submit: () => Promise<void>; saveChosen: () => Promise<void> }
@@ -97,8 +97,19 @@ function useTossChoice(): TossChoice {
 function useFeedback(): Feedback {
   const [note, setNote] = useState<Note>(null)
   const [sending, setSending] = useState<boolean>(false)
-  const refuse = (message: string): void => setNote({ kind: 'danger', text: message })
-  return { note, setNote, sending, setSending, refuse }
+  function refuse(message: string): void {
+    setNote({ kind: 'danger', text: message })
+  }
+  // 요청 하나가 끝날 때까지 버튼을 막는다. 요청이 예외로 끝나도 막힌 채 남지 않는다.
+  async function whileSending(work: () => Promise<void>): Promise<void> {
+    setSending(true)
+    try {
+      await work()
+    } finally {
+      setSending(false)
+    }
+  }
+  return { note, setNote, sending, refuse, whileSending }
 }
 
 function trimmedFields(inputs: TossInputs): TossKeyFields {
@@ -132,26 +143,31 @@ function useChooseOrSave(choice: TossChoice, feedback: Feedback, save: (accountR
 
 function useTossActions(inputs: TossInputs, choice: TossChoice, feedback: Feedback, save: (accountRef: string) => Promise<void>): TossActions {
   const chooseOrSave: (listed: TossResult<TossAccountOption[]>) => Promise<void> = useChooseOrSave(choice, feedback, save)
-  async function whileSending(work: () => Promise<void>): Promise<void> {
-    feedback.setSending(true)
-    await work()
-    feedback.setSending(false)
-  }
   async function submit(): Promise<void> {
     const fields: TossKeyFields = trimmedFields(inputs)
     if (fields.clientId === '' || fields.clientSecret === '' || fields.password === '') return feedback.refuse('토스 키와 현재 비밀번호를 입력해 주세요')
-    await whileSending(async () => chooseOrSave(await listTossAccounts(fields)))
+    choice.setOptions(null)
+    await feedback.whileSending(async () => chooseOrSave(await listTossAccounts(fields)))
   }
   async function saveChosen(): Promise<void> {
     const chosenRef: string | null = choice.chosenRef
-    if (chosenRef !== null) await whileSending(() => save(chosenRef))
+    if (chosenRef !== null) await feedback.whileSending(() => save(chosenRef))
   }
   return { submit, saveChosen }
 }
 
+// 키를 고치면 앞의 키로 받은 계좌 목록을 치운다. 다른 키의 계좌를 고르지 않게 한다.
+function forgettingChoice(choice: TossChoice, setter: (value: string) => void): (value: string) => void {
+  return (value: string): void => {
+    choice.setOptions(null)
+    setter(value)
+  }
+}
+
 function useTossForm(initialStatus: TossStatus): TossForm {
-  const inputs: TossInputs = useTossInputs()
+  const typed: TossInputs = useTossInputs()
   const choice: TossChoice = useTossChoice()
+  const inputs: TossInputs = { ...typed, setClientId: forgettingChoice(choice, typed.setClientId), setClientSecret: forgettingChoice(choice, typed.setClientSecret) }
   const feedback: Feedback = useFeedback()
   const { status, save }: TossSave = useTossSave(initialStatus, inputs, choice, feedback)
   const actions: TossActions = useTossActions(inputs, choice, feedback, save)

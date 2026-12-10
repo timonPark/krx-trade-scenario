@@ -92,3 +92,13 @@ def test_other_failures_are_unreachable(fake_toss: FakeToss, status: int) -> Non
 
 def test_masked_account_keeps_only_the_last_four_digits() -> None:
     assert mask_account_no(FIRST_ACCOUNT_NO) == "*******8901"
+
+
+def test_rate_limited_account_list_is_called_once_more(fake_toss: FakeToss) -> None:
+    fake_toss.accounts_rate_limited = True
+
+    list_toss_accounts(KEY)
+    accounts: list[TossAccount] = list_toss_accounts(KEY)
+
+    assert [a.account_seq for a in accounts] == [1]
+    assert fake_toss.paths.count("/api/v1/accounts") == 3

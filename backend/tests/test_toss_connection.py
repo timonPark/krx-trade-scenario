@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from krx_trade_scenario.accounts.models import AccountRow, AccountSecretRow
+from krx_trade_scenario.accounts.secrets import TelegramDestination, save_telegram_destination
 from krx_trade_scenario.accounts.service import Account, to_account
 from krx_trade_scenario.accounts.toss_key import (
     TossKeyMissing,
@@ -17,6 +18,7 @@ from krx_trade_scenario.accounts.toss_key import (
     unlock_toss_key,
 )
 from tests.conftest import TEST_PASSWORD
+from tests.fake_telegram import FAKE_BOT_TOKEN, FAKE_CHAT_ID
 from tests.fake_toss import (
     FAKE_ACCESS_TOKEN,
     FAKE_CLIENT_ID,
@@ -234,11 +236,20 @@ def test_database_keeps_no_original_value_and_a_salt_per_account(
     assert rows[0].salt != rows[1].salt
 
 
+def lock_client_account(client: TestClient) -> None:
+    """요청 도구가 로그인한 계정을 다섯 번 틀려 잠근다."""
+    for _ in range(5):
+        save_toss(client, password=WRONG_PASSWORD)
+
+
 def send_every_kind_of_toss_request(client: TestClient, fake: FakeToss) -> list[Response]:
     responses: list[Response] = [list_accounts(client), save_toss(client)]
     responses.append(client.get("/api/connection"))
     responses.append(save_toss(client, password=WRONG_PASSWORD))
     responses.append(save_toss(client, secret="rejected-secret"))
+    responses.append(save_toss(client, account_ref="7"))
+    lock_client_account(client)
+    responses.append(list_accounts(client))
     responses.append(client.put("/api/connection/toss", json={"client_secret": "rejected-secret"}))
     fake.ip_refused_at = "accounts"
     responses.append(list_accounts(client))
@@ -323,3 +334,98 @@ def test_openapi_declares_refusals_for_toss_paths(client: TestClient) -> None:
     ]:
         responses: dict[str, object] = paths[path][method]["responses"]
         assert {"401", "403", "422", "423", "502"} <= set(responses)
+
+
+@pytest.mark.parametrize(
+    "failing_save",
+    [
+        {"password": WRONG_PASSWORD},
+        {"account_ref": "7"},
+    ],
+)
+def test_wrong_password_or_unknown_account_keeps_the_previous_connection(
+    logged_in: Callable[..., TestClient],
+    fake_toss: FakeToss,
+    db: Session,
+    failing_save: dict[str, str],
+) -> None:
+    client: TestClient = logged_in()
+    save_toss(client)
+    before: AccountSecretRow = stored_secrets(db)[0]
+    saved: tuple[bytes | None, bytes | None] = (before.toss_key_encrypted, before.salt)
+
+    assert save_toss(client, **failing_save).status_code in (403, 422)
+
+    after: AccountSecretRow = stored_secrets(db)[0]
+    assert (after.toss_key_encrypted, after.salt) == saved
+    assert toss_status(client) == {"connected": True, "brokerage_account": FIRST_MASKED}
+
+
+def test_another_account_cannot_unlock_a_key_it_did_not_save(
+    logged_in: Callable[..., TestClient], fake_toss: FakeToss, db: Session
+) -> None:
+    save_toss(logged_in("jiho"))
+    logged_in("mina")
+
+    with pytest.raises(TossKeyMissing):
+        unlock_toss_key(to_account(find_account(db, "mina")), TEST_PASSWORD)
+
+
+def test_replacing_with_a_new_key_unlocks_the_new_key_and_account(
+    logged_in: Callable[..., TestClient], fake_toss: FakeToss, db: Session
+) -> None:
+    fake_toss.valid_keys.add((FAKE_CLIENT_ID, "new-secret-0123"))
+    fake_toss.accounts = [toss_account(FIRST_ACCOUNT_NO, 1), toss_account(SECOND_ACCOUNT_NO, 3)]
+    client: TestClient = logged_in()
+    save_toss(client, account_ref="1")
+
+    save_toss(client, account_ref="3", secret="new-secret-0123")
+
+    unlocked: UnlockedToss = unlock_toss_key(to_account(find_account(db, "jiho")), TEST_PASSWORD)
+    assert (unlocked.key.client_secret, unlocked.account_seq) == ("new-secret-0123", 3)
+
+
+def test_saving_toss_keeps_the_telegram_destination(
+    logged_in: Callable[..., TestClient], fake_toss: FakeToss, db: Session
+) -> None:
+    client: TestClient = logged_in()
+    jiho_id: int = find_account(db, "jiho").id
+    save_telegram_destination(
+        db, jiho_id, TelegramDestination(bot_token=FAKE_BOT_TOKEN, chat_id=FAKE_CHAT_ID)
+    )
+
+    save_toss(client)
+
+    assert client.get("/api/connection").json()["telegram"] == {"connected": True}
+
+
+def test_list_then_save_passes_the_one_per_second_account_limit(
+    logged_in: Callable[..., TestClient], fake_toss: FakeToss
+) -> None:
+    fake_toss.accounts_rate_limited = True
+    client: TestClient = logged_in()
+
+    assert list_accounts(client).status_code == 200
+    assert save_toss(client).status_code == 200
+
+
+def test_unlocked_toss_repr_does_not_show_the_key(
+    logged_in: Callable[..., TestClient], fake_toss: FakeToss, db: Session
+) -> None:
+    save_toss(logged_in())
+
+    unlocked: UnlockedToss = unlock_toss_key(to_account(find_account(db, "jiho")), TEST_PASSWORD)
+
+    assert FAKE_CLIENT_SECRET not in repr(unlocked)
+    assert FAKE_CLIENT_ID not in repr(unlocked)
+
+
+def test_partly_stored_key_is_treated_as_missing(
+    logged_in: Callable[..., TestClient], fake_toss: FakeToss, db: Session
+) -> None:
+    save_toss(logged_in())
+    stored_secrets(db)[0].toss_account_seq = None
+    db.commit()
+
+    with pytest.raises(TossKeyMissing):
+        unlock_toss_key(to_account(find_account(db, "jiho")), TEST_PASSWORD)

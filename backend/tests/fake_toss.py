@@ -7,6 +7,7 @@ ip_refused_at 으로 토큰 발급이나 계좌 목록에서의 IP 거부를, ac
 
 import json
 import threading
+import time
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs
@@ -41,6 +42,9 @@ class FakeToss:
     ip_refused_at: str | None = None
     # 정해 두면 모든 요청에 이 상태 코드로 답한다 (429, 500 같은 드문 응답을 만든다).
     forced_status: int | None = None
+    # 켜면 실제 토스처럼 계좌 목록을 초당 1회만 받고, 넘으면 429 를 돌려준다.
+    accounts_rate_limited: bool = False
+    last_accounts_call: float = 0.0
     paths: list[str] = field(default_factory=list)
     base_url: str = ""
 
@@ -57,9 +61,17 @@ class FakeToss:
     def answer_accounts(self, authorization: str) -> Answer:
         if authorization != f"Bearer {FAKE_ACCESS_TOKEN}":
             return 401, toss_error("invalid-token", "유효하지 않은 토큰입니다.")
+        if self.accounts_rate_limited and self.over_accounts_limit():
+            return 429, toss_error("rate-limit-exceeded", "호출 한도를 넘었습니다.")
         if self.ip_refused_at == "accounts":
             return 403, toss_error("ip-not-allowed", "허용되지 않은 IP 주소입니다.")
         return 200, {"result": self.accounts}
+
+    def over_accounts_limit(self) -> bool:
+        now: float = time.monotonic()
+        over: bool = now - self.last_accounts_call < 1.0
+        self.last_accounts_call = now
+        return over
 
     def answer(self, method: str, path: str, form: dict[str, str], authorization: str) -> Answer:
         """요청 하나에 대한 상태 코드와 응답 본문. 받은 경로를 paths 에 쌓는다."""
