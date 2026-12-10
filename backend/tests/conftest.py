@@ -1,11 +1,13 @@
 from collections.abc import Callable, Iterator
+from datetime import UTC, datetime, timedelta
+from typing import Protocol
 
 import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
 from httpx import Response
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, select, text
 from sqlalchemy.engine import Engine, make_url
 from sqlalchemy.orm import Session
 
@@ -14,13 +16,21 @@ from krx_trade_scenario.accounts.passwords import hash_password
 from krx_trade_scenario.api.app import create_app
 from krx_trade_scenario.config import REPO_ROOT, Settings, get_settings
 from krx_trade_scenario.db import get_engine, open_db_session
-from tests.fake_telegram import FakeTelegram, closed_port_url, start_fake_telegram
-from tests.fake_toss import FakeToss, start_fake_toss
+from tests.fake_server import FakeServer, closed_port_url, start_fake_server
+from tests.fake_telegram import FakeTelegram
+from tests.fake_toss import FAKE_CLIENT_ID, FAKE_CLIENT_SECRET, PUBLIC_IP_PATH, FakeToss
 
 TEST_DATABASE: str = "krx_trade_scenario_test"
 TEST_SESSION_SECRET: str = "test-only-session-secret-0123456789abcdef"
 TEST_PASSWORD: str = "테스트-비밀번호-1234"
 TEST_TELEGRAM_KEY: str = "test-only-telegram-key-0123456789abcdef"
+WRONG_PASSWORD: str = "틀린-비밀번호-0000"
+
+
+class UseSettings(Protocol):
+    """use_settings fixture 의 모양: 환경변수 이름과 값(글자)을 받는다."""
+
+    def __call__(self, **env: str) -> None: ...
 
 
 def build_test_database_url() -> str:
@@ -141,23 +151,84 @@ def logged_in(db: Session, make_account: Callable[..., AccountRow]) -> Callable[
 
 
 @pytest.fixture
-def fake_telegram(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeTelegram]:
-    """가짜 텔레그램 서버를 띄우고 앱이 그곳을 부르게 한다."""
-    fake, server = start_fake_telegram()
-    monkeypatch.setenv("KRX_TELEGRAM_BASE_URL", fake.base_url)
-    get_settings.cache_clear()
-    yield fake
-    server.shutdown()
-    server.server_close()
+def use_settings(monkeypatch: pytest.MonkeyPatch) -> UseSettings:
+    """환경변수를 넣고 설정 캐시와 저장소 연결 캐시를 함께 비운다. 테스트가 끝나면 되돌린다.
+
+    예: use_settings(KRX_HOST="127.0.0.1", KRX_DRY_RUN="false")
+    """
+
+    def apply(**env: str) -> None:
+        for name, value in env.items():
+            monkeypatch.setenv(name, value)
+        clear_cached_settings()
+
+    return apply
 
 
 @pytest.fixture
-def fake_toss(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeToss]:
-    """가짜 토스 서버를 띄우고 앱이 그곳을 부르게 한다."""
-    fake, server = start_fake_toss()
-    monkeypatch.setenv("KRX_TOSS_BASE_URL", fake.base_url)
-    monkeypatch.setenv("KRX_PUBLIC_IP_URL", f"{fake.base_url}/ip")
-    get_settings.cache_clear()
+def fake_telegram(use_settings: UseSettings) -> Iterator[FakeTelegram]:
+    """가짜 텔레그램 서버를 띄우고 앱이 그곳을 부르게 한다."""
+    fake: FakeTelegram = FakeTelegram()
+    server: FakeServer = start_fake_server(fake.reply)
+    fake.base_url = server.base_url
+    use_settings(KRX_TELEGRAM_BASE_URL=server.base_url)
     yield fake
-    server.shutdown()
-    server.server_close()
+    server.close()
+
+
+@pytest.fixture
+def fake_toss(use_settings: UseSettings) -> Iterator[FakeToss]:
+    """가짜 토스 서버를 띄우고 앱이 그곳을 부르게 한다. 같은 서버가 공인 IP 서비스도 흉내 낸다."""
+    fake: FakeToss = FakeToss()
+    server: FakeServer = start_fake_server(fake.reply)
+    fake.base_url = server.base_url
+    use_settings(
+        KRX_TOSS_BASE_URL=server.base_url, KRX_PUBLIC_IP_URL=f"{server.base_url}{PUBLIC_IP_PATH}"
+    )
+    yield fake
+    server.close()
+
+
+def find_account(db: Session, login_id: str) -> AccountRow:
+    """저장소의 최신 값을 읽는다 (expire_all).
+
+    커밋하지 않은 변경이 있으면 버려지므로 커밋한 뒤에 부른다.
+    """
+    db.expire_all()
+    return db.scalars(select(AccountRow).where(AccountRow.login_id == login_id)).one()
+
+
+def lock_account(db: Session, login_id: str) -> None:
+    """그 계정을 지금부터 10분 동안 잠근다."""
+    find_account(db, login_id).locked_until = datetime.now(UTC) + timedelta(minutes=10)
+    db.commit()
+
+
+def save_toss_key(
+    client: TestClient,
+    account_ref: str = "1",
+    password: str = TEST_PASSWORD,
+    secret: str = FAKE_CLIENT_SECRET,
+) -> Response:
+    """가짜 토스의 키로 토스 키를 저장하는 요청."""
+    body: dict[str, str] = {
+        "client_id": FAKE_CLIENT_ID,
+        "client_secret": secret,
+        "password": password,
+        "account_ref": account_ref,
+    }
+    return client.put("/api/connection/toss", json=body)
+
+
+@pytest.fixture
+def toss_connected(
+    logged_in: Callable[..., TestClient], fake_toss: FakeToss
+) -> Callable[..., TestClient]:
+    """계정을 만들고 로그인해 토스 키까지 저장한 요청 도구를 돌려준다."""
+
+    def connect(login_id: str = "jiho", password: str = TEST_PASSWORD) -> TestClient:
+        client: TestClient = logged_in(login_id, password=password)
+        assert save_toss_key(client, password=password).status_code == 200
+        return client
+
+    return connect

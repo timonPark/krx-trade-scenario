@@ -5,8 +5,7 @@ import pytest
 from krx_trade_scenario.accounts.models import AccountRow
 from krx_trade_scenario.accounts.service import Account, to_account, verify_account_password
 from krx_trade_scenario.accounts.sessions import session_key
-from krx_trade_scenario.config import get_settings
-from tests.conftest import TEST_PASSWORD
+from tests.conftest import TEST_PASSWORD, UseSettings
 
 
 def test_verify_account_password_accepts_only_the_right_password(
@@ -30,10 +29,9 @@ def test_verify_account_password_does_not_mix_accounts(
 
 @pytest.mark.parametrize("secret", ["", "too-short-secret"])
 def test_session_key_refuses_to_work_without_a_usable_secret(
-    monkeypatch: pytest.MonkeyPatch, secret: str
+    use_settings: UseSettings, secret: str
 ) -> None:
-    monkeypatch.setenv("KRX_SESSION_SECRET", secret)
-    get_settings.cache_clear()
+    use_settings(KRX_SESSION_SECRET=secret)
 
     with pytest.raises(RuntimeError, match="KRX_SESSION_SECRET"):
         session_key("아무-토큰")

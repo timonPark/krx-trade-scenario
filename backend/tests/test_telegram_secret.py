@@ -6,7 +6,7 @@ from krx_trade_scenario.accounts.secrets import (
     decrypt_telegram_destination,
     encrypt_telegram_destination,
 )
-from krx_trade_scenario.config import get_settings
+from tests.conftest import UseSettings
 from tests.fake_telegram import FAKE_BOT_TOKEN, FAKE_CHAT_ID
 
 DESTINATION: TelegramDestination = TelegramDestination(
@@ -42,11 +42,10 @@ def test_destination_sealed_for_one_account_does_not_open_for_another() -> None:
 
 
 def test_destination_does_not_open_with_another_server_key(
-    monkeypatch: pytest.MonkeyPatch,
+    use_settings: UseSettings,
 ) -> None:
     sealed: bytes = encrypt_telegram_destination(DESTINATION, account_id=1)
-    monkeypatch.setenv("KRX_TELEGRAM_KEY", "another-telegram-key-0123456789abcdef")
-    get_settings.cache_clear()
+    use_settings(KRX_TELEGRAM_KEY="another-telegram-key-0123456789abcdef")
 
     with pytest.raises(InvalidTag):
         decrypt_telegram_destination(sealed, account_id=1)
@@ -54,10 +53,9 @@ def test_destination_does_not_open_with_another_server_key(
 
 @pytest.mark.parametrize("key", ["", "too-short-key"])
 def test_encryption_refuses_to_work_without_a_usable_server_key(
-    monkeypatch: pytest.MonkeyPatch, key: str
+    use_settings: UseSettings, key: str
 ) -> None:
-    monkeypatch.setenv("KRX_TELEGRAM_KEY", key)
-    get_settings.cache_clear()
+    use_settings(KRX_TELEGRAM_KEY=key)
 
     with pytest.raises(RuntimeError, match="KRX_TELEGRAM_KEY"):
         encrypt_telegram_destination(DESTINATION, account_id=1)

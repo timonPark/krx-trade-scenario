@@ -19,9 +19,7 @@ from krx_trade_scenario.accounts.service import (
 )
 from krx_trade_scenario.api.app import create_app
 from krx_trade_scenario.api.auth import require_account
-from tests.conftest import TEST_PASSWORD, new_client
-
-WRONG: str = "틀린-비밀번호-0000"
+from tests.conftest import TEST_PASSWORD, WRONG_PASSWORD, new_client
 
 
 @pytest.fixture
@@ -36,7 +34,7 @@ def log_in(client: TestClient, password: str, login_id: str = "jiho") -> Respons
 
 def fail_logins(client: TestClient, times: int, login_id: str = "jiho") -> None:
     for _ in range(times):
-        assert log_in(client, WRONG, login_id).status_code == 401
+        assert log_in(client, WRONG_PASSWORD, login_id).status_code == 401
 
 
 def test_sixth_attempt_is_locked_even_with_the_right_password(
@@ -82,7 +80,7 @@ def test_attempts_while_locked_do_not_extend_the_lock(
     fail_logins(client, 5)
 
     clock.shift(timedelta(minutes=5))
-    assert log_in(client, WRONG).status_code == 423
+    assert log_in(client, WRONG_PASSWORD).status_code == 423
     assert log_in(client, TEST_PASSWORD).json()["retry_after_seconds"] == 300
     clock.shift(timedelta(minutes=5))
 
@@ -103,7 +101,7 @@ def test_count_restarts_from_zero_after_the_lock_ends(
 
 def test_unknown_login_id_is_never_locked(client: TestClient) -> None:
     for _ in range(10):
-        response: Response = log_in(client, WRONG, login_id="nobody")
+        response: Response = log_in(client, WRONG_PASSWORD, login_id="nobody")
         assert response.status_code == 401
         assert response.json() == {"reason": "wrong_credentials"}
 
@@ -134,7 +132,7 @@ def test_verify_account_password_counts_and_locks_on_the_fifth_miss(
 ) -> None:
     account: Account = to_account(make_account("jiho"))
     for _ in range(5):
-        assert verify_account_password(account, WRONG) is False
+        assert verify_account_password(account, WRONG_PASSWORD) is False
 
     with pytest.raises(AccountLocked) as locked:
         verify_account_password(account, TEST_PASSWORD)
@@ -147,8 +145,8 @@ def test_current_password_misses_and_login_misses_share_one_count(
 ) -> None:
     account: Account = to_account(make_account("jiho"))
     fail_logins(client, 3)
-    assert verify_account_password(account, WRONG) is False
-    assert verify_account_password(account, WRONG) is False
+    assert verify_account_password(account, WRONG_PASSWORD) is False
+    assert verify_account_password(account, WRONG_PASSWORD) is False
 
     assert log_in(client, TEST_PASSWORD).status_code == 423
 
@@ -183,7 +181,9 @@ def test_concurrent_misses_lock_on_exactly_the_fifth(
     clients: list[TestClient] = [new_client() for _ in range(10)]
 
     with ThreadPoolExecutor(max_workers=10) as pool:
-        statuses: list[int] = list(pool.map(lambda c: log_in(c, WRONG).status_code, clients))
+        statuses: list[int] = list(
+            pool.map(lambda c: log_in(c, WRONG_PASSWORD).status_code, clients)
+        )
 
     assert sorted(statuses) == [401] * 5 + [423] * 5
 
@@ -196,7 +196,7 @@ def test_misses_on_one_account_leave_the_other_accounts_count_alone(
     fail_logins(client, 4, login_id="mina")
 
     for _ in range(5):
-        assert verify_account_password(jiho, WRONG) is False
+        assert verify_account_password(jiho, WRONG_PASSWORD) is False
     with pytest.raises(AccountLocked):
         verify_account_password(jiho, TEST_PASSWORD)
     fail_logins(client, 1, login_id="mina")
@@ -219,11 +219,11 @@ def test_attempts_while_locked_are_neither_compared_nor_counted(
     )
 
     for _ in range(3):
-        assert log_in(client, WRONG).status_code == 423
+        assert log_in(client, WRONG_PASSWORD).status_code == 423
     clock.shift(timedelta(minutes=10))
     fail_logins(client, 4)
 
-    assert compared == [WRONG] * 4
+    assert compared == [WRONG_PASSWORD] * 4
     assert log_in(client, TEST_PASSWORD).status_code == 200
 
 

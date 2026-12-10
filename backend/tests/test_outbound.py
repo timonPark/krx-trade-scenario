@@ -3,7 +3,7 @@ import logging
 import pytest
 
 from krx_trade_scenario.outbound import Unreachable, call
-from tests.fake_telegram import closed_port_url
+from tests.fake_server import closed_port_url
 from tests.fake_toss import FAKE_PUBLIC_IP, FakeToss
 
 SECRET_PATH: str = "/bot123456:secret-in-the-path/sendMessage"
