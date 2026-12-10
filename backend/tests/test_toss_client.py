@@ -2,14 +2,19 @@ import pytest
 
 from krx_trade_scenario.accounts.toss_key import TossKey
 from krx_trade_scenario.broker.toss import (
+    IpCheckResult,
     TossAccount,
+    TossKeyRejected,
     TossRefused,
+    TossUnreachable,
+    check_ip_allowed,
     list_toss_accounts,
     mask_account_no,
 )
 from tests.fake_toss import (
     FAKE_CLIENT_ID,
     FAKE_CLIENT_SECRET,
+    FAKE_PUBLIC_IP,
     FIRST_ACCOUNT_NO,
     SECOND_ACCOUNT_NO,
     FakeToss,
@@ -102,3 +107,47 @@ def test_rate_limited_account_list_is_called_once_more(fake_toss: FakeToss) -> N
 
     assert [a.account_seq for a in accounts] == [1]
     assert fake_toss.paths.count("/api/v1/accounts") == 3
+
+
+def test_ip_check_says_allowed_with_the_public_address(fake_toss: FakeToss) -> None:
+    result: IpCheckResult = check_ip_allowed(KEY)
+
+    assert result == IpCheckResult(allowed=True, address=FAKE_PUBLIC_IP)
+
+
+@pytest.mark.parametrize("refused_at", ["token", "accounts"])
+def test_ip_check_says_refused_when_toss_refuses_the_ip(
+    fake_toss: FakeToss, refused_at: str
+) -> None:
+    fake_toss.ip_refused_at = refused_at
+
+    assert check_ip_allowed(KEY) == IpCheckResult(allowed=False, address=FAKE_PUBLIC_IP)
+
+
+def test_ip_check_with_no_account_still_says_allowed(fake_toss: FakeToss) -> None:
+    fake_toss.accounts = []
+
+    assert check_ip_allowed(KEY).allowed is True
+
+
+@pytest.mark.parametrize("public_ip", [None, "not-an-ip", "<html>"])
+def test_ip_check_without_a_readable_public_address_has_no_address(
+    fake_toss: FakeToss, public_ip: str | None
+) -> None:
+    fake_toss.public_ip = public_ip
+
+    assert check_ip_allowed(KEY) == IpCheckResult(allowed=True, address=None)
+
+
+def test_ip_check_with_a_rejected_key_raises_key_rejected(fake_toss: FakeToss) -> None:
+    fake_toss.valid_keys = set()
+
+    with pytest.raises(TossKeyRejected):
+        check_ip_allowed(KEY)
+
+
+def test_ip_check_without_reaching_toss_raises_unreachable(fake_toss: FakeToss) -> None:
+    fake_toss.forced_status = 503
+
+    with pytest.raises(TossUnreachable):
+        check_ip_allowed(KEY)

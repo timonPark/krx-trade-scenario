@@ -86,7 +86,7 @@ prototype/
 
 ### 관계 (ERD)
 
-`accounts` 와 `sessions` 는 #5 에서, `account_secrets` 의 `account_id` 와 `telegram_encrypted` 는 #7 에서, 토스 키 열은 #8 에서 만들어 열이 확정됐다 ("만들어짐" 표시). 나머지는 위 표를 관계로 그린 설계이고, 열 이름과 타입은 각 테이블을 만드는 이슈에서 확정한 뒤 이 그림에 반영한다. 같은 그림이 `README.md` 에도 있으므로 함께 고친다. `sessions` 와 `accounts` 의 잠금 열(#6 에서 만들어짐), `account_secrets` 의 IP 확인 열은 M1 에픽(#1)에서 더하기로 한 것이다.
+`accounts` 와 `sessions` 는 #5 에서, `account_secrets` 의 `account_id` 와 `telegram_encrypted` 는 #7 에서, 토스 키 열은 #8 에서, IP 확인 열은 #9 에서 만들어 열이 확정됐다 ("만들어짐" 표시). 나머지는 위 표를 관계로 그린 설계이고, 열 이름과 타입은 각 테이블을 만드는 이슈에서 확정한 뒤 이 그림에 반영한다. 같은 그림이 `README.md` 에도 있으므로 함께 고친다. `sessions` 와 `accounts` 의 잠금 열(#6 에서 만들어짐), `account_secrets` 의 IP 확인 열(#9 에서 만들어짐)은 M1 에픽(#1)에서 더하기로 한 것이다.
 
 ```mermaid
 erDiagram
@@ -116,9 +116,9 @@ erDiagram
         int toss_account_seq "고른 계좌의 accountSeq. 만들어짐 (#8)"
         text brokerage_account "고른 계좌의 가린 번호. 만들어짐 (#8)"
         bytea telegram_encrypted "서버 열쇠로 AES-GCM 암호화한 봇 토큰과 대화방 ID. 만들어짐 (#7)"
-        text ip_address "마지막 IP 확인의 주소 (M1)"
-        boolean ip_allowed "마지막 IP 확인의 허용 여부 (M1)"
-        timestamptz ip_checked_at "마지막 IP 확인 시각 (M1)"
+        text ip_address "마지막 IP 확인의 공인 IP. 알아내지 못하면 비어 있다. 만들어짐 (#9)"
+        boolean ip_allowed "마지막 IP 확인의 허용 여부. 만들어짐 (#9)"
+        timestamptz ip_checked_at "마지막 IP 확인 시각. 만들어짐 (#9)"
     }
     sessions {
         varchar64 id PK "쿠키 토큰의 HMAC 값. 만들어짐 (#5)"
@@ -290,6 +290,7 @@ AI 는 이 구조의 JSON 으로 전략을 내고, 서버가 스키마로 검증
 - 텔레그램 정보는 서버 열쇠(환경변수)로 암호화한다. 08:30 알림과 재시작 알림처럼 사용자가 비밀번호를 넣지 않은 때에도 보내야 하기 때문이다.
 - 텔레그램 정보 암호화 (#7 에서 정함): 열쇠는 `KRX_TELEGRAM_KEY`(32자 이상)의 SHA-256 이고, AES-GCM 으로 `{bot_token, chat_id}` JSON 을 암호화해 nonce 12바이트 + 암호문으로 둔다. 덧붙인 자료로 계정 id 를 묶어 다른 계정의 행으로 옮긴 암호문은 풀리지 않는다. 열쇠가 없으면 서버가 뜨지 않는다. 저장은 시험 메시지가 전송된 뒤에만 한다. 텔레그램 응답 401·404 는 `invalid_token`, 400·403 은 `chat_not_found`, 연결 실패와 그 밖의 상태는 `unreachable` 이다.
 - 토스 키 암호화 (#8 에서 정함): `{client_id, client_secret}` JSON 을 계정마다 새로 만든 32바이트 데이터 열쇠로 AES-GCM 암호화하고, 데이터 열쇠를 Argon2id(비밀번호, 계정마다 16바이트 소금. time 3, memory 64MiB, parallelism 4)로 계산한 열쇠로 AES-GCM 으로 감싼다. 둘 다 nonce 12바이트 + 암호문이고, 덧붙인 자료로 계정 id 를 묶는다. 저장은 비밀번호를 확인하고 토스에서 계좌 목록을 받은 뒤에만 한다. 가리지 않은 계좌번호는 저장하지 않고, 뒤 4자리만 남긴 번호와 `accountSeq` 만 둔다. 풀기는 `accounts/toss_key.py` 의 `unlock_toss_key` 하나로 한다. 토스 응답은 토큰 발급의 `access_denied`·계좌 목록의 403 `ip-not-allowed` 를 `ip_not_allowed`, 토큰 발급의 400·401 을 `invalid_key`, 빈 계좌 목록을 `no_account`, 연결 실패와 그 밖의 상태를 `unreachable` 로 읽는다. 계좌 목록은 초당 1회 한도라 목록을 보여 준 직후 저장하면 429 를 받으므로, 429 면 1초 기다려 한 번 더 부른다.
+- IP 허용 확인 (#9 에서 정함): 비밀번호로 토스 키를 풀어 토큰 발급과 계좌 목록을 부른다. 토큰의 `access_denied`·계좌 목록의 403 `ip-not-allowed` 는 거부됨, 계좌가 없어도 허용됨, 키 거부는 422 `invalid_key`, 닿지 못함은 502 `unreachable` 이고 실패하면 전의 결과를 그대로 둔다. 공인 IP 는 바깥 서비스 `https://api.ipify.org`(평문 본문, `KRX_PUBLIC_IP_URL` 로 바꿈)에 물어 알아낸다. 이 서비스를 부르는 것은 사용자가 정했다 (2026-12-10). 알아내지 못하면 주소 없이 허용 여부만 둔다. 이 서비스는 IPv4 주소만 돌려주므로, 이 PC 가 토스에 IPv6 로 나간다면 보여 주는 주소가 토스가 보는 주소와 다를 수 있다 (허용 여부는 토스의 실제 응답이라 맞다). 결과는 `account_secrets` 의 `ip_address`, `ip_allowed`, `ip_checked_at` 에 둔다. M5·M6 은 `broker/toss.py` 의 `check_ip_allowed` 를 쓴다.
 - 승인과 실행 때 비밀번호를 받아 토스 키를 풀고, 풀린 값은 켜져 있는 동안만 메모리에 둔다.
 - 비밀번호를 잊으면 관리자가 비밀번호를 새로 정해 줄 수 있지만, 그 계정의 토스 키는 지워지고 본인이 다시 넣어야 한다.
 - 정지된 계정은 로그인할 수 없다. 정지 때 켜져 있던 전략은 그날 장 마감까지 돈다.
