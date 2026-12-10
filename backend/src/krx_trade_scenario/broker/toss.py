@@ -1,10 +1,9 @@
 """토스증권 Open API 클라이언트: 토큰 발급, 계좌 목록, IP 허용 확인 (docs/toss-api.md 2~6장).
 
-주문 API 는 이 모듈에 없다. 토스 키와 토큰, 가리지 않은 계좌번호가 로그·오류 메시지에 나오지 않게,
-httpx 의 요청 로그를 막고 실패를 알릴 때 원래 예외를 잇지 않는다.
+주문 API 는 이 모듈에 없다. 요청은 outbound.call 로 보내 토스 키와 토큰이 로그·오류 메시지에
+나오지 않게 한다. 가리지 않은 계좌번호는 repr 에도 보이지 않는다.
 """
 
-import logging
 import time
 from dataclasses import dataclass, field
 from ipaddress import ip_address
@@ -15,17 +14,12 @@ from pydantic import BaseModel, Field, ValidationError
 
 from krx_trade_scenario.accounts.toss_key import TossKey
 from krx_trade_scenario.config import get_settings
+from krx_trade_scenario.outbound import Unreachable, call
 
-REQUEST_TIMEOUT_SECONDS: float = 10.0
 VISIBLE_DIGITS: int = 4
 # 계좌 목록의 호출 한도는 초당 1회다 (docs/toss-api.md 3장). 넘으면 이만큼 기다려 한 번 더 부른다.
 RATE_LIMIT_WAIT_SECONDS: float = 1.0
 FailureReason = Literal["invalid_key", "ip_not_allowed", "no_account", "unreachable"]
-
-_REQUEST_LOGGERS: tuple[str, ...] = ("httpx", "httpcore")
-_logger_name: str
-for _logger_name in _REQUEST_LOGGERS:
-    logging.getLogger(_logger_name).setLevel(logging.WARNING)
 
 
 class TossRefused(Exception):
@@ -34,14 +28,6 @@ class TossRefused(Exception):
     def __init__(self, reason: FailureReason) -> None:
         super().__init__(reason)
         self.reason: FailureReason = reason
-
-
-class TossUnreachable(Exception):
-    """IP 를 확인하려 했지만 토스에 닿지 못했다."""
-
-
-class TossKeyRejected(Exception):
-    """IP 를 확인하려 했지만 토스가 저장된 키를 받지 않았다."""
 
 
 @dataclass(frozen=True)
@@ -116,10 +102,8 @@ def send(
     """토스에 요청 하나를 보낸다. 닿지 못하면 TossRefused("unreachable")."""
     url: str = f"{get_settings().toss_base_url}{path}"
     try:
-        return httpx.request(
-            method, url, data=form, headers=headers, timeout=REQUEST_TIMEOUT_SECONDS
-        )
-    except httpx.HTTPError:
+        return call(method, url, form=form, headers=headers)
+    except Unreachable:
         raise TossRefused("unreachable") from None
 
 
@@ -174,31 +158,30 @@ def list_toss_accounts(key: TossKey) -> list[TossAccount]:
 def find_public_ip() -> str | None:
     """바깥 서비스에 물어 이 PC 의 공인 IP 를 알아낸다. 닿지 못하거나 IP 가 아니면 None."""
     try:
-        response: httpx.Response = httpx.get(
-            get_settings().public_ip_url, timeout=REQUEST_TIMEOUT_SECONDS
-        )
+        response: httpx.Response = call("GET", get_settings().public_ip_url)
         return str(ip_address(response.text.strip())) if response.status_code == 200 else None
-    except (httpx.HTTPError, ValueError):
+    except (Unreachable, ValueError):
         return None
 
 
 def is_ip_allowed(key: TossKey) -> bool:
     """토큰 발급과 계좌 목록을 불러 토스가 이 PC 의 IP 를 받는지 본다.
 
-    계좌가 없어도 호출은 받았으므로 허용이다. 키가 거부되면 TossKeyRejected,
-    닿지 못하면 TossUnreachable.
+    계좌가 없어도 호출은 받았으므로 허용이다. 키가 거부되거나 닿지 못하면 TossRefused
+    (`invalid_key`, `unreachable`)를 그대로 올려 보낸다.
     """
     try:
         list_toss_accounts(key)
     except TossRefused as error:
-        if error.reason == "invalid_key":
-            raise TossKeyRejected() from None
-        if error.reason == "unreachable":
-            raise TossUnreachable() from None
+        if error.reason in ("invalid_key", "unreachable"):
+            raise
         return error.reason != "ip_not_allowed"
     return True
 
 
 def check_ip_allowed(key: TossKey) -> IpCheckResult:
-    """승인과 실행이 켜기 전에도 쓴다. 토스의 주문 API 는 부르지 않는다."""
+    """승인과 실행이 켜기 전에도 쓴다. 토스의 주문 API 는 부르지 않는다.
+
+    키가 거부되면 TossRefused("invalid_key"), 닿지 못하면 TossRefused("unreachable").
+    """
     return IpCheckResult(allowed=is_ip_allowed(key), address=find_public_ip())

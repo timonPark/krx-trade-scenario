@@ -6,7 +6,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import field_validator
+from pydantic import ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -15,6 +15,14 @@ MIN_TELEGRAM_KEY_LENGTH: int = 32
 REAL_TELEGRAM_BASE_URL: str = "https://api.telegram.org"
 REAL_TOSS_BASE_URL: str = "https://openapi.tossinvest.com"
 REAL_PUBLIC_IP_URL: str = "https://api.ipify.org"
+# 바깥 서비스 주소 설정과, 비워 두었을 때 쓰는 실제 주소.
+REAL_SERVICE_URLS: dict[str, str] = {
+    "telegram_base_url": REAL_TELEGRAM_BASE_URL,
+    "toss_base_url": REAL_TOSS_BASE_URL,
+    "public_ip_url": REAL_PUBLIC_IP_URL,
+}
+# 뒤에 경로를 붙이는 바탕 주소. 끝의 `/` 를 뗀다. 그대로 부르는 주소(공인 IP)는 떼지 않는다.
+BASE_URL_FIELDS: frozenset[str] = frozenset({"telegram_base_url", "toss_base_url"})
 
 
 class Settings(BaseSettings):
@@ -54,29 +62,16 @@ class Settings(BaseSettings):
             return Path(value.strip()).expanduser()
         return value
 
-    @field_validator("telegram_base_url", mode="before")
+    @field_validator(*REAL_SERVICE_URLS, mode="before")
     @classmethod
-    def read_telegram_base_url(cls, value: object) -> object:
-        """비워 두면 실제 텔레그램이다. 끝의 `/` 는 뗀다 (뒤에 `/bot...` 을 붙인다)."""
-        if isinstance(value, str):
-            return value.strip().rstrip("/") or REAL_TELEGRAM_BASE_URL
-        return value
-
-    @field_validator("toss_base_url", mode="before")
-    @classmethod
-    def read_toss_base_url(cls, value: object) -> object:
-        """비워 두면 실제 토스증권이다. 끝의 `/` 는 뗀다 (뒤에 경로를 붙인다)."""
-        if isinstance(value, str):
-            return value.strip().rstrip("/") or REAL_TOSS_BASE_URL
-        return value
-
-    @field_validator("public_ip_url", mode="before")
-    @classmethod
-    def read_public_ip_url(cls, value: object) -> object:
-        """비워 두면 실제 공인 IP 서비스다."""
-        if isinstance(value, str):
-            return value.strip() or REAL_PUBLIC_IP_URL
-        return value
+    def read_service_url(cls, value: object, info: ValidationInfo) -> object:
+        """앞뒤 공백을 빼고, 비워 두면 실제 주소다. 바탕 주소는 끝의 `/` 를 뗀다."""
+        if not isinstance(value, str):
+            return value
+        url: str = value.strip()
+        if info.field_name in BASE_URL_FIELDS:
+            url = url.rstrip("/")
+        return url or REAL_SERVICE_URLS[str(info.field_name)]
 
     @property
     def usable_session_secret(self) -> str | None:

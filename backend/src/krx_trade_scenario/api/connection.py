@@ -20,9 +20,9 @@ from krx_trade_scenario.accounts.secrets import (
 )
 from krx_trade_scenario.accounts.service import Account
 from krx_trade_scenario.accounts.toss_key import find_brokerage_account
-from krx_trade_scenario.api.auth import Refusal, Refused, require_account
+from krx_trade_scenario.api.auth import Refusal, require_account
 from krx_trade_scenario.db import get_db
-from krx_trade_scenario.notify.telegram import TEST_MESSAGE, TelegramRefused, send_telegram_message
+from krx_trade_scenario.notify.telegram import TEST_MESSAGE, send_telegram_message
 
 router: APIRouter = APIRouter(prefix="/api/connection")
 FilledText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
@@ -71,14 +71,6 @@ def read_connection(
     )
 
 
-def send_test_message(destination: TelegramDestination) -> None:
-    """시험 메시지를 보낸다. 실패하면 이유를 담은 422(닿지 못하면 502)로 거절한다."""
-    try:
-        send_telegram_message(destination, TEST_MESSAGE)
-    except TelegramRefused as error:
-        raise Refused(502 if error.reason == "unreachable" else 422, error.reason) from None
-
-
 @router.put(
     "/telegram",
     responses={
@@ -97,6 +89,7 @@ def save_telegram(
     destination: TelegramDestination = TelegramDestination(
         bot_token=body.bot_token, chat_id=body.chat_id
     )
-    send_test_message(destination)
+    # 보내지 못하면 TelegramRefused (앱이 422, 닿지 못하면 502 로 바꾼다).
+    send_telegram_message(destination, TEST_MESSAGE)
     save_telegram_destination(db, account.id, destination)
     return TelegramStatus(connected=True)
