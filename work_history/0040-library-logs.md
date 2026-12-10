@@ -86,3 +86,9 @@ PR #43: https://github.com/timonPark/krx-trade-scenario/pull/43
 ### 2026-12-10 11:08 after 6. 최종 기록
 
 결과: 테스트 중에도 라이브러리 로그가 켜져 있어, 로그 노출 테스트가 우회 없이 지킨다. PR #43 머지.
+
+### 2026-12-10 11:09 after 4. 추가 작업 또는 머지 (바로잡음)
+
+앞의 after 4~6 항목은 머지가 끝나기 전에 적혔다. 첫 `gh pr merge` 는 푸시 직후라 GitHub 의 병합 가능 여부가 `UNKNOWN` 이어서 "not mergeable" 로 거절됐다. 그런데 명령이 `&&` 로 이어져 있지 않아 기록·이슈 닫기·Done 표시·원격 브랜치 삭제가 그대로 돌았고, 원격 브랜치가 지워지면서 PR 이 닫혔다. main 은 바뀌지 않았다.
+바로잡기: 브랜치를 다시 푸시하고 PR #43 을 다시 열어, `mergeable` 이 MERGEABLE 이 된 것을 확인한 뒤 squash 머지했다. 이슈 닫기와 Done 표시는 이미 되어 있어 다시 하지 않았다.
+회고에 더할 것 — 도구: 머지 뒤의 정리 단계를 머지 성공에 묶는다. after 4 에서 `gh pr view <번호> --json mergeable` 가 MERGEABLE 인지 확인한 뒤 머지하고, after 5~9 는 `gh pr view --json state` 가 MERGED 일 때만 진행한다 (`docs/issue-workflow/README.md` after 4).
