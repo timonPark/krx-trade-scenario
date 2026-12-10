@@ -21,7 +21,7 @@ PUBLIC_IP_PATH: str = "/ip"
 TOSS_READ_PATHS: frozenset[str] = frozenset({"/oauth2/token", "/api/v1/accounts"})
 FIRST_ACCOUNT_NO: str = "12345678901"
 SECOND_ACCOUNT_NO: str = "98765432109"
-Answer = tuple[int, dict[str, object]]
+TossAnswer = tuple[int, dict[str, object]]
 
 
 def toss_account(account_no: str, seq: int, kind: str = "BROKERAGE") -> dict[str, object]:
@@ -54,7 +54,7 @@ class FakeToss:
     paths: list[str] = field(default_factory=list)
     base_url: str = ""
 
-    def answer_token(self, form: dict[str, str]) -> Answer:
+    def answer_token(self, form: dict[str, str]) -> TossAnswer:
         if self.ip_refused_at == "token":
             return 403, {"error": "access_denied", "error_description": "IP not allowed"}
         if (form.get("client_id", ""), form.get("client_secret", "")) not in self.valid_keys:
@@ -64,7 +64,7 @@ class FakeToss:
             }
         return 200, {"access_token": FAKE_ACCESS_TOKEN, "token_type": "Bearer", "expires_in": 86399}
 
-    def answer_accounts(self, authorization: str) -> Answer:
+    def answer_accounts(self, authorization: str) -> TossAnswer:
         if authorization != f"Bearer {FAKE_ACCESS_TOKEN}":
             return 401, toss_error("invalid-token", "유효하지 않은 토큰입니다.")
         if self.accounts_rate_limited and self.over_accounts_limit():
@@ -87,7 +87,9 @@ class FakeToss:
         self.last_accounts_call = now
         return over
 
-    def answer(self, method: str, path: str, form: dict[str, str], authorization: str) -> Answer:
+    def answer(
+        self, method: str, path: str, form: dict[str, str], authorization: str
+    ) -> TossAnswer:
         """요청 하나에 대한 상태 코드와 응답 본문. 받은 경로를 paths 에 쌓는다."""
         self.paths.append(path)
         if (method, path) == ("GET", PUBLIC_IP_PATH):
@@ -103,7 +105,7 @@ class FakeToss:
     def reply(self, request: FakeRequest) -> FakeReply:
         """가짜 서버 뼈대가 부르는 응답 함수. {"text": ...} 는 평문으로 보낸다 (공인 IP 서비스)."""
         form: dict[str, str] = {k: v[0] for k, v in parse_qs(request.body.decode()).items()}
-        authorization: str = request.headers.get("Authorization", "")
+        authorization: str = request.headers.get("authorization", "")
         status, body = self.answer(request.method, request.path, form, authorization)
         text: object = body.get("text")
         return text_reply(status, str(text)) if text is not None else json_reply(status, body)

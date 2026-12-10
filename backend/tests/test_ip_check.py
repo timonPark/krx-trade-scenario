@@ -157,7 +157,7 @@ def test_each_account_checks_with_its_own_key_and_keeps_its_own_result(
     fake_toss.valid_keys.add((FAKE_CLIENT_ID, MINA_SECRET))
     jiho: TestClient = toss_connected("jiho")
     mina: TestClient = logged_in("mina", password=MINA_PASSWORD)
-    save_toss_key(mina, secret=MINA_SECRET, password=MINA_PASSWORD)
+    assert save_toss_key(mina, secret=MINA_SECRET, password=MINA_PASSWORD).status_code == 200
     fake_toss.valid_keys.discard((FAKE_CLIENT_ID, MINA_SECRET))
 
     assert check_ip(jiho).json()["allowed"] is True
@@ -187,7 +187,7 @@ def test_only_read_only_paths_are_called(
     check_ip(toss_connected())
 
     assert set(fake_toss.paths) <= READ_ONLY_PATHS
-    assert "/ip" in fake_toss.paths
+    assert PUBLIC_IP_PATH in fake_toss.paths
 
 
 def send_every_kind_of_ip_check(client: TestClient, fake: FakeToss) -> list[Response]:

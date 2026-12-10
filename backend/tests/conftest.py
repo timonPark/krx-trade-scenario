@@ -1,5 +1,6 @@
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
+from typing import Protocol
 
 import pytest
 from alembic import command
@@ -17,14 +18,19 @@ from krx_trade_scenario.config import REPO_ROOT, Settings, get_settings
 from krx_trade_scenario.db import get_engine, open_db_session
 from tests.fake_server import FakeServer, closed_port_url, start_fake_server
 from tests.fake_telegram import FakeTelegram
-from tests.fake_toss import FAKE_CLIENT_ID, FAKE_CLIENT_SECRET, FakeToss
+from tests.fake_toss import FAKE_CLIENT_ID, FAKE_CLIENT_SECRET, PUBLIC_IP_PATH, FakeToss
 
 TEST_DATABASE: str = "krx_trade_scenario_test"
 TEST_SESSION_SECRET: str = "test-only-session-secret-0123456789abcdef"
 TEST_PASSWORD: str = "테스트-비밀번호-1234"
 TEST_TELEGRAM_KEY: str = "test-only-telegram-key-0123456789abcdef"
 WRONG_PASSWORD: str = "틀린-비밀번호-0000"
-UseSettings = Callable[..., None]
+
+
+class UseSettings(Protocol):
+    """use_settings fixture 의 모양: 환경변수 이름과 값(글자)을 받는다."""
+
+    def __call__(self, **env: str) -> None: ...
 
 
 def build_test_database_url() -> str:
@@ -176,12 +182,18 @@ def fake_toss(use_settings: UseSettings) -> Iterator[FakeToss]:
     fake: FakeToss = FakeToss()
     server: FakeServer = start_fake_server(fake.reply)
     fake.base_url = server.base_url
-    use_settings(KRX_TOSS_BASE_URL=server.base_url, KRX_PUBLIC_IP_URL=f"{server.base_url}/ip")
+    use_settings(
+        KRX_TOSS_BASE_URL=server.base_url, KRX_PUBLIC_IP_URL=f"{server.base_url}{PUBLIC_IP_PATH}"
+    )
     yield fake
     server.close()
 
 
 def find_account(db: Session, login_id: str) -> AccountRow:
+    """저장소의 최신 값을 읽는다 (expire_all).
+
+    커밋하지 않은 변경이 있으면 버려지므로 커밋한 뒤에 부른다.
+    """
     db.expire_all()
     return db.scalars(select(AccountRow).where(AccountRow.login_id == login_id)).one()
 

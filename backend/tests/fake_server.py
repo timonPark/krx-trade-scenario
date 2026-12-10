@@ -14,6 +14,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 @dataclass(frozen=True)
 class FakeRequest:
+    """받은 요청. 머리말 이름은 HTTP 처럼 대소문자를 가리지 않도록 소문자로 둔다."""
+
     method: str
     path: str
     headers: dict[str, str]
@@ -27,7 +29,7 @@ class FakeReply:
     content_type: str
 
 
-Answer = Callable[[FakeRequest], FakeReply]
+AnswerFunction = Callable[[FakeRequest], FakeReply]
 
 
 def json_reply(status: int, body: dict[str, object]) -> FakeReply:
@@ -50,11 +52,11 @@ class FakeServer:
 
 def read_request(handler: BaseHTTPRequestHandler) -> FakeRequest:
     length: int = int(handler.headers.get("Content-Length", "0"))
-    headers: dict[str, str] = dict(handler.headers.items())
+    headers: dict[str, str] = {name.lower(): value for name, value in handler.headers.items()}
     return FakeRequest(handler.command, handler.path, headers, handler.rfile.read(length))
 
 
-def make_handler(answer: Answer) -> type[BaseHTTPRequestHandler]:
+def make_handler(answer: AnswerFunction) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:
             self.write_reply(answer(read_request(self)))
@@ -75,7 +77,7 @@ def make_handler(answer: Answer) -> type[BaseHTTPRequestHandler]:
     return Handler
 
 
-def start_fake_server(answer: Answer) -> FakeServer:
+def start_fake_server(answer: AnswerFunction) -> FakeServer:
     """127.0.0.1 의 빈 포트에 띄운다. 다 쓰면 close() 로 끈다."""
     server: ThreadingHTTPServer = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(answer))
     threading.Thread(target=server.serve_forever, daemon=True).start()

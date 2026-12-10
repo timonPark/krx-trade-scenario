@@ -55,3 +55,39 @@
 
 - `uv run pytest` 227 passed, `--collect-only` 227 (작업 전과 같음), ruff·format·함수 길이 통과
 - `npm test` 61 passed, lint 오류 없음, build 성공, check:api 같음
+
+### 2026-12-10 15:22 REFACTOR 3. 코드 리뷰
+
+| 도구 | 모델 | 걸린 시간 |
+|---|---|---|
+| Claude Code | 새 서브에이전트 (general-purpose) | 약 95초 |
+| Codex | gpt-6-astra | 68초 |
+| agy | Gemini 4 Neon (Medium) | 205초 |
+
+세 도구 모두 테스트를 돌리지 않았다. agy 실행 앞뒤 `git status` 같음.
+
+### 2026-12-10 15:22 REFACTOR 4. 리뷰 검증
+
+| 지적한 도구 | 파일:줄 | 내용 | 판정 | 확인한 것 / 부적합 이유 |
+|---|---|---|---|---|
+| Codex, Claude, agy | tests/test_ip_check.py:160 | 미나의 키 저장이 성공했는지 확인이 빠졌다 (전에는 도우미 안에서 확인) | 적합 | 사실 |
+| Codex, agy | tests/fake_server.py:53 | 머리말을 일반 dict 로 바꿔 대소문자 무시가 사라졌다 | 적합 | 머리말 이름을 소문자로 둔다 |
+| Claude, agy | tests/test_openapi.py:31 | 설정을 바꾸는데 `use_settings` 를 쓰지 않는다 | 적합 | `monkeypatch.setenv` 만 하고 캐시를 비우지 않는다. 내 grep 이 `cache_clear` 만 찾아 놓쳤다 |
+| Claude | tests/conftest.py | 설정을 바꿀 때마다 저장소 연결도 버려 연결이 두 벌이 될 수 있다 | 부적합 | 이슈가 정한 동작("함께 비운다"). 버리는 엔진은 dispose 된다 |
+| Claude | tests/conftest.py:185 | `find_account` 의 expire_all 이 커밋하지 않은 변경을 버린다 | 적합 | 문서 주석에 적음 |
+| Claude | fake_server.py:30, fake_toss.py:24 | 같은 이름 `Answer` 가 다른 타입 | 적합 | `AnswerFunction`, `TossAnswer` |
+| Claude | tests/conftest.py:27 | `UseSettings = Callable[..., None]` 은 값 타입을 잡지 못한다 | 적합 | `**env: str` Protocol |
+| Claude | tests/test_serve.py:175,192 | 비밀 값도 `use_settings` 로 합칠 수 있다 | 부적합 | delenv 쪽과 짝을 맞춘 모양이고, 뒤의 `use_settings` 가 캐시를 비워 동작이 맞다 |
+| Claude | tests/fake_server.py:59-63 | 가짜 텔레그램도 GET 에 답한다 | 부적합 | 지금 테스트와 동작에 영향 없음 |
+| agy | tests/test_ip_check.py:190, conftest.py:179 | `"/ip"` 를 상수 대신 글자로 씀 | 적합 | `PUBLIC_IP_PATH` |
+
+### 2026-12-10 15:22 REFACTOR 5. 반영
+
+- 위 적합 7건을 반영했다. 새 테스트 함수는 없다 (기존 테스트의 확인을 되살리고 준비 코드를 다듬은 것). 테스트 수 227 그대로.
+- 머리말 대소문자 정규화는 테스트 도구 안의 동작이라 그것만 보는 테스트는 더하지 않았다. 가짜 토스는 `authorization` 으로 찾는다.
+- 다시 확인한 완료 기준: `KRX_` 환경변수를 `monkeypatch.setenv` 로 넣는 곳은 `conftest.py` 와, `delenv` 와 짝을 이룬 `test_serve.py` 두 곳뿐이고 둘 다 바로 뒤 `use_settings` 가 캐시를 비운다.
+
+### 2026-12-10 15:22 after 1. 테스트·검사 통과
+
+- `uv run pytest` 227 passed, `--collect-only` 227, ruff·format·함수 길이 통과, `backend/src` 변경 없음
+- `npm test` 61 passed, lint 오류 없음, build 성공, check:api 같음
