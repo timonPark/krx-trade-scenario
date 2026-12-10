@@ -14,6 +14,7 @@ from krx_trade_scenario.accounts.service import Account, verify_account_password
 from krx_trade_scenario.accounts.toss_key import (
     ChosenAccount,
     TossKey,
+    WrongPassword,
     save_toss_connection,
     seal_toss_key,
 )
@@ -21,7 +22,6 @@ from krx_trade_scenario.api.auth import Locked, Refusal, Refused, require_accoun
 from krx_trade_scenario.api.connection import FilledText, TossStatus
 from krx_trade_scenario.broker.toss import (
     TossAccount,
-    TossRefused,
     list_toss_accounts,
     mask_account_no,
 )
@@ -70,18 +70,14 @@ def to_option(account: TossAccount) -> TossAccountOption:
 
 
 def require_password(account: Account, password: str) -> None:
-    """현재 비밀번호가 틀리면 403 으로 거절한다. 틀린 시도는 로그인 잠금 횟수에 센다."""
+    """현재 비밀번호가 틀리면 WrongPassword (앱이 403 으로 바꾼다). 틀린 시도는 잠금 횟수에 센다."""
     if not verify_account_password(account, password):
-        raise Refused(403, "wrong_password")
+        raise WrongPassword()
 
 
 def fetch_toss_accounts(body: TossKeyInput) -> list[TossAccount]:
-    """토스에서 계좌 목록을 받는다. 실패하면 이유를 담은 422(닿지 못하면 502)로 거절한다."""
-    key: TossKey = TossKey(client_id=body.client_id, client_secret=body.client_secret)
-    try:
-        return list_toss_accounts(key)
-    except TossRefused as error:
-        raise Refused(502 if error.reason == "unreachable" else 422, error.reason) from None
+    """토스에서 계좌 목록을 받는다. 실패하면 TossRefused (앱이 422, 닿지 못하면 502 로 바꾼다)."""
+    return list_toss_accounts(TossKey(client_id=body.client_id, client_secret=body.client_secret))
 
 
 def find_chosen(accounts: list[TossAccount], account_ref: str) -> ChosenAccount:

@@ -13,19 +13,9 @@ from sqlalchemy.orm import Session
 
 from krx_trade_scenario.accounts.ip_status import IpCheckRecord, save_ip_check
 from krx_trade_scenario.accounts.service import Account
-from krx_trade_scenario.accounts.toss_key import (
-    TossKeyMissing,
-    UnlockedToss,
-    WrongPassword,
-    unlock_toss_key,
-)
-from krx_trade_scenario.api.auth import Locked, Refusal, Refused, require_account
-from krx_trade_scenario.broker.toss import (
-    IpCheckResult,
-    TossKeyRejected,
-    TossUnreachable,
-    check_ip_allowed,
-)
+from krx_trade_scenario.accounts.toss_key import UnlockedToss, unlock_toss_key
+from krx_trade_scenario.api.auth import Locked, Refusal, require_account
+from krx_trade_scenario.broker.toss import IpCheckResult, check_ip_allowed
 from krx_trade_scenario.db import get_db
 
 router: APIRouter = APIRouter(prefix="/api/connection")
@@ -41,26 +31,6 @@ class IpCheckAnswer(BaseModel):
     address: str | None
     allowed: bool
     checked_at: datetime
-
-
-def unlock_or_refuse(account: Account, password: str) -> UnlockedToss:
-    """틀린 비밀번호는 403, 넣은 키가 없으면 409 로 거절한다. 잠긴 계정은 앱이 423 으로 바꾼다."""
-    try:
-        return unlock_toss_key(account, password)
-    except WrongPassword:
-        raise Refused(403, "wrong_password") from None
-    except TossKeyMissing:
-        raise Refused(409, "no_toss_key") from None
-
-
-def check_ip_or_refuse(unlocked: UnlockedToss) -> IpCheckResult:
-    """토스에 IP 를 확인한다. 키가 거부되면 422, 닿지 못하면 502 로 거절한다."""
-    try:
-        return check_ip_allowed(unlocked.key)
-    except TossKeyRejected:
-        raise Refused(422, "invalid_key") from None
-    except TossUnreachable:
-        raise Refused(502, "unreachable") from None
 
 
 @router.post(
@@ -79,7 +49,9 @@ def check_ip(
     account: Annotated[Account, Depends(require_account)],
     db: Annotated[Session, Depends(get_db)],
 ) -> IpCheckAnswer:
-    result: IpCheckResult = check_ip_or_refuse(unlock_or_refuse(account, body.password))
+    # 실패(틀린 비밀번호, 잠김, 키 없음, 키 거부, 닿지 못함)는 앱 처리기가 응답으로 바꾼다.
+    unlocked: UnlockedToss = unlock_toss_key(account, body.password)
+    result: IpCheckResult = check_ip_allowed(unlocked.key)
     checked_at: datetime = datetime.now(UTC)
     save_ip_check(db, account.id, IpCheckRecord(result.address, result.allowed, checked_at))
     return IpCheckAnswer(address=result.address, allowed=result.allowed, checked_at=checked_at)

@@ -9,9 +9,13 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from krx_trade_scenario.accounts.service import AccountLocked
+from krx_trade_scenario.accounts.toss_key import TossKeyMissing, WrongPassword
 from krx_trade_scenario.api import auth, connection, ip_check, toss_connection
 from krx_trade_scenario.api.access import SameNetworkOnly
+from krx_trade_scenario.broker.toss import TossRefused
 from krx_trade_scenario.config import get_settings
+from krx_trade_scenario.notify.telegram import TelegramRefused
+from krx_trade_scenario.outbound import Unreachable
 
 router = APIRouter(prefix="/api")
 
@@ -46,6 +50,34 @@ async def answer_locked(request: Request, error: Exception) -> JSONResponse:
     return JSONResponse(body.model_dump(), status_code=423)
 
 
+# 실패 예외를 `{ reason }` 응답으로 바꾸는 표. API 경로는 이 예외들을 잡지 않는다.
+FIXED_FAILURES: dict[type[Exception], tuple[int, str]] = {
+    WrongPassword: (403, "wrong_password"),
+    TossKeyMissing: (409, "no_toss_key"),
+    Unreachable: (502, "unreachable"),
+}
+SERVICE_REFUSALS: tuple[type[TelegramRefused], type[TossRefused]] = (TelegramRefused, TossRefused)
+
+
+def failure_answer(error: Exception) -> tuple[int, str]:
+    """바깥 서비스의 거절은 닿지 못함이면 502, 그 밖은 422 이고 reason 은 그 이유다.
+
+    처리기는 하위 클래스에도 불리므로 정확한 타입이 아니라 isinstance 로 찾는다.
+    """
+    if isinstance(error, SERVICE_REFUSALS):
+        return (502 if error.reason == "unreachable" else 422), error.reason
+    for failure, answer in FIXED_FAILURES.items():
+        if isinstance(error, failure):
+            return answer
+    raise error
+
+
+async def answer_failure(request: Request, error: Exception) -> JSONResponse:
+    """FIXED_FAILURES 와 SERVICE_REFUSALS 의 예외를 상태 코드와 `{ reason }` 으로 바꾼다."""
+    status_code, reason = failure_answer(error)
+    return JSONResponse({"reason": reason}, status_code=status_code)
+
+
 async def answer_invalid_request(request: Request, error: Exception) -> JSONResponse:
     """모양이 맞지 않는 요청을 422 `{ reason: "invalid_request" }` 로 바꾼다.
 
@@ -66,6 +98,8 @@ def create_app() -> FastAPI:
     app.add_exception_handler(auth.Refused, answer_refusal)
     app.add_exception_handler(AccountLocked, answer_locked)
     app.add_exception_handler(RequestValidationError, answer_invalid_request)
+    for failure in (*FIXED_FAILURES, *SERVICE_REFUSALS):
+        app.add_exception_handler(failure, answer_failure)
     app.add_middleware(SameNetworkOnly)
 
     # 빌드한 화면이 있으면 같은 주소에서 내준다. 개발 중에는 Vite 개발 서버를 쓴다.

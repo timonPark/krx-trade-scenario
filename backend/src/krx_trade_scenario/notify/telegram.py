@@ -1,29 +1,22 @@
 """텔레그램 Bot API 로 메시지 하나를 보낸다.
 
-봇 토큰은 요청 주소의 경로에 들어간다. 주소를 찍는 httpx 의 요청 로그를 막고, 실패를 알릴 때도
-원래 예외를 잇지 않아 주소가 오류 메시지나 traceback 에 나오지 않게 한다.
+봇 토큰은 요청 주소의 경로에 들어간다. 요청은 outbound.call 로 보내 주소가 로그, 오류 메시지,
+traceback 에 나오지 않게 한다.
 """
 
-import logging
 import re
 from typing import Literal
 
-import httpx
 from sqlalchemy.orm import Session
 
 from krx_trade_scenario.accounts.secrets import TelegramDestination, load_telegram_destination
 from krx_trade_scenario.config import get_settings
+from krx_trade_scenario.outbound import Unreachable, call
 
 TEST_MESSAGE: str = "krx-trade-scenario 시험 메시지입니다"
-SEND_TIMEOUT_SECONDS: float = 10.0
 # 텔레그램 봇 토큰의 모양. 다르면 주소의 경로를 바꿀 수 있으므로 부르지 않는다.
 BOT_TOKEN_PATTERN: re.Pattern[str] = re.compile(r"\d+:[A-Za-z0-9_-]+")
 FailureReason = Literal["invalid_token", "chat_not_found", "unreachable"]
-
-_REQUEST_LOGGERS: tuple[str, ...] = ("httpx", "httpcore")
-_logger_name: str
-for _logger_name in _REQUEST_LOGGERS:
-    logging.getLogger(_logger_name).setLevel(logging.WARNING)
 
 
 class TelegramRefused(Exception):
@@ -53,12 +46,9 @@ def post_send_message(destination: TelegramDestination, text: str) -> int:
     """sendMessage 를 부르고 상태 코드를 돌려준다. 닿지 못하면 TelegramRefused("unreachable")."""
     url: str = f"{get_settings().telegram_base_url}/bot{destination.bot_token}/sendMessage"
     try:
-        response: httpx.Response = httpx.post(
-            url, json={"chat_id": destination.chat_id, "text": text}, timeout=SEND_TIMEOUT_SECONDS
-        )
-    except httpx.HTTPError:
+        return call("POST", url, json={"chat_id": destination.chat_id, "text": text}).status_code
+    except Unreachable:
         raise TelegramRefused("unreachable") from None
-    return response.status_code
 
 
 def send_telegram_message(destination: TelegramDestination, text: str) -> None:

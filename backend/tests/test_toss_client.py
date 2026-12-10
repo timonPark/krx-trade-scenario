@@ -4,9 +4,7 @@ from krx_trade_scenario.accounts.toss_key import TossKey
 from krx_trade_scenario.broker.toss import (
     IpCheckResult,
     TossAccount,
-    TossKeyRejected,
     TossRefused,
-    TossUnreachable,
     check_ip_allowed,
     list_toss_accounts,
     mask_account_no,
@@ -139,15 +137,19 @@ def test_ip_check_without_a_readable_public_address_has_no_address(
     assert check_ip_allowed(KEY) == IpCheckResult(allowed=True, address=None)
 
 
-def test_ip_check_with_a_rejected_key_raises_key_rejected(fake_toss: FakeToss) -> None:
+def test_ip_check_with_a_rejected_key_raises_invalid_key(fake_toss: FakeToss) -> None:
     fake_toss.valid_keys = set()
 
-    with pytest.raises(TossKeyRejected):
+    with pytest.raises(TossRefused) as refused:
         check_ip_allowed(KEY)
+
+    assert refused.value.reason == "invalid_key"
 
 
 def test_ip_check_without_reaching_toss_raises_unreachable(fake_toss: FakeToss) -> None:
     fake_toss.forced_status = 503
 
-    with pytest.raises(TossUnreachable):
+    with pytest.raises(TossRefused) as refused:
         check_ip_allowed(KEY)
+
+    assert refused.value.reason == "unreachable"
