@@ -57,3 +57,16 @@
   3. `POST /api/connection/ip-check` 와 `GET` 의 ip → 확인: `pytest tests/test_ip_check.py` (허용·거부·틀림·잠김·키 없음·닿지 못함·키 거부·다른 계정·주문 경로 없음·다시 시작 뒤 같음)
   4. `gen:api` 와 `IpCard` → 확인: `npm test` (네 가지 문구, 키 없음 안내, 토스 저장 뒤 버튼)
   5. 문서 → 확인: 읽기
+
+### 2026-12-10 13:59 FEAT 1. TDD
+
+- 클라이언트: `test_toss_client.py` 에 IP 확인 9개를 먼저 써 import 실패를 확인 → `broker/toss.py` 의 `find_public_ip`, `is_ip_allowed`, `check_ip_allowed`, `IpCheckResult`, `TossUnreachable`, `TossKeyRejected` 로 통과. 가짜 토스 서버가 `/ip`(평문)도 흉내 낸다. `KRX_PUBLIC_IP_URL` 추가, 테스트는 기본으로 닫힌 포트.
+- 저장소: `account_secrets` 에 `ip_address`, `ip_allowed`, `ip_checked_at` (`8c41d2e7f903`). `accounts/ip_status.py` 에 저장·읽기.
+- API: `tests/test_ip_check.py` 13개 (12 실패 확인) → `api/ip_check.py` 와 `GET /api/connection` 의 ip 로 통과.
+- 화면: `App.test.tsx` 에 11개 (실패 확인) → `ip.ts`, `IpCard.tsx` 로 통과. 공통 요청 함수 `callWithRefusals` 를 `toss.ts` 에서 내보내 함께 쓴다. 토스 저장 뒤 IP 칸이 바로 버튼을 보이도록 `ConnectionScreen` 이 토스 연결 상태를 들고 `TossCard` 가 `onConnected` 로 알린다. 내가 정한 문구: "현재 비밀번호를 입력해 주세요", "현재 공인 IP", "확인한 시각". 시각은 한국 시각 `YYYY-MM-DD HH:MM`.
+- 문서: TRD 7장(IP 허용 확인 결정), TRD·README ERD, toss-api.md 5장, `.env.example`.
+
+### 2026-12-10 14:00 FEAT 2. 테스트·검사 통과
+
+- `uv run pytest` 207 passed, ruff·format·함수 길이 통과
+- `npm test` 58 passed, lint 오류 없음 (useIpForm 22줄을 useSending 으로 나눔), build 성공, check:api 같음

@@ -79,9 +79,9 @@ erDiagram
         int toss_account_seq "고른 계좌의 accountSeq. 만들어짐 (#8)"
         text brokerage_account "고른 계좌의 가린 번호. 만들어짐 (#8)"
         bytea telegram_encrypted "서버 열쇠로 AES-GCM 암호화한 봇 토큰과 대화방 ID. 만들어짐 (#7)"
-        text ip_address "마지막 IP 확인의 주소 (M1)"
-        boolean ip_allowed "마지막 IP 확인의 허용 여부 (M1)"
-        timestamptz ip_checked_at "마지막 IP 확인 시각 (M1)"
+        text ip_address "마지막 IP 확인의 공인 IP. 알아내지 못하면 비어 있다. 만들어짐 (#9)"
+        boolean ip_allowed "마지막 IP 확인의 허용 여부. 만들어짐 (#9)"
+        timestamptz ip_checked_at "마지막 IP 확인 시각. 만들어짐 (#9)"
     }
     sessions {
         varchar64 id PK "쿠키 토큰의 HMAC 값. 만들어짐 (#5)"

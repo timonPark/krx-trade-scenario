@@ -27,8 +27,8 @@ type TossSave = { status: TossStatus; save: (accountRef: string) => Promise<void
 type TossActions = { submit: () => Promise<void>; saveChosen: () => Promise<void> }
 type TossForm = TossInputs & TossChoice & TossActions & { status: TossStatus; note: Note; sending: boolean }
 
-export default function TossCard({ initialStatus }: { initialStatus: TossStatus }): ReactElement {
-  const form: TossForm = useTossForm(initialStatus)
+export default function TossCard({ initialStatus, onConnected }: { initialStatus: TossStatus; onConnected: () => void }): ReactElement {
+  const form: TossForm = useTossForm(initialStatus, onConnected)
   return (
     <section className="card" aria-labelledby="toss-title">
       <div className="row between">
@@ -117,12 +117,13 @@ function trimmedFields(inputs: TossInputs): TossKeyFields {
 }
 
 // 고른 계좌로 저장한다. 성공하면 입력 칸과 계좌 목록을 비우고, 실패하면 넣은 값을 그대로 둔다.
-function useTossSave(initialStatus: TossStatus, inputs: TossInputs, choice: TossChoice, feedback: Feedback): TossSave {
+function useTossSave(initialStatus: TossStatus, inputs: TossInputs, choice: TossChoice, feedback: Feedback, onConnected: () => void): TossSave {
   const [status, setStatus] = useState<TossStatus>(initialStatus)
   async function save(accountRef: string): Promise<void> {
     const result: TossResult<TossStatus> = await saveToss(trimmedFields(inputs), accountRef)
     if (result.kind === 'refused') return feedback.refuse(result.message)
     setStatus(result.body)
+    onConnected()
     inputs.clear()
     choice.setOptions(null)
     feedback.setNote({ kind: 'ok', text: '토스증권에 연결했습니다.' })
@@ -164,12 +165,12 @@ function forgettingChoice(choice: TossChoice, setter: (value: string) => void): 
   }
 }
 
-function useTossForm(initialStatus: TossStatus): TossForm {
+function useTossForm(initialStatus: TossStatus, onConnected: () => void): TossForm {
   const typed: TossInputs = useTossInputs()
   const choice: TossChoice = useTossChoice()
   const inputs: TossInputs = { ...typed, setClientId: forgettingChoice(choice, typed.setClientId), setClientSecret: forgettingChoice(choice, typed.setClientSecret) }
   const feedback: Feedback = useFeedback()
-  const { status, save }: TossSave = useTossSave(initialStatus, inputs, choice, feedback)
+  const { status, save }: TossSave = useTossSave(initialStatus, inputs, choice, feedback, onConnected)
   const actions: TossActions = useTossActions(inputs, choice, feedback, save)
   return { ...inputs, ...choice, ...actions, status, note: feedback.note, sending: feedback.sending }
 }

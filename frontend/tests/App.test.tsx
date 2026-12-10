@@ -374,3 +374,91 @@ test('다시 눌러 거절되면 앞의 계좌 목록이 남지 않는다', asyn
   expect((await within(card).findByRole('alert')).textContent).toBe('비밀번호가 맞지 않습니다')
   expect(within(card).queryByRole('radio')).toBeNull()
 })
+
+const ALLOWED_IP: Connection['ip'] = { address: '203.0.113.7', allowed: true, checked_at: '2026-12-10T05:05:00Z' }
+const DENIED_IP: Connection['ip'] = { address: '203.0.113.7', allowed: false, checked_at: '2026-12-10T06:30:00Z' }
+const IP_ALLOWED_TEXT: string = '토스가 이 IP 의 호출을 받습니다'
+const IP_DENIED_TEXT: string = '토스가 이 IP 의 호출을 받지 않습니다. 토스증권에 이 IP 를 등록해 주세요'
+
+async function openIpCard(user: UserEvent, routes: Routes): Promise<HTMLElement> {
+  await openConnection(user, routes)
+  return screen.getByRole('region', { name: '이 PC 의 IP' })
+}
+
+async function checkIp(user: UserEvent, card: HTMLElement, password: string = 'pw-1234'): Promise<void> {
+  if (password) await user.type(inputOf(card, '현재 비밀번호'), password)
+  await user.click(within(card).getByRole('button', { name: '토스 허용 여부 확인' }))
+}
+
+test('토스 키가 없으면 IP 확인 버튼 대신 안내가 보인다', async () => {
+  const card: HTMLElement = await openIpCard(userEvent.setup(), { 'GET /api/connection': { status: 200, body: NOT_CONNECTED } })
+
+  expect(within(card).getByText('토스 키를 먼저 넣어 주세요')).toBeTruthy()
+  expect(within(card).queryByRole('button', { name: '토스 허용 여부 확인' })).toBeNull()
+})
+
+test('마지막 확인 결과가 공인 IP 와 확인한 시각(한국 시각)과 함께 보인다', async () => {
+  const card: HTMLElement = await openIpCard(userEvent.setup(), { 'GET /api/connection': { status: 200, body: { ...TOSS_CONNECTED, ip: ALLOWED_IP } } })
+
+  expect(within(card).getByText(IP_ALLOWED_TEXT)).toBeTruthy()
+  expect(within(card).getByText('203.0.113.7')).toBeTruthy()
+  expect(within(card).getByText('2026-12-10 14:05')).toBeTruthy()
+})
+
+test.each([
+  [ALLOWED_IP, IP_ALLOWED_TEXT],
+  [DENIED_IP, IP_DENIED_TEXT],
+])('확인하면 결과가 보인다 (%o)', async (ip: Connection['ip'], text: string): Promise<void> => {
+  const user: UserEvent = userEvent.setup()
+  const card: HTMLElement = await openIpCard(user, { 'GET /api/connection': { status: 200, body: TOSS_CONNECTED }, 'POST /api/connection/ip-check': { status: 200, body: ip } })
+
+  await checkIp(user, card)
+
+  expect(await within(card).findByText(text)).toBeTruthy()
+  expect(within(card).getByText('203.0.113.7')).toBeTruthy()
+  expect(sentBody('POST', '/api/connection/ip-check')).toEqual({ password: 'pw-1234' })
+  expect(inputOf(card, '현재 비밀번호').value).toBe('')
+})
+
+test('공인 IP 를 알아내지 못했으면 허용 여부만 보인다', async () => {
+  const card: HTMLElement = await openIpCard(userEvent.setup(), { 'GET /api/connection': { status: 200, body: { ...TOSS_CONNECTED, ip: { ...ALLOWED_IP, address: null } } } })
+
+  expect(within(card).getByText(IP_ALLOWED_TEXT)).toBeTruthy()
+  expect(within(card).queryByText('현재 공인 IP', { exact: false })).toBeNull()
+})
+
+test.each([
+  [502, { reason: 'unreachable' }, '토스증권에 연결하지 못했습니다'],
+  [422, { reason: 'invalid_key' }, '토스 키가 더는 유효하지 않습니다. 키를 다시 넣어 주세요'],
+  [403, { reason: 'wrong_password' }, '비밀번호가 맞지 않습니다'],
+  [423, { reason: 'locked', retry_after_seconds: 60 }, '로그인이 잠겼습니다. 1분 뒤에 다시 시도해 주세요'],
+])('확인하지 못하면(%i) 이유가 보이고 전의 결과는 그대로다', async (status: number, body: object, message: string): Promise<void> => {
+  const user: UserEvent = userEvent.setup()
+  const card: HTMLElement = await openIpCard(user, { 'GET /api/connection': { status: 200, body: { ...TOSS_CONNECTED, ip: ALLOWED_IP } }, 'POST /api/connection/ip-check': { status, body } })
+
+  await checkIp(user, card)
+
+  expect((await within(card).findByRole('alert')).textContent).toBe(message)
+  expect(within(card).getByText(IP_ALLOWED_TEXT)).toBeTruthy()
+  expect(within(card).getByText('2026-12-10 14:05')).toBeTruthy()
+})
+
+test('비밀번호를 넣지 않으면 서버에 보내지 않고 안내한다', async () => {
+  const user: UserEvent = userEvent.setup()
+  const card: HTMLElement = await openIpCard(user, { 'GET /api/connection': { status: 200, body: TOSS_CONNECTED } })
+
+  await checkIp(user, card, '')
+
+  expect((await within(card).findByRole('alert')).textContent).toBe('현재 비밀번호를 입력해 주세요')
+  expect(sentBody('POST', '/api/connection/ip-check')).toBeUndefined()
+})
+
+test('토스 키를 저장하면 새로 고치지 않아도 IP 확인 버튼이 보인다', async () => {
+  const user: UserEvent = userEvent.setup()
+  const card: HTMLElement = await openTossCard(user, tossRoutes([FIRST_OPTION]))
+
+  await fillToss(user, card)
+  await within(card).findByText('연결됨')
+
+  expect(within(screen.getByRole('region', { name: '이 PC 의 IP' })).getByRole('button', { name: '토스 허용 여부 확인' })).toBeTruthy()
+})

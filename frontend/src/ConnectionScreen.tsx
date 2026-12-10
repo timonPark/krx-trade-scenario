@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactElement } from 'react'
 import { fetchConnection, type Connection } from './connection'
 import TelegramCard from './TelegramCard'
 import TossCard from './TossCard'
+import IpCard from './IpCard'
 
 type LoadedConnection = { connection: Connection | null; loadError: string | null }
 
@@ -21,23 +22,21 @@ export default function ConnectionScreen(): ReactElement {
       <h1>연결 설정</h1>
       <p className="sub">처음 로그인하면 본인의 토스증권 키와 텔레그램을 직접 넣습니다. 이 정보는 관리자도 볼 수 없습니다.</p>
       {loadError && <div className="note danger" role="alert">연결 상태를 불러오지 못했습니다. ({loadError})</div>}
-      <div className="grid2">
-        <div>{connection && <TossCard initialStatus={connection.toss} />}</div>
-        <div>
-          {connection && <TelegramCard initiallyConnected={connection.telegram.connected} />}
-          <PendingCard id="ip" title="이 PC 의 IP" />
-        </div>
-      </div>
+      {connection && <ConnectionCards connection={connection} />}
     </>
   )
 }
 
-// 뒤의 이슈(#9 IP)가 채울 칸.
-function PendingCard({ id, title }: { id: string; title: string }): ReactElement {
+// 토스 칸에서 키를 저장하면 IP 칸이 새로 고치지 않아도 확인 버튼을 보여 준다.
+function ConnectionCards({ connection }: { connection: Connection }): ReactElement {
+  const [tossConnected, setTossConnected] = useState<boolean>(connection.toss.connected)
   return (
-    <section className="card" aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`}>{title}</h2>
-      <p className="sub">준비 중</p>
-    </section>
+    <div className="grid2">
+      <div><TossCard initialStatus={connection.toss} onConnected={() => setTossConnected(true)} /></div>
+      <div>
+        <TelegramCard initiallyConnected={connection.telegram.connected} />
+        <IpCard initialStatus={connection.ip} tossConnected={tossConnected} />
+      </div>
+    </div>
   )
 }
