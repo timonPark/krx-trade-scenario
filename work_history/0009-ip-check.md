@@ -7,13 +7,14 @@
 | 이슈 카테고리 | FEAT |
 | 시작 시간 | 2026-12-10 13:52 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/50 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
 | 2026-12-10 13:52 | 브레인스토밍 질문의 답 대기 | 2026-12-10 13:54 |
+| 2026-12-10 14:10 | PR 확인 대기 | |
 
 ## 이력
 
@@ -114,3 +115,7 @@ agy 실행 앞뒤 `git status` 같음. Claude 리뷰어는 전체 pytest 에서 
 
 - `uv run pytest` 212 passed, ruff·format·함수 길이 통과
 - `npm test` 58 passed, lint 오류 없음, build 성공, check:api 같음
+
+### 2026-12-10 14:10 after 2. 커밋 · 푸시 · PR
+
+PR: https://github.com/timonPark/krx-trade-scenario/pull/50
