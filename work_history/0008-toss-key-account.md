@@ -56,3 +56,17 @@
   4. `POST /api/connection/toss/accounts`, `PUT /api/connection/toss`, `GET` 의 toss → 확인: `pytest tests/test_toss_connection.py` (비밀번호 틀림·잠금·네 가지 실패·없는 계좌·다른 계정·응답과 로그에 비밀 없음)
   5. `npm run gen:api` 와 화면 `TossCard` (하나면 바로 저장, 여럿이면 고르기, 실패 문구) → 확인: `npm test`
   6. `.env.example`, TRD(7장·ERD), README 의 ERD → 확인: 읽어 보기
+
+### 2026-12-10 13:33 FEAT 1. TDD
+
+- 암호화: `tests/test_toss_secret.py` 5개를 먼저 써 모듈이 없어 실패를 확인한 뒤 `accounts/toss_key.py` 로 통과.
+- 저장소: `account_secrets` 에 열 다섯 개 (`5b3e9f1c2a47`). 개발 DB 가 최신이 아니어서 autogenerate 대신 손으로 썼다. 테스트 DB 에 올라가 기존 테스트 통과.
+- 토스 클라이언트: `tests/fake_toss.py` 와 `tests/test_toss_client.py` 11개를 먼저 써 실패 확인 → `broker/toss.py` 로 통과. `KRX_TOSS_BASE_URL` 추가, 테스트는 기본으로 닫힌 포트를 가리킨다.
+- API: `tests/test_toss_connection.py` 21개 (18 실패 확인) → `api/toss_connection.py` 로 통과. 고른 계좌가 목록에 없으면 422 `unknown_account` (이유 이름은 내가 정함).
+- 화면: `App.test.tsx` 에 10개 (실패 확인) → `toss.ts`, `TossCard.tsx` 로 통과. `lockedMessage` 를 `auth.ts` 에서 내보내 함께 쓴다. 성공 안내 "토스증권에 연결했습니다.", 빈 칸 안내 "토스 키와 현재 비밀번호를 입력해 주세요", 계좌 고르기 안내 "계좌가 여럿입니다. 주문에 쓸 계좌를 골라 주세요" 는 내가 정한 문구다.
+- 문서: TRD 7장에 토스 키 암호화 결정, TRD·README ERD 에 열 확정, `.env.example` 에 `KRX_TOSS_BASE_URL`.
+
+### 2026-12-10 13:33 FEAT 2. 테스트·검사 통과
+
+- `uv run pytest` 175 passed, ruff·format·함수 길이 통과
+- `npm test` 43 passed, lint 오류 없음 (useTossForm 37줄을 훅 다섯으로 나눔), build 성공, check:api 같음

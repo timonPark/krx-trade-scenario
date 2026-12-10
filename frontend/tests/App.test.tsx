@@ -229,3 +229,100 @@ test('저장 요청이 서버에 닿지 못하면 안내가 보인다', async ()
 
   expect((await within(card).findByRole('alert')).textContent).toBe('서버에 연결하지 못했습니다')
 })
+
+const TOSS_CONNECTED: Connection = { ...NOT_CONNECTED, toss: { connected: true, brokerage_account: '*******8901' } }
+const FIRST_OPTION = { account_ref: '1', brokerage_account: '*******8901', kind: 'BROKERAGE' }
+const SECOND_OPTION = { account_ref: '3', brokerage_account: '*******2109', kind: 'BROKERAGE' }
+
+async function openTossCard(user: UserEvent, routes: Routes): Promise<HTMLElement> {
+  await openConnection(user, routes)
+  return screen.getByRole('region', { name: '토스증권 Open API' })
+}
+
+async function fillToss(user: UserEvent, card: HTMLElement, clientId: string = 'tsck_live_id', password: string = 'pw-1234'): Promise<void> {
+  if (clientId) await user.type(inputOf(card, 'client_id'), clientId)
+  await user.type(inputOf(card, 'client_secret'), 'secret')
+  if (password) await user.type(inputOf(card, '현재 비밀번호 (키를 암호화하는 데 씁니다)'), password)
+  await user.click(within(card).getByRole('button', { name: '저장하고 연결 확인' }))
+}
+
+function tossRoutes(accounts: unknown[], save: Answer = { status: 200, body: TOSS_CONNECTED.toss }): Routes {
+  return {
+    'GET /api/connection': { status: 200, body: NOT_CONNECTED },
+    'POST /api/connection/toss/accounts': { status: 200, body: { accounts } },
+    'PUT /api/connection/toss': save,
+  }
+}
+
+test('토스 키를 저장해 두었으면 "연결됨"과 가린 계좌번호가 보인다', async () => {
+  const card: HTMLElement = await openTossCard(userEvent.setup(), { 'GET /api/connection': { status: 200, body: TOSS_CONNECTED } })
+
+  expect(within(card).getByText('연결됨')).toBeTruthy()
+  expect(within(card).getByText('*******8901')).toBeTruthy()
+  expect(inputOf(card, 'client_secret').placeholder).toBe(SAVED_PLACEHOLDER)
+})
+
+test('계좌가 하나면 고르는 단계 없이 저장되고 입력 칸이 빈다', async () => {
+  const user: UserEvent = userEvent.setup()
+  const card: HTMLElement = await openTossCard(user, tossRoutes([FIRST_OPTION]))
+
+  await fillToss(user, card, ' tsck_live_id ')
+
+  expect(await within(card).findByText('연결됨')).toBeTruthy()
+  expect(within(card).getByText('*******8901')).toBeTruthy()
+  expect(sentBody('POST', '/api/connection/toss/accounts')).toEqual({ client_id: 'tsck_live_id', client_secret: 'secret', password: 'pw-1234' })
+  expect(sentBody('PUT', '/api/connection/toss')).toEqual({ client_id: 'tsck_live_id', client_secret: 'secret', password: 'pw-1234', account_ref: '1' })
+  expect(within(card).queryByRole('radio')).toBeNull()
+  for (const label of ['client_id', 'client_secret', '현재 비밀번호 (키를 암호화하는 데 씁니다)']) expect(inputOf(card, label).value).toBe('')
+})
+
+test('계좌가 여럿이면 목록에서 고른 계좌로 저장한다', async () => {
+  const user: UserEvent = userEvent.setup()
+  const card: HTMLElement = await openTossCard(user, tossRoutes([FIRST_OPTION, SECOND_OPTION], { status: 200, body: { connected: true, brokerage_account: '*******2109' } }))
+
+  await fillToss(user, card)
+  await user.click(await within(card).findByRole('radio', { name: '*******2109 · BROKERAGE' }))
+  expect(sentBody('PUT', '/api/connection/toss')).toBeUndefined()
+  await user.click(within(card).getByRole('button', { name: '이 계좌로 저장' }))
+
+  expect(await within(card).findByText('연결됨')).toBeTruthy()
+  expect(sentBody('PUT', '/api/connection/toss')).toMatchObject({ account_ref: '3' })
+  expect(within(card).queryByRole('radio')).toBeNull()
+})
+
+test.each([
+  [403, 'wrong_password', '비밀번호가 맞지 않습니다'],
+  [422, 'invalid_key', '토스증권이 이 키를 받지 않습니다'],
+  [422, 'ip_not_allowed', '토스증권이 이 PC 의 IP 를 허용하지 않습니다. 토스증권에 이 PC 의 IP 를 등록한 뒤 다시 시도해 주세요'],
+  [422, 'no_account', '주문할 수 있는 계좌가 없습니다'],
+  [502, 'unreachable', '토스증권에 연결하지 못했습니다'],
+])('토스 연결이 %i %s 로 실패하면 이유가 보이고 연결 설정에 머문다', async (status: number, reason: string, message: string): Promise<void> => {
+  const user: UserEvent = userEvent.setup()
+  const card: HTMLElement = await openTossCard(user, { ...tossRoutes([]), 'POST /api/connection/toss/accounts': { status, body: { reason } } })
+
+  await fillToss(user, card)
+
+  expect((await within(card).findByRole('alert')).textContent).toBe(message)
+  expect(within(card).getByText('미입력')).toBeTruthy()
+  expect(inputOf(card, 'client_id').value).toBe('tsck_live_id')
+  expect(screen.queryByRole('button', { name: '로그인' })).toBeNull()
+})
+
+test('잠긴 계정이면 남은 시간이 보인다', async () => {
+  const user: UserEvent = userEvent.setup()
+  const card: HTMLElement = await openTossCard(user, { ...tossRoutes([]), 'POST /api/connection/toss/accounts': { status: 423, body: { reason: 'locked', retry_after_seconds: 300 } } })
+
+  await fillToss(user, card)
+
+  expect((await within(card).findByRole('alert')).textContent).toBe('로그인이 잠겼습니다. 5분 뒤에 다시 시도해 주세요')
+})
+
+test('토스의 세 칸 가운데 하나가 비어 있으면 서버에 보내지 않고 안내한다', async () => {
+  const user: UserEvent = userEvent.setup()
+  const card: HTMLElement = await openTossCard(user, tossRoutes([FIRST_OPTION]))
+
+  await fillToss(user, card, 'tsck_live_id', '')
+
+  expect((await within(card).findByRole('alert')).textContent).toBe('토스 키와 현재 비밀번호를 입력해 주세요')
+  expect(sentBody('POST', '/api/connection/toss/accounts')).toBeUndefined()
+})

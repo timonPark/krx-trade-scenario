@@ -12,7 +12,7 @@ const REFUSAL_MESSAGES: Record<string, string> = {
   suspended: '정지된 계정입니다',
 }
 
-function lockedMessage(body: Locked): string {
+export function lockedMessage(body: Locked): string {
   const minutes: number = Math.ceil(body.retry_after_seconds / 60)
   return `로그인이 잠겼습니다. ${minutes}분 뒤에 다시 시도해 주세요`
 }
