@@ -45,6 +45,9 @@ h2 { font-size: 15px; font-weight: 700; margin-bottom: 12px; }
 .row.between { justify-content: space-between; }
 .row.between h2 { margin: 0; }
 .row.actions { margin-top: 14px; }
+.choice { border: 1px solid var(--line); border-radius: 8px; margin-top: 12px; padding: 10px 12px; display: grid; gap: 8px; }
+.choice legend { font-size: 13px; padding: 0 4px; }
+.choice label { margin: 0; font-size: 14px; font-weight: 400; color: var(--ink); gap: 8px; }
 .grid2 { display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px; }
 @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
 .pill { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; border: 1px solid var(--line); background: #fff; white-space: nowrap; }

@@ -86,7 +86,7 @@ prototype/
 
 ### 관계 (ERD)
 
-`accounts` 와 `sessions` 는 #5 에서, `account_secrets` 의 `account_id` 와 `telegram_encrypted` 는 #7 에서 만들어 열이 확정됐다 ("만들어짐" 표시). 나머지는 위 표를 관계로 그린 설계이고, 열 이름과 타입은 각 테이블을 만드는 이슈에서 확정한 뒤 이 그림에 반영한다. 같은 그림이 `README.md` 에도 있으므로 함께 고친다. `sessions` 와 `accounts` 의 잠금 열(#6 에서 만들어짐), `account_secrets` 의 IP 확인 열은 M1 에픽(#1)에서 더하기로 한 것이다.
+`accounts` 와 `sessions` 는 #5 에서, `account_secrets` 의 `account_id` 와 `telegram_encrypted` 는 #7 에서, 토스 키 열은 #8 에서 만들어 열이 확정됐다 ("만들어짐" 표시). 나머지는 위 표를 관계로 그린 설계이고, 열 이름과 타입은 각 테이블을 만드는 이슈에서 확정한 뒤 이 그림에 반영한다. 같은 그림이 `README.md` 에도 있으므로 함께 고친다. `sessions` 와 `accounts` 의 잠금 열(#6 에서 만들어짐), `account_secrets` 의 IP 확인 열은 M1 에픽(#1)에서 더하기로 한 것이다.
 
 ```mermaid
 erDiagram
@@ -110,10 +110,11 @@ erDiagram
     }
     account_secrets {
         bigint account_id PK,FK "만들어짐 (#7)"
-        bytea toss_key_encrypted "무작위 열쇠로 암호화된 토스 키"
-        bytea toss_data_key_wrapped "비밀번호에서 계산한 열쇠로 감싼 무작위 열쇠"
-        bytea salt "소금 값"
-        text brokerage_account "선택한 계좌"
+        bytea toss_key_encrypted "무작위 열쇠로 AES-GCM 암호화한 토스 키. 만들어짐 (#8)"
+        bytea toss_data_key_wrapped "Argon2id(비밀번호, 소금)로 계산한 열쇠로 감싼 무작위 열쇠. 만들어짐 (#8)"
+        bytea salt "소금 값 16바이트. 만들어짐 (#8)"
+        int toss_account_seq "고른 계좌의 accountSeq. 만들어짐 (#8)"
+        text brokerage_account "고른 계좌의 가린 번호. 만들어짐 (#8)"
         bytea telegram_encrypted "서버 열쇠로 AES-GCM 암호화한 봇 토큰과 대화방 ID. 만들어짐 (#7)"
         text ip_address "마지막 IP 확인의 주소 (M1)"
         boolean ip_allowed "마지막 IP 확인의 허용 여부 (M1)"
@@ -288,6 +289,7 @@ AI 는 이 구조의 JSON 으로 전략을 내고, 서버가 스키마로 검증
 - 토스 키는 계정마다 무작위 열쇠로 암호화하고, 그 열쇠를 비밀번호에서 계산한 열쇠로 다시 암호화해 저장한다. 비밀번호를 바꾸면 바깥 열쇠만 다시 암호화한다.
 - 텔레그램 정보는 서버 열쇠(환경변수)로 암호화한다. 08:30 알림과 재시작 알림처럼 사용자가 비밀번호를 넣지 않은 때에도 보내야 하기 때문이다.
 - 텔레그램 정보 암호화 (#7 에서 정함): 열쇠는 `KRX_TELEGRAM_KEY`(32자 이상)의 SHA-256 이고, AES-GCM 으로 `{bot_token, chat_id}` JSON 을 암호화해 nonce 12바이트 + 암호문으로 둔다. 덧붙인 자료로 계정 id 를 묶어 다른 계정의 행으로 옮긴 암호문은 풀리지 않는다. 열쇠가 없으면 서버가 뜨지 않는다. 저장은 시험 메시지가 전송된 뒤에만 한다. 텔레그램 응답 401·404 는 `invalid_token`, 400·403 은 `chat_not_found`, 연결 실패와 그 밖의 상태는 `unreachable` 이다.
+- 토스 키 암호화 (#8 에서 정함): `{client_id, client_secret}` JSON 을 계정마다 새로 만든 32바이트 데이터 열쇠로 AES-GCM 암호화하고, 데이터 열쇠를 Argon2id(비밀번호, 계정마다 16바이트 소금. time 3, memory 64MiB, parallelism 4)로 계산한 열쇠로 AES-GCM 으로 감싼다. 둘 다 nonce 12바이트 + 암호문이고, 덧붙인 자료로 계정 id 를 묶는다. 저장은 비밀번호를 확인하고 토스에서 계좌 목록을 받은 뒤에만 한다. 가리지 않은 계좌번호는 저장하지 않고, 뒤 4자리만 남긴 번호와 `accountSeq` 만 둔다. 풀기는 `accounts/toss_key.py` 의 `unlock_toss_key` 하나로 한다. 토스 응답은 토큰 발급의 `access_denied`·계좌 목록의 403 `ip-not-allowed` 를 `ip_not_allowed`, 토큰 발급의 400·401 을 `invalid_key`, 빈 계좌 목록을 `no_account`, 연결 실패와 그 밖의 상태를 `unreachable` 로 읽는다. 계좌 목록은 초당 1회 한도라 목록을 보여 준 직후 저장하면 429 를 받으므로, 429 면 1초 기다려 한 번 더 부른다.
 - 승인과 실행 때 비밀번호를 받아 토스 키를 풀고, 풀린 값은 켜져 있는 동안만 메모리에 둔다.
 - 비밀번호를 잊으면 관리자가 비밀번호를 새로 정해 줄 수 있지만, 그 계정의 토스 키는 지워지고 본인이 다시 넣어야 한다.
 - 정지된 계정은 로그인할 수 없다. 정지 때 켜져 있던 전략은 그날 장 마감까지 돈다.

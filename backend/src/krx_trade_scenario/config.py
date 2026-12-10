@@ -13,6 +13,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 MIN_SESSION_SECRET_LENGTH: int = 32
 MIN_TELEGRAM_KEY_LENGTH: int = 32
 REAL_TELEGRAM_BASE_URL: str = "https://api.telegram.org"
+REAL_TOSS_BASE_URL: str = "https://openapi.tossinvest.com"
 
 
 class Settings(BaseSettings):
@@ -37,6 +38,8 @@ class Settings(BaseSettings):
     telegram_key: str | None = None
     # 텔레그램 Bot API 의 주소. 테스트는 가짜 서버를 가리킨다.
     telegram_base_url: str = REAL_TELEGRAM_BASE_URL
+    # 토스증권 Open API 의 주소. 테스트는 가짜 서버를 가리킨다.
+    toss_base_url: str = REAL_TOSS_BASE_URL
 
     @field_validator("tls_cert_file", "tls_key_file", mode="before")
     @classmethod
@@ -54,6 +57,14 @@ class Settings(BaseSettings):
         """비워 두면 실제 텔레그램이다. 끝의 `/` 는 뗀다 (뒤에 `/bot...` 을 붙인다)."""
         if isinstance(value, str):
             return value.strip().rstrip("/") or REAL_TELEGRAM_BASE_URL
+        return value
+
+    @field_validator("toss_base_url", mode="before")
+    @classmethod
+    def read_toss_base_url(cls, value: object) -> object:
+        """비워 두면 실제 토스증권이다. 끝의 `/` 는 뗀다 (뒤에 경로를 붙인다)."""
+        if isinstance(value, str):
+            return value.strip().rstrip("/") or REAL_TOSS_BASE_URL
         return value
 
     @property
