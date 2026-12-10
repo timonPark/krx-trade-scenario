@@ -88,7 +88,12 @@ def set_session_cookie(response: Response, token: str) -> None:
 
 @router.post(
     "/login",
-    responses={401: {"model": Refusal}, 403: {"model": Refusal}, 423: {"model": Locked}},
+    responses={
+        401: {"model": Refusal},
+        403: {"model": Refusal},
+        422: {"model": Refusal},
+        423: {"model": Locked},
+    },
 )
 def login(
     body: LoginRequest, response: Response, db: Annotated[Session, Depends(get_db)]

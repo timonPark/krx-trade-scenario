@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 // 화면 동작을 사용자가 보는 글자로 확인한다. API 는 fetch 를 경로별 응답표로 바꿔 끼운다.
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import App from '../src/App'
 import type { LoggedInAccount } from '../src/auth'
+import type { Connection } from '../src/connection'
 
 type Answer = { status: number; body?: unknown }
 type Routes = Record<string, Answer>
@@ -104,4 +105,127 @@ test('잠긴 계정으로 로그인하면 남은 시간이 분 단위로 보인�
 
   expect((await screen.findByRole('alert')).textContent).toBe('로그인이 잠겼습니다. 10분 뒤에 다시 시도해 주세요')
   expect(screen.queryByRole('button', { name: '전략' })).toBeNull()
+})
+
+const NOT_CONNECTED: Connection = {
+  toss: { connected: false, brokerage_account: null },
+  telegram: { connected: false },
+  ip: { address: null, allowed: null, checked_at: null },
+}
+const TELEGRAM_CONNECTED: Connection = { ...NOT_CONNECTED, telegram: { connected: true } }
+const SAVED_PLACEHOLDER: string = '저장됨 · 다시 볼 수 없고 교체만 됩니다'
+
+async function openConnection(user: UserEvent, routes: Routes): Promise<HTMLElement> {
+  serve({ 'GET /api/auth/me': { status: 200, body: jiho }, ...routes })
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: '연결 설정' }))
+  return screen.findByRole('region', { name: '텔레그램 알림' })
+}
+
+async function fillTelegram(user: UserEvent, card: HTMLElement, botToken: string, chatId: string): Promise<void> {
+  if (botToken) await user.type(within(card).getByLabelText('봇 토큰'), botToken)
+  if (chatId) await user.type(within(card).getByLabelText('대화방 ID'), chatId)
+  await user.click(within(card).getByRole('button', { name: '저장하고 시험 메시지 보내기' }))
+}
+
+function inputOf(card: HTMLElement, label: string): HTMLInputElement {
+  return within(card).getByLabelText(label) as HTMLInputElement
+}
+
+test('연결 설정에는 안내 문구가 있고, 처음에는 텔레그램이 "미입력"이다', async () => {
+  const card: HTMLElement = await openConnection(userEvent.setup(), { 'GET /api/connection': { status: 200, body: NOT_CONNECTED } })
+
+  expect(screen.getByText('처음 로그인하면 본인의 토스증권 키와 텔레그램을 직접 넣습니다. 이 정보는 관리자도 볼 수 없습니다.')).toBeTruthy()
+  expect(within(card).getByText('미입력')).toBeTruthy()
+  expect(screen.getByRole('region', { name: '토스증권 Open API' })).toBeTruthy()
+  expect(screen.getByRole('region', { name: '이 PC 의 IP' })).toBeTruthy()
+})
+
+test('텔레그램을 저장하면 "연결됨"이 되고 입력 칸이 비며 다시 보여 주지 않는다', async () => {
+  const user: UserEvent = userEvent.setup()
+  const card: HTMLElement = await openConnection(user, {
+    'GET /api/connection': { status: 200, body: NOT_CONNECTED },
+    'PUT /api/connection/telegram': { status: 200, body: { connected: true } },
+  })
+
+  await fillTelegram(user, card, ' 123456:token ', '987654321 ')
+
+  expect(await within(card).findByText('연결됨')).toBeTruthy()
+  expect(sentBody('PUT', '/api/connection/telegram')).toEqual({ bot_token: '123456:token', chat_id: '987654321' })
+  expect(within(card).getByText('시험 메시지를 보냈습니다. 휴대폰에서 확인해 주세요.')).toBeTruthy()
+  expect(inputOf(card, '봇 토큰').value).toBe('')
+  expect(inputOf(card, '대화방 ID').placeholder).toBe(SAVED_PLACEHOLDER)
+})
+
+test('이미 저장했으면 "연결됨"과 "저장됨" 안내가 보인다', async () => {
+  const card: HTMLElement = await openConnection(userEvent.setup(), { 'GET /api/connection': { status: 200, body: TELEGRAM_CONNECTED } })
+
+  expect(within(card).getByText('연결됨')).toBeTruthy()
+  expect(inputOf(card, '봇 토큰').placeholder).toBe(SAVED_PLACEHOLDER)
+})
+
+test.each([
+  [422, 'invalid_token', '봇 토큰이 맞지 않습니다'],
+  [422, 'chat_not_found', '대화방을 찾을 수 없습니다'],
+  [502, 'unreachable', '텔레그램에 연결하지 못했습니다'],
+])('텔레그램 저장이 %i %s 로 실패하면 이유가 보이고 넣은 값이 남는다', async (status: number, reason: string, message: string): Promise<void> => {
+  const user: UserEvent = userEvent.setup()
+  const card: HTMLElement = await openConnection(user, {
+    'GET /api/connection': { status: 200, body: NOT_CONNECTED },
+    'PUT /api/connection/telegram': { status, body: { reason } },
+  })
+
+  await fillTelegram(user, card, '123456:token', '987654321')
+
+  expect((await within(card).findByRole('alert')).textContent).toBe(message)
+  expect(within(card).getByText('미입력')).toBeTruthy()
+  expect(inputOf(card, '봇 토큰').value).toBe('123456:token')
+  expect(inputOf(card, '대화방 ID').value).toBe('987654321')
+})
+
+test('텔레그램의 두 칸 가운데 하나가 비어 있으면 서버에 보내지 않고 안내한다', async () => {
+  const user: UserEvent = userEvent.setup()
+  const card: HTMLElement = await openConnection(user, { 'GET /api/connection': { status: 200, body: NOT_CONNECTED } })
+
+  await fillTelegram(user, card, '123456:token', '')
+
+  expect((await within(card).findByRole('alert')).textContent).toBe('봇 토큰과 대화방 ID 를 입력해 주세요')
+})
+
+function sentBody(method: string, url: string): unknown {
+  const calls: [string, RequestInit | undefined][] = vi.mocked(fetch).mock.calls as [string, RequestInit | undefined][]
+  const call: [string, RequestInit | undefined] | undefined = calls.find(([u, init]) => u === url && init?.method === method)
+  return call ? JSON.parse(String(call[1]?.body)) : undefined
+}
+
+test('저장한 뒤 교체하다 실패하면 이유가 보이고 "연결됨"은 그대로다', async () => {
+  const user: UserEvent = userEvent.setup()
+  const card: HTMLElement = await openConnection(user, {
+    'GET /api/connection': { status: 200, body: TELEGRAM_CONNECTED },
+    'PUT /api/connection/telegram': { status: 422, body: { reason: 'invalid_token' } },
+  })
+
+  await fillTelegram(user, card, '123456:token', '987654321')
+
+  expect((await within(card).findByRole('alert')).textContent).toBe('봇 토큰이 맞지 않습니다')
+  expect(within(card).getByText('연결됨')).toBeTruthy()
+})
+
+test('연결 상태를 불러오지 못하면 안내가 보인다', async () => {
+  serve({ 'GET /api/auth/me': { status: 200, body: jiho }, 'GET /api/connection': { status: 500 } })
+  render(<App />)
+
+  await userEvent.setup().click(await screen.findByRole('button', { name: '연결 설정' }))
+
+  expect((await screen.findByRole('alert')).textContent).toBe('연결 상태를 불러오지 못했습니다. (서버 응답 500)')
+})
+
+test('저장 요청이 서버에 닿지 못하면 안내가 보인다', async () => {
+  const user: UserEvent = userEvent.setup()
+  const card: HTMLElement = await openConnection(user, { 'GET /api/connection': { status: 200, body: NOT_CONNECTED } })
+  vi.mocked(fetch).mockRejectedValueOnce(new TypeError('Failed to fetch'))
+
+  await fillTelegram(user, card, '123456:token', '987654321')
+
+  expect((await within(card).findByRole('alert')).textContent).toBe('서버에 연결하지 못했습니다')
 })

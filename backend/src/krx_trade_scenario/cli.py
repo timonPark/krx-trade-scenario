@@ -12,7 +12,12 @@ from sqlalchemy.exc import OperationalError
 
 from krx_trade_scenario.accounts.service import Account, AccountInputError, create_account
 from krx_trade_scenario.api.app import create_app
-from krx_trade_scenario.config import MIN_SESSION_SECRET_LENGTH, Settings, get_settings
+from krx_trade_scenario.config import (
+    MIN_SESSION_SECRET_LENGTH,
+    MIN_TELEGRAM_KEY_LENGTH,
+    Settings,
+    get_settings,
+)
 from krx_trade_scenario.db import open_db_session
 
 
@@ -63,11 +68,28 @@ def find_session_secret_problem(settings: Settings) -> str | None:
     return None
 
 
+def find_telegram_key_problem(settings: Settings) -> str | None:
+    """텔레그램 열쇠가 없거나 짧아 서버를 띄우면 안 되는 사유. 문제가 없으면 None."""
+    if settings.usable_telegram_key is None:
+        return (
+            f"KRX_TELEGRAM_KEY 를 {MIN_TELEGRAM_KEY_LENGTH}자 이상으로 설정하세요 "
+            "(만드는 방법은 .env.example)."
+        )
+    return None
+
+
+def find_reason_not_to_start(settings: Settings) -> str | None:
+    """서버를 띄우면 안 되는 첫 사유. 없으면 None."""
+    return (
+        find_session_secret_problem(settings)
+        or find_telegram_key_problem(settings)
+        or find_reason_not_to_serve(settings)
+    )
+
+
 def serve(reload: bool) -> None:
     settings: Settings = get_settings()
-    problem: str | None = find_session_secret_problem(settings) or find_reason_not_to_serve(
-        settings
-    )
+    problem: str | None = find_reason_not_to_start(settings)
     if problem is not None:
         print(problem, file=sys.stderr)
         sys.exit(1)

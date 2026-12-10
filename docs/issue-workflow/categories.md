@@ -15,7 +15,7 @@ before 7단계에서 확정한 공통코드의 절만 수행한다. 절이 끝�
 4. **리뷰 검증**
 5. **반영**
 
-화면을 브라우저로 확인할 때는 `scripts/dev-servers.sh start` 로 백엔드(8200)와 개발 화면(8201)을 띄우고, 끝나면 `scripts/dev-servers.sh stop` 으로 끈다. 프로세스를 이름이나 포트로 찾아 끄지 않는다. `.env` 에 `KRX_SESSION_SECRET` 이 없으면 환경변수로 넘긴다 (가짜 값이면 된다). 테스트 데이터베이스를 쓰려면 `KRX_DATABASE_URL` 을 함께 넘긴다.
+화면을 브라우저로 확인할 때는 `scripts/dev-servers.sh start` 로 백엔드(8200)와 개발 화면(8201)을 띄우고, 끝나면 `scripts/dev-servers.sh stop` 으로 끈다. 프로세스를 이름이나 포트로 찾아 끄지 않는다. `.env` 에 `KRX_SESSION_SECRET` 이나 `KRX_TELEGRAM_KEY` 가 없으면 환경변수로 넘긴다 (가짜 값이면 된다). 테스트 데이터베이스를 쓰려면 `KRX_DATABASE_URL` 을 함께 넘긴다.
 
 ## FIX (에러수정)
 

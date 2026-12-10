@@ -1,8 +1,8 @@
-"""계정과 로그인 세션의 테이블."""
+"""계정, 로그인 세션, 계정의 비밀 정보 테이블."""
 
 from datetime import datetime
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, String
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, LargeBinary, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from krx_trade_scenario.db import Base
@@ -31,3 +31,15 @@ class SessionRow(Base):
         ForeignKey("accounts.id", ondelete="CASCADE"), index=True
     )
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class AccountSecretRow(Base):
+    """계정마다 한 줄. 암호화된 형태로만 둔다. 토스 키와 IP 확인 열은 뒤의 이슈가 더한다."""
+
+    __tablename__ = "account_secrets"
+
+    account_id: Mapped[int] = mapped_column(
+        ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True
+    )
+    # 서버 열쇠(KRX_TELEGRAM_KEY)로 암호화한 봇 토큰과 대화방 ID. nonce 12바이트 + AES-GCM 암호문.
+    telegram_encrypted: Mapped[bytes | None] = mapped_column(LargeBinary, default=None)
