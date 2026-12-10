@@ -1,8 +1,9 @@
 import { useState, type ReactElement } from 'react'
-import { saveTelegram, type SaveResult } from './connection'
+import type { Result } from './api'
+import { saveTelegram, type TelegramStatus } from './connection'
+import NoteView from './NoteView'
+import { SAVED_PLACEHOLDER, useSubmit, type Note, type Submit } from './submit'
 
-const SAVED_PLACEHOLDER: string = '저장됨 · 다시 볼 수 없고 교체만 됩니다'
-type Note = { kind: 'ok' | 'danger'; text: string } | null
 type TelegramInputs = {
   botToken: string
   chatId: string
@@ -24,7 +25,7 @@ export default function TelegramCard({ initiallyConnected }: { initiallyConnecte
       <div className="row actions">
         <button className="btn" disabled={form.sending} onClick={() => void form.submit()}>저장하고 시험 메시지 보내기</button>
       </div>
-      {form.note && <div className={`note ${form.note.kind}`} role={form.note.kind === 'danger' ? 'alert' : 'status'}>{form.note.text}</div>}
+      <NoteView note={form.note} />
     </section>
   )
 }
@@ -55,22 +56,19 @@ function useTelegramForm(initiallyConnected: boolean): TelegramForm {
   const [connected, setConnected] = useState<boolean>(initiallyConnected)
   const inputs: TelegramInputs = useTelegramInputs()
   const { botToken, chatId }: TelegramInputs = inputs
-  const [note, setNote] = useState<Note>(null)
-  const [sending, setSending] = useState<boolean>(false)
+  const form: Submit = useSubmit()
 
-  function applyResult(result: SaveResult): void {
-    if (result.kind === 'refused') return setNote({ kind: 'danger', text: result.message })
+  function applyResult(result: Result<TelegramStatus>): void {
+    if (result.kind === 'refused') return form.refuse(result.message)
     setConnected(true)
     inputs.clear()
-    setNote({ kind: 'ok', text: '시험 메시지를 보냈습니다. 휴대폰에서 확인해 주세요.' })
+    form.ok('시험 메시지를 보냈습니다. 휴대폰에서 확인해 주세요.')
   }
 
   async function submit(): Promise<void> {
-    if (botToken.trim() === '' || chatId.trim() === '') return setNote({ kind: 'danger', text: '봇 토큰과 대화방 ID 를 입력해 주세요' })
-    setSending(true)
-    applyResult(await saveTelegram(botToken.trim(), chatId.trim()))
-    setSending(false)
+    if (botToken.trim() === '' || chatId.trim() === '') return form.refuse('봇 토큰과 대화방 ID 를 입력해 주세요')
+    await form.run(async () => applyResult(await saveTelegram(botToken.trim(), chatId.trim())))
   }
 
-  return { ...inputs, connected, note, sending, submit }
+  return { ...inputs, connected, note: form.note, sending: form.sending, submit }
 }

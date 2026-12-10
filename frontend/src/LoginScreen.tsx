@@ -1,12 +1,14 @@
 import { useState, type FormEvent, type ReactElement } from 'react'
 import { logIn, type LoggedInAccount, type LoginResult } from './auth'
+import NoteView from './NoteView'
+import { useSubmit, type Note, type Submit } from './submit'
 
 type Props = { onLoggedIn: (account: LoggedInAccount) => void }
 
 export default function LoginScreen({ onLoggedIn }: Props): ReactElement {
   const [loginId, setLoginId] = useState<string>('')
   const [password, setPassword] = useState<string>('')
-  const { message, sending, submit }: LoginSubmit = useLoginSubmit(onLoggedIn)
+  const { note, sending, submit }: LoginSubmit = useLoginSubmit(onLoggedIn)
 
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault()
@@ -17,7 +19,7 @@ export default function LoginScreen({ onLoggedIn }: Props): ReactElement {
     <div className="center">
       <form className="login card" onSubmit={handleSubmit}>
         <LoginFields loginId={loginId} password={password} onLoginId={setLoginId} onPassword={setPassword} />
-        {message && <div className="note danger" role="alert">{message}</div>}
+        <NoteView note={note} />
         <button className="btn primary big" type="submit" disabled={sending}>로그인</button>
         <p className="hint">계정은 관리자가 만들어 줍니다.</p>
       </form>
@@ -25,22 +27,21 @@ export default function LoginScreen({ onLoggedIn }: Props): ReactElement {
   )
 }
 
-type LoginSubmit = { message: string | null; sending: boolean; submit: (loginId: string, password: string) => Promise<void> }
+type LoginSubmit = { note: Note; sending: boolean; submit: (loginId: string, password: string) => Promise<void> }
 
 // 로그인 요청을 보내고, 거절되면 안내 문구를 남긴다.
 function useLoginSubmit(onLoggedIn: (account: LoggedInAccount) => void): LoginSubmit {
-  const [message, setMessage] = useState<string | null>(null)
-  const [sending, setSending] = useState<boolean>(false)
+  const form: Submit = useSubmit()
 
   async function submit(loginId: string, password: string): Promise<void> {
-    setSending(true)
-    const result: LoginResult = await logIn(loginId, password)
-    setSending(false)
-    if (result.kind === 'ok') onLoggedIn(result.account)
-    else setMessage(result.message)
+    await form.run(async () => {
+      const result: LoginResult = await logIn(loginId, password)
+      if (result.kind === 'ok') onLoggedIn(result.account)
+      else form.refuse(result.message)
+    })
   }
 
-  return { message, sending, submit }
+  return { note: form.note, sending: form.sending, submit }
 }
 
 type FieldsProps = { loginId: string; password: string; onLoginId: (value: string) => void; onPassword: (value: string) => void }
