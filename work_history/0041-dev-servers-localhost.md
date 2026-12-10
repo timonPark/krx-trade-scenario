@@ -13,7 +13,7 @@
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
-| 2026-12-10 11:11 | 버그 재현 대기 | |
+| 2026-12-10 11:11 | 버그 재현 대기 | 2026-12-10 11:13 |
 
 ## 이력
 
@@ -40,3 +40,63 @@
 - 카테고리: FIX. 라벨과 같다.
 - 과거 기록: `0024-dev-servers.md` (스크립트를 만든 기록, 그때는 통과), `0007-telegram-alerts.md` FEAT 1 (실패를 겪음).
 - 플랜: 1. 사용자 재현 + `lsof` 로 듣는 주소 기록 → 2. `vite.config.ts` 수정 → 확인: `start` 둘 다 응답함, `curl 127.0.0.1:8201/api/health`, 브라우저 `localhost:8201`, preview 8202 → 3. 검사 → 4~6. 리뷰
+
+### 2026-12-10 11:13 FIX 1. 버그 재현 대기
+
+- 사용자 실행(11:11): 실패. 다만 원인은 이 버그보다 앞에 있었다 — `.env` 의 `KRX_SESSION_SECRET` 이 비어 백엔드가 뜨지 못했다 (`backend.log`: "KRX_SESSION_SECRET 을 32자 이상으로 설정하세요"). 개발 화면 로그는 `Local: http://localhost:8201/`.
+- Claude 가 categories.md 대로 가짜 열쇠를 환경변수로 넘겨 다시 재현: "띄우지 못해 띄운 것을 모두 껐다". 그 사이 `lsof` → `node ... TCP [::1]:8201 (LISTEN)`. Node `dns.lookup('localhost',{all:true})` → `[::1, 127.0.0.1]`. 이슈의 원인 서술과 같다.
+
+### 2026-12-10 11:13 FIX 2. 코드 수정
+
+- `frontend/vite.config.ts`: `server`·`preview` 에 `host: '127.0.0.1'` (상수 `HOST`, 이유 주석).
+- 확인: `start` → "백엔드: 응답함", "개발 화면: 응답함". `curl 127.0.0.1:8201/api/health` → `{"status":"ok","dry_run":true}`. 브라우저 `http://localhost:8201` → 로그인 화면. `stop` → 둘 다 응답 없음. `npm run build` 뒤 `npm run preview` → `curl 127.0.0.1:8202/` 200, 끈 뒤 8202 에서 듣는 프로세스 0.
+- 놓친 테스트: 없었다. `frontend/tests/vite-config.test.ts` 를 더해 두 host 를 지킨다. `HOST` 를 'localhost' 로 바꾸면 `expected 'localhost' to be '127.0.0.1'` 로 실패, scratchpad 복사본으로 되돌리고 cmp 같음.
+
+### 2026-12-10 11:14 FIX 3. 테스트·검사 통과
+
+- `uv run pytest` → 138 passed, ruff·format·함수 길이 통과
+- `npm test` → 32 passed, lint 오류 없음, build 성공, check:api 같음
+
+### 2026-12-10 11:24 FIX 4. 코드 리뷰
+
+| 도구 | 모델 | 걸린 시간 |
+|---|---|---|
+| Claude Code (새 서브에이전트) | Opus 5.5 | 약 29초 |
+| Codex | gpt-6-astra | 34초 (첫 실행은 백그라운드에서 표준 입력을 기다리며 멈춰 꺼서 `< /dev/null` 로 다시 돌렸다) |
+| agy | Gemini 4 Neon (Medium) | 73초. 실행 앞뒤 `git status` 같음 |
+
+### 2026-12-10 11:24 FIX 5. 리뷰 검증
+
+| 지적한 도구 | 파일:줄 | 내용 | 판정 | 확인한 것 / 부적합 이유 |
+|---|---|---|---|---|
+| Codex, agy | frontend/vite.config.ts:8 | 새 상수 `HOST` 에 타입 없음 | 적합 | 코드 규칙 3. 바로 위 `BACKEND` 도 없지만 이번 변경이 아니라 그대로 둔다 |
+| Claude | work_history/0041-dev-servers-localhost.md:46 | 고치기 전 실패 출력이 요약뿐, 원문이 없다 | 적합 | 완료 기준 1 이 출력을 요구한다. 원문을 이력과 PR 에 붙인다 |
+| Claude | frontend/tests/vite-config.test.ts:6-9 | 테스트가 host 값만 보고 스크립트의 확인 주소와 맞는지는 보지 않는다 | 적합 | 버그의 본질은 두 주소가 같아야 한다는 것이다 |
+| Claude | frontend/tsconfig | `tests/` 가 `tsc -b` 타입 검사를 받지 않는다 | 부적합 | 사실이나 원래 상태이고 이 이슈 범위 밖. 사용자에게 알린다 |
+
+### 2026-12-10 11:24 FIX 6. 반영
+
+- `const HOST: string`.
+- `vite-config.test.ts`: `scripts/dev-servers.sh` 의 `FRONTEND_URL` 호스트를 읽어 `server.host` 와 같은지 본다. 미리보기는 따로. 스크립트의 주소를 `localhost` 로 바꾸면 `expected 'localhost' to be '127.0.0.1'` 로 실패, scratchpad 복사본으로 되돌리고 cmp 같음.
+- 고치기 전 출력 원문 (FIX 1 의 재현, 가짜 열쇠 환경변수):
+  ```
+  LISTEN: node 58300 ... IPv6 ... TCP [::1]:8201 (LISTEN)
+    ➜  Local:   http://localhost:8201/
+    ➜  Network: use --host to expose
+  띄우지 못해 띄운 것을 모두 껐다.
+  백엔드: 응답 없음 (http://127.0.0.1:8200/api/health)
+  개발 화면: 응답 없음 (http://127.0.0.1:8201/)
+  ```
+  고친 뒤:
+  ```
+  백엔드: 응답함 (http://127.0.0.1:8200/api/health)
+  개발 화면: 응답함 (http://127.0.0.1:8201/)
+  $ curl http://127.0.0.1:8201/api/health → {"status":"ok","dry_run":true}
+  $ stop → 백엔드: 응답 없음, 개발 화면: 응답 없음
+  ```
+- 검사: `npm test` 33 passed, lint 오류 없음, build 성공, check:api 같음. 백엔드는 바뀐 것 없음 (FIX 3 에서 138 passed).
+
+### 2026-12-10 11:24 after 1. 테스트·검사 통과
+
+- `uv run pytest` 138 passed, ruff·format·함수 길이 통과 (FIX 3, 백엔드 변경 없음)
+- `npm test` 33 passed, lint 오류 없음, build 성공, check:api 같음
