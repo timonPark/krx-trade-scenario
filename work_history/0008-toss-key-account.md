@@ -6,7 +6,7 @@
 | 브랜치 | issue/8-toss-key-account |
 | 이슈 카테고리 | FEAT |
 | 시작 시간 | 2026-12-10 13:24 |
-| 완료 시간 | |
+| 완료 시간 | 2026-12-10 13:45 |
 | PR | https://github.com/timonPark/krx-trade-scenario/pull/46 |
 
 ## 중단
@@ -132,3 +132,20 @@ PR #46: https://github.com/timonPark/krx-trade-scenario/pull/46
 ### 2026-12-10 13:45 after 3. PR 확인
 
 사용자가 추가 의견 없이 머지하라고 했다.
+
+### 2026-12-10 13:45 after 4. 추가 작업 또는 머지
+
+추가 의견 없음. `mergeable` 이 MERGEABLE 인 것을 확인한 뒤 PR #46 을 squash 머지했다 (상태 MERGED 확인).
+
+### 2026-12-10 13:45 after 5. 회고
+
+1. 이슈: 바깥 API 의 호출 한도가 만들 동작에 미치는 영향을 이슈 초안에서 짚지 않는다
+   - 겪은 일: 이슈는 "목록 받기 → 저장" 두 단계를 정했지만, 둘 다 계좌 목록(초당 1회)을 불러 실제 토스에서는 저장이 429 로 실패할 길이 있었다. 문서(toss-api.md 3장)에 한도가 있었는데도 구현과 가짜 서버가 놓쳤고 Codex 리뷰가 잡았다 (FEAT 4).
+   - 고칠 곳: `docs/issue-workflow/registration.md` 의 초안 직접 점검에 "바깥 API 를 부르는 하위 이슈는 그 API 의 호출 한도와, 한 동작에서 몇 번 부르는지를 완료 기준에 적는다"를 더한다.
+2. 정보: 개발용 저장소가 마이그레이션 최신이 아닌 것을 작업 중에 알게 된다
+   - 겪은 일: FEAT 1 에서 `alembic revision --autogenerate` 가 "Target database is not up to date" 로 실패했다. 개발 DB 가 #7 의 마이그레이션도 받지 않은 상태였다. 사용자가 화면을 확인할 때도 같은 이유로 실패한다.
+   - 고칠 곳: `scripts/dev-servers.sh start` 가 백엔드를 띄우기 전에 `uv run alembic upgrade head` 를 돌린다.
+
+### 2026-12-10 13:45 after 6. 최종 기록
+
+결과: 연결 설정에서 토스 키를 비밀번호로 암호화해 저장하고 계좌를 고를 수 있다. 승인·실행이 쓸 `unlock_toss_key` 가 생겼다. PR #46 머지. 실제 토스 연결은 사용자가 본인 키로 확인할 일로 남았다.
