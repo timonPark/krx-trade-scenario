@@ -6,7 +6,7 @@
 | 브랜치 | issue/7-telegram-alerts |
 | 이슈 카테고리 | FEAT |
 | 시작 시간 | 2026-12-10 10:30 |
-| 완료 시간 | |
+| 완료 시간 | 2026-12-10 10:51 |
 | PR | https://github.com/timonPark/krx-trade-scenario/pull/38 |
 
 ## 중단
@@ -143,3 +143,26 @@ FEAT. 이슈의 라벨과 같다.
 ### 2026-12-10 10:51 after 3. PR 확인
 
 사용자가 추가 의견 없이 머지하라고 했다.
+
+### 2026-12-10 10:51 after 4. 추가 작업 또는 머지
+
+추가 의견 없음. PR #38 을 squash 머지했다 (f278ddc).
+
+### 2026-12-10 10:51 after 5. 회고
+
+1. 자동 검사: 테스트에서 라이브러리 로그가 꺼져 있어 로그 노출 테스트가 아무것도 지키지 못한다
+   - 겪은 일: FEAT 1 에서 httpx 로그 억제를 지워도 로그 테스트가 통과했다. 테스트 저장소를 만드는 Alembic 의 `fileConfig` 가 기존 로거를 모두 꺼 두기 때문이었다. 테스트 안에서 로거를 다시 켜서 해결했다. #8(토스 키)도 같은 테스트를 쓴다.
+   - 고칠 곳: `backend/migrations/env.py` 의 `fileConfig(config.config_file_name)` 에 `disable_existing_loggers=False` 를 넘기고, `test_connection.py` 의 다시 켜는 줄을 지운다.
+2. 도구: `scripts/dev-servers.sh start` 가 이 PC 에서 개발 화면을 띄우고도 실패로 끈다
+   - 겪은 일: FEAT 1 의 브라우저 확인. Vite 가 `localhost`(IPv6 ::1)에서만 듣는데 스크립트는 `127.0.0.1:8201` 로 응답을 확인한다. 빌드한 화면을 백엔드(8200)로 띄워 우회했다.
+   - 고칠 곳: `frontend/vite.config.ts` 의 `server` 와 `preview` 에 `host: '127.0.0.1'` 을 둔다.
+3. 도구: 기록 파일을 만드는 명령이 없다
+   - 겪은 일: before 5 에서 양식을 손으로 옮기며 빈 칸을 `|  |` 로 적어, before 7 의 `work_history.py set` 이 "이미 채워져 있다"며 실패했고 한 번 더 고쳤다.
+   - 고칠 곳: `scripts/work_history.py` 에 `new <번호> <영문 이름>` 을 더해 이슈 제목·주소·브랜치·시작 시간을 채운 파일을 만들게 하고, `docs/issue-workflow/README.md` before 5 에 그 명령을 적는다.
+4. 워크플로우: 리뷰 지시가 파이썬이 허용하지 않는 타입 표기를 지적하게 둔다
+   - 겪은 일: FEAT 4 에서 세 도구가 모두 튜플 풀기 대입(`nonce, body = ...`)의 타입 누락을 지적했고 모두 부적합 판정했다.
+   - 고칠 곳: `docs/issue-workflow/code-review.md` 지시 본보기의 3번에 "(파이썬의 풀기 대입처럼 문법이 허용하지 않는 곳은 빼고)"를 더한다.
+
+### 2026-12-10 10:51 after 6. 최종 기록
+
+결과: "연결 설정" 화면에서 텔레그램을 넣고 시험 메시지로 확인한 뒤 암호화해 저장한다. `GET /api/connection`, `PUT /api/connection/telegram`, `account_secrets`, `notify/` 의 계정 전송 함수가 생겼다. PR #38 머지(f278ddc). 사용자가 할 일: `.env` 에 `KRX_TELEGRAM_KEY` 를 넣고, 본인의 봇으로 시험 메시지를 받아 본다.
