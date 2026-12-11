@@ -124,3 +124,7 @@ https://github.com/timonPark/krx-trade-scenario/pull/86
 ### 2026-12-11 16:17 after 6. 최종 기록
 
 결과: `docs/dart-api.md` 를 만들고 TRD·REQUIREMENTS 의 DART 줄을 고쳤다. DART 는 `outbound.call` 로 직접 부른다. #67 "재무와 공시"가 이 문서를 따른다.
+
+### 2026-12-11 16:19 after 5. 회고 (바로잡음)
+
+회고 제안 1(기록 생성 명령)을 거둔다. 빈 칸을 공백 두 개로 적은 것은 양식을 정확히 옮기지 않은 Claude 의 실수이고, 환경의 문제가 아니다. 사용자가 지적했다. 남는 제안은 2(머지 재시도 안내) 하나다.
