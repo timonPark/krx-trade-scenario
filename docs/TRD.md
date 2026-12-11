@@ -24,7 +24,7 @@
 | AI 호출 | Claude Code CLI 헤드리스, JSON 스키마 출력 | 호출부는 갈아 끼울 수 있게 분리. 이 PC 의 구독 하나로 모든 계정의 호출이 나간다 |
 | 토스 연동 | httpx (조회·주문), websockets (체결 통지) | |
 | 지표 계산 | 직접 쓴 순수 함수 `collect/indicators.py` (이동평균, RSI, ATR, 평균 거래대금) | 계산식을 손계산 테스트로 고정. RSI·ATR 은 토스 앱과 같은 Wilder 평활이고, 진행 중인 오늘 봉(오늘 날짜이고 20:00 전)은 빼고 계산한다 ([toss-api.md](toss-api.md) 9절). 평균 거래대금은 종가 × 거래량. 기간 내내 종가가 같으면 RSI 는 50 (손실이 없으면 100, 이득이 없으면 0). 끝난 일봉이 없으면(새로 상장) 지표마다 `too_few_candles`. pandas 는 쓰지 않는다 (#65: 반복문 몇 줄이라 의존성을 늘리지 않음) |
-| 재무·공시 | OpenDartReader | |
+| 재무·공시 | DART Open API 를 `outbound.call`(httpx)로 직접 | 키가 요청 주소에 실린다. OpenDartReader 는 urllib3 DEBUG 로그에 키를 남기고 오류를 빈 표로 삼켜 쓰지 않는다 (#62, [dart-api.md](dart-api.md) 1절) |
 | 수급 | 네이버 증권, httpx | krx-screener 의 경로 참고 |
 | 로그인 | 세션 쿠키, Argon2id 비밀번호 해시 | |
 | 토스 키 암호화 | cryptography 의 AES-GCM, 열쇠는 비밀번호에서 Argon2id 로 계산 | 7장 |
@@ -357,7 +357,7 @@ uv run krx-trade-scenario create-admin    # 첫 관리자 계정
 | 토스 주문 API 의 요청·응답 필드 (토큰 발급, 계좌 목록, 오류 모양, 현재가, 일봉, 매수 가능 금액은 [toss-api.md](toss-api.md) 에서 확인함) | `broker/` |
 | 장 마감 직전 주문이 종가에 체결되는 방식과 주문 가능 시각, 토스가 그 주문을 한국거래소와 넥스트레이드 가운데 어디로 보내는지 | 장 마감 규칙의 판정 시각 |
 | 08:00~09:00, 15:30~20:00 에 토스 주문이 되는지와 시장가가 되는지 | 감시 시간을 넓힐 때 (`runner/`) |
-| DART 에서 분기 영업이익률, 매출채권, 현금흐름, 최대주주 지분 변동을 받는 방법 | `collect/`, 규칙의 조건 종류 |
+| DART 의 남은 사실: 연결재무제표가 없는 회사와 금융업의 계정, 호출 한도(20,000건)의 기간, 거래소 "최대주주변경" 공시의 제목 (고유번호, 분기 재무, 공시 목록, 지분 공시는 [dart-api.md](dart-api.md) 에서 확인함) | `collect/`, 규칙의 조건 종류 |
 | Claude Code CLI 를 서버 프로세스에서 호출할 때의 동시 실행과 소요 시간 | `writer/` |
 | 종목의 상태(거래정지, 관리종목, 투자경고 등)와 구분(ETF, 스팩 등)을 받는 곳 | `writability/` |
 | 휴장일과 개장 시각이 바뀌는 날을 받는 곳 | `runner/` |
