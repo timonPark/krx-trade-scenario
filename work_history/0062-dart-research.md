@@ -7,13 +7,14 @@
 | 이슈 카테고리 | RESEARCH |
 | 시작 시간 | 2026-12-11 16:03 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/86 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
 | 2026-12-11 16:08 | RESEARCH 2. 완료 확인 대기 | 2026-12-11 16:12 |
+| 2026-12-11 16:14 | after 3. PR 확인 대기 | |
 
 ## 이력
 
@@ -98,3 +99,7 @@ OpenDartReader 0.4.0 소스: `requests.get(url, params={'crtfc_key': ...})`. 키
 ### 2026-12-11 16:13 after 1. 테스트·검사 통과
 
 백엔드: pytest 273 passed, ruff check·format 통과, 함수 길이 검사 통과. 화면: npm test, lint, build, check:api 통과. 문서만 바뀌었다.
+
+### 2026-12-11 16:14 after 2. 커밋 · 푸시 · PR
+
+https://github.com/timonPark/krx-trade-scenario/pull/86
