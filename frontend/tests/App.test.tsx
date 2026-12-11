@@ -498,7 +498,8 @@ test('로그인 요청을 기다리는 동안 버튼이 막히고, 끝나면 다
 
 // 종목 자료 (전략 화면). 로그인할 때 풀어 둔 토스 키로 부르므로 비밀번호를 묻지 않는다.
 const STOCK_URL: string = 'GET /api/stocks/068270/data'
-const PRICE_DATA: StockData = { stock_code: '068270', price: { price: 100000, at: '2026-12-11T01:15:00Z' }, missing: [] }
+const NO_INDICATORS: StockData['indicators'] = { ma5: null, ma20: null, ma60: null, ma120: null, rsi14: null, atr14: null, avg_trading_value_20: null }
+const PRICE_DATA: StockData = { stock_code: '068270', price: { price: 100000, at: '2026-12-11T01:15:00Z' }, daily: [], indicators: NO_INDICATORS, missing: [] }
 
 async function readStock(routes: Routes, stockCode: string = '068270'): Promise<void> {
   serve({ 'GET /api/auth/me': { status: 200, body: jiho }, ...routes })
@@ -526,7 +527,7 @@ test.each([
 })
 
 test('받지 못한 항목은 "받지 못한 자료" 아래에 이유와 함께 보이고 현재가는 비어 있다', async () => {
-  const data: StockData = { stock_code: '068270', price: null, missing: [{ item: 'price', reason: 'unreachable' }] }
+  const data: StockData = { ...PRICE_DATA, price: null, missing: [{ item: 'price', reason: 'unreachable' }] }
   await readStock({ [STOCK_URL]: { status: 200, body: data } })
 
   expect(await screen.findByText('받지 못한 자료')).toBeTruthy()
@@ -548,4 +549,45 @@ test('받은 자료에는 종목코드가 함께 보이고, 종목코드를 고�
   await userEvent.setup().type(screen.getByLabelText('종목코드'), '{Backspace}')
 
   expect(screen.queryByText('100,000원')).toBeNull()
+})
+
+// 지표 표에서 그 이름의 줄의 값 칸.
+function indicatorCell(label: string): HTMLElement {
+  const row: HTMLElement = within(screen.getByRole('table', { name: '지표' })).getByText(label).closest('tr') as HTMLElement
+  return within(row).getAllByRole('cell')[1]
+}
+
+function candleOn(day: string, close: number): StockData['daily'][number] {
+  return { day, open: close - 200, high: close + 1000, low: close - 1000, close, volume: 12345 }
+}
+
+test('최근 5거래일 일봉이 최신부터 보이고, 지표와 계산할 수 없는 지표가 보인다', async () => {
+  const days: string[] = ['2026-12-03', '2026-12-04', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10']
+  const indicators: StockData['indicators'] = { ...NO_INDICATORS, ma5: 101234.5, rsi14: 62.82, avg_trading_value_20: 1250000000 }
+  const data: StockData = {
+    ...PRICE_DATA,
+    daily: days.map((day: string, i: number) => candleOn(day, 100000 + i * 1000)),
+    indicators,
+    missing: [{ item: 'ma120', reason: 'too_few_candles' }],
+  }
+  await readStock({ [STOCK_URL]: { status: 200, body: data } })
+
+  const daily: HTMLElement = await screen.findByRole('table', { name: '최근 5거래일 일봉' })
+  const rows: HTMLElement[] = within(daily).getAllByRole('row').slice(1)
+  expect(rows.map((row: HTMLElement) => within(row).getAllByRole('cell')[0].textContent)).toEqual(['2026-12-10', '2026-12-09', '2026-12-08', '2026-12-07', '2026-12-04'])
+  expect(within(rows[0]).getByText('105,000')).toBeTruthy()
+
+  for (const [label, value] of [['이동평균 5일', '101,234.5'], ['RSI 14', '62.82'], ['20일 평균 거래대금', '1,250,000,000원'], ['이동평균 120일', '계산할 수 없음']]) {
+    expect(indicatorCell(label).textContent).toBe(value)
+  }
+  expect(screen.getByText('이동평균 120일: 일봉 6개로는 계산할 수 없음')).toBeTruthy()
+})
+
+test('일봉을 받지 못하면 일봉 표 없이 이유가 보이고 지표는 "계산할 수 없음"이다', async () => {
+  const data: StockData = { ...PRICE_DATA, missing: [{ item: 'daily', reason: 'unreachable' }] }
+  await readStock({ [STOCK_URL]: { status: 200, body: data } })
+
+  expect(await screen.findByText('일봉: 토스증권에 연결하지 못했습니다')).toBeTruthy()
+  expect(screen.queryByRole('table', { name: '최근 5거래일 일봉' })).toBeNull()
+  expect(indicatorCell('RSI 14').textContent).toBe('계산할 수 없음')
 })

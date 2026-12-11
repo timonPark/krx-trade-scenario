@@ -7,7 +7,7 @@
 import threading
 import time
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from ipaddress import ip_address
 from typing import Literal
 
@@ -24,6 +24,8 @@ RATE_LIMIT_WAIT_SECONDS: float = 1.0
 FailureReason = Literal[
     "invalid_key", "ip_not_allowed", "no_account", "stock_not_found", "unreachable"
 ]
+# 일봉은 한 번에 200개까지 받는다 (docs/toss-api.md 9절).
+DAILY_CANDLE_COUNT: int = 200
 # 이 오류면 토큰을 새로 받아 한 번 다시 부른다 (docs/toss-api.md 2절).
 STALE_TOKEN_CODES: frozenset[str] = frozenset({"expired-token", "token-revoked"})
 
@@ -82,6 +84,37 @@ class PricesAnswer(BaseModel):
 class TossPrice:
     price: int
     at: datetime
+
+
+class CandleItem(BaseModel):
+    """일봉 하나. 가격과 거래량은 문자열로 온다 (docs/toss-api.md 9절)."""
+
+    timestamp: datetime
+    open_price: int = Field(alias="openPrice")
+    high_price: int = Field(alias="highPrice")
+    low_price: int = Field(alias="lowPrice")
+    close_price: int = Field(alias="closePrice")
+    volume: int
+
+
+class CandlePage(BaseModel):
+    candles: list[CandleItem]
+
+
+class CandlesAnswer(BaseModel):
+    result: CandlePage
+
+
+@dataclass(frozen=True)
+class TossCandle:
+    """일봉 하나. 한국거래소와 넥스트레이드를 합친 값이다 (docs/toss-api.md 7절)."""
+
+    day: date
+    open: int
+    high: int
+    low: int
+    close: int
+    volume: int
 
 
 # client_id 마다 지금 쓰는 토큰. 토스는 클라이언트당 토큰 하나만 받으므로 함께 쓴다.
@@ -260,3 +293,30 @@ def fetch_price(key: TossKey, stock_code: str) -> TossPrice:
     except (ValidationError, IndexError):
         raise TossRefused("unreachable") from None
     return TossPrice(price=item.last_price, at=item.timestamp)
+
+
+def to_candle(item: CandleItem) -> TossCandle:
+    return TossCandle(
+        item.timestamp.date(),
+        item.open_price,
+        item.high_price,
+        item.low_price,
+        item.close_price,
+        item.volume,
+    )
+
+
+def fetch_daily_candles(key: TossKey, stock_code: str) -> list[TossCandle]:
+    """최근 일봉 200개를 오래된 것부터. 진행 중인 오늘 봉이 들어 있을 수 있다.
+
+    받지 못하면 TossRefused. 주문 API 는 부르지 않는다.
+    """
+    path: str = f"/api/v1/candles?symbol={stock_code}&interval=1d&count={DAILY_CANDLE_COUNT}"
+    response: httpx.Response = get_with_shared_token(key, path)
+    if response.status_code != 200:
+        raise TossRefused(reason_for_read_failure(response))
+    try:
+        items: list[CandleItem] = CandlesAnswer.model_validate_json(response.content).result.candles
+    except ValidationError:
+        raise TossRefused("unreachable") from None
+    return sorted((to_candle(item) for item in items), key=lambda candle: candle.day)

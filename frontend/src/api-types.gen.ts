@@ -193,6 +193,27 @@ export interface components {
             telegram: components["schemas"]["TelegramStatus"];
             toss: components["schemas"]["TossStatus"];
         };
+        /**
+         * DailyCandle
+         * @description 끝난 일봉 하나 (한국거래소와 넥스트레이드를 합친 값). 거래대금은 토스가 주지 않는다.
+         */
+        DailyCandle: {
+            /** Close */
+            close: number;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** High */
+            high: number;
+            /** Low */
+            low: number;
+            /** Open */
+            open: number;
+            /** Volume */
+            volume: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -207,6 +228,26 @@ export interface components {
             dry_run: boolean;
             /** Status */
             status: string;
+        };
+        /**
+         * Indicators
+         * @description 끝난 일봉으로 계산한 지표. 계산할 수 없으면 null. RSI·ATR 은 Wilder 방식.
+         */
+        Indicators: {
+            /** Atr14 */
+            atr14: number | null;
+            /** Avg Trading Value 20 */
+            avg_trading_value_20: number | null;
+            /** Ma120 */
+            ma120: number | null;
+            /** Ma20 */
+            ma20: number | null;
+            /** Ma5 */
+            ma5: number | null;
+            /** Ma60 */
+            ma60: number | null;
+            /** Rsi14 */
+            rsi14: number | null;
         };
         /**
          * IpCheckAnswer
@@ -268,7 +309,7 @@ export interface components {
         };
         /**
          * MissingItem
-         * @description 받지 못한 항목과 이유. 이유는 토스 실패의 이름이다 (예: unreachable, stock_not_found).
+         * @description 받지 못한 항목과 이유. 이유는 토스 실패의 이름이거나 too_few_candles(일봉이 모자람)다.
          */
         MissingItem: {
             /** Item */
@@ -286,6 +327,9 @@ export interface components {
         };
         /** StockData */
         StockData: {
+            /** Daily */
+            daily: components["schemas"]["DailyCandle"][];
+            indicators: components["schemas"]["Indicators"];
             /** Missing */
             missing: components["schemas"]["MissingItem"][];
             price: components["schemas"]["StockPrice"] | null;
