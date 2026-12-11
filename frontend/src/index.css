@@ -1,6 +1,6 @@
 /* prototype/screens-PROTOTYPE.html 의 모양을 따른다. */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-:root { --bg: #f4f5f7; --card: #fff; --ink: #1c2230; --muted: #6b7385; --line: #e3e6ec; --brand: #2456d6; --brand-tint: #eaf0fd; --danger-tint: #fdecec; --ok: #1f8a5b; --ok-tint: #e6f5ee; }
+:root { --warn-tint: #fff4dc; --bg: #f4f5f7; --card: #fff; --ink: #1c2230; --muted: #6b7385; --line: #e3e6ec; --brand: #2456d6; --brand-tint: #eaf0fd; --danger-tint: #fdecec; --ok: #1f8a5b; --ok-tint: #e6f5ee; }
 body { font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', system-ui, sans-serif; background: var(--bg); color: var(--ink); font-size: 14px; line-height: 1.55; }
 button, input { font: inherit; }
 
@@ -40,6 +40,8 @@ input:focus { outline: 2px solid var(--brand-tint); border-color: var(--brand); 
 .note { padding: 10px 12px; border-radius: 8px; font-size: 13px; margin-top: 12px; }
 .note.danger { background: var(--danger-tint); color: #8f2020; }
 .note.ok { background: var(--ok-tint); color: #14603f; }
+.note.warn { background: var(--warn-tint); color: #7a4700; }
+.note.info { background: var(--brand-tint); color: #1b3f9c; }
 h2 { font-size: 15px; font-weight: 700; margin-bottom: 12px; }
 .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .row.between { justify-content: space-between; }
@@ -52,3 +54,32 @@ h2 { font-size: 15px; font-weight: 700; margin-bottom: 12px; }
 @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
 .pill { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; border: 1px solid var(--line); background: #fff; white-space: nowrap; }
 .pill.on { background: var(--ok-tint); color: var(--ok); border-color: transparent; }
+
+/* 시안의 표 (디자인 시스템의 Table). */
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th { font-size: 12px; color: var(--muted); text-align: left; font-weight: 700; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+.num { text-align: right; }
+.tbl { overflow-x: auto; }
+td:first-child { white-space: nowrap; }
+
+/* 시안의 수치 칸과 절 제목 (디자인 시스템의 StatGrid, Heading). */
+.grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+@media (max-width: 900px) { .grid4 { grid-template-columns: 1fr 1fr; } }
+.stat { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.stat .k { font-size: 12px; color: var(--muted); font-weight: 700; }
+.stat .v { font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; margin-top: 2px; }
+h2.section { margin: 18px 0 8px; }
+.note ul { margin: 6px 0 0 18px; }
+
+/* AI 결과 화면(A2UI)의 기본 배치 컴포넌트 색·글자·간격을 이 시안에 맞춘다 (docs/a2ui.md). 기본값은 :where() 라 여기서 덮인다.
+   A2UI 기본값은 사용자의 어두운 모드를 따르지만, 이 화면은 밝은 시안 하나다. */
+:root {
+  color-scheme: light;
+  --a2ui-color-background: var(--card); --a2ui-color-on-background: var(--ink);
+  --a2ui-color-surface: var(--card); --a2ui-color-on-surface: var(--ink);
+  --a2ui-color-primary: var(--brand); --a2ui-color-border: var(--line);
+  --a2ui-border-radius: 8px; --a2ui-font-size: 14px; --a2ui-grid-base: 6px;
+}
+
