@@ -7,13 +7,14 @@
 | 이슈 카테고리 | RESEARCH |
 | 시작 시간 | 2026-12-11 14:19 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/84 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
 | 2026-12-11 14:24 | RESEARCH 2. 완료 확인 대기 | 2026-12-11 14:42 |
+| 2026-12-11 14:44 | after 3. PR 확인 대기 | |
 
 ## 이력
 
@@ -78,3 +79,11 @@
 ### 2026-12-11 14:44 after 1. 테스트·검사 통과
 
 문서만 바뀌었지만 모두 돌렸다. `uv run pytest` → 273 passed, `ruff check` · `ruff format --check` 통과, 함수 길이 검사 종료 0, `npm test` → 69 passed, lint 0, build 0, `check:api` → 같다.
+
+### 2026-12-11 14:44 after 2. 커밋 · 푸시 · PR
+
+`issue/79-a2ui-research` 에 커밋해 푸시했다. PR: https://github.com/timonPark/krx-trade-scenario/pull/84
+
+### 2026-12-11 14:44 after 3. PR 확인
+
+PR 주소와 "화면 변경 없음"을 알리고 멈췄다.
