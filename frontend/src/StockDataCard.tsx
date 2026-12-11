@@ -1,8 +1,10 @@
 import { useState, type ChangeEvent, type ReactElement } from 'react'
 import type { Result } from './api'
-import { formatCheckedAt } from './ip'
 import NoteView from './NoteView'
-import { describeMissing, formatNumber, INDICATOR_ROWS, isStockCode, readStockData, type DailyCandle, type IndicatorRow, type MissingItem, type StockData } from './stock'
+import { isStockCode, readStockData, type StockData } from './stock'
+import { Heading, Notice, StatGrid } from './design'
+import { toStockView, type StockView } from './stockView'
+import Table from './Table'
 import { useSubmit, type Note, type Submit } from './submit'
 
 type StockForm = {
@@ -58,60 +60,18 @@ function useStockForm(): StockForm {
   return { stockCode, changeStockCode, data, note: form.note, sending: form.sending, submit }
 }
 
-function StockDataView({ data }: { data: StockData }): ReactElement {
-  return (
-    <>
-      {data.price && (
-        <div>
-          <div>{data.stock_code} 현재가 <strong>{`${data.price.price.toLocaleString('ko-KR')}원`}</strong></div>
-          <div className="sub">받은 시각 <span>{formatCheckedAt(data.price.at)}</span></div>
-        </div>
-      )}
-      {data.daily.length > 0 && <DailyTable candles={data.daily.slice(-5).reverse()} />}
-      <IndicatorTable data={data} />
-      {data.missing.length > 0 && (
-        <div className="note danger">
-          <div>받지 못한 자료</div>
-          <ul>{data.missing.map((item: MissingItem) => <li key={item.item}>{describeMissing(item, data.daily.length)}</li>)}</ul>
-        </div>
-      )}
-    </>
-  )
-}
-
 const DAILY_COLUMNS: string[] = ['날짜', '시가', '고가', '저가', '종가', '거래량']
 
-// 최근 5거래일 일봉. 최신이 위.
-function DailyTable({ candles }: { candles: DailyCandle[] }): ReactElement {
+// 받은 자료. 고정 데이터라 디자인 시스템 컴포넌트로 바로 그린다 (TRD 3장 "화면 그리기").
+function StockDataView({ data }: { data: StockData }): ReactElement {
+  const view: StockView = toStockView(data)
   return (
-    <div className="tbl">
-      <table aria-label="최근 5거래일 일봉">
-        <thead><tr>{DAILY_COLUMNS.map((name: string, i: number) => <th key={name} className={i > 0 ? 'num' : undefined}>{name}</th>)}</tr></thead>
-        <tbody>
-          {candles.map((c: DailyCandle) => (
-            <tr key={c.day}>
-              <td>{c.day}</td>
-              {[c.open, c.high, c.low, c.close, c.volume].map((value: number, i: number) => <td key={i} className="num">{formatNumber(value)}</td>)}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  )
-}
-
-// 지표 표. 계산할 수 없는 지표는 "계산할 수 없음".
-function IndicatorTable({ data }: { data: StockData }): ReactElement {
-  return (
-    <div className="tbl">
-      <table aria-label="지표">
-        <tbody>
-          {INDICATOR_ROWS.map((row: IndicatorRow) => {
-            const value: number | null = data.indicators[row.key] ?? null
-            return <tr key={row.key}><td>{row.label}</td><td className="num">{value === null ? '계산할 수 없음' : row.format(value)}</td></tr>
-          })}
-        </tbody>
-      </table>
-    </div>
+    <>
+      <StatGrid items={view.stats} />
+      {view.dailyRows.length > 0 && <><Heading text="최근 5거래일 일봉" /><Table label="최근 5거래일 일봉" columns={DAILY_COLUMNS} rows={view.dailyRows} /></>}
+      <Heading text="지표" />
+      <Table label="지표" columns={[]} rows={view.indicatorRows} />
+      {view.missingLines.length > 0 && <Notice tone="danger" title="받지 못한 자료" lines={view.missingLines} />}
+    </>
   )
 }

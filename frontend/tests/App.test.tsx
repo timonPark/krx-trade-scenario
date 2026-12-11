@@ -591,3 +591,13 @@ test('일봉을 받지 못하면 일봉 표 없이 이유가 보이고 지표는
   expect(screen.queryByRole('table', { name: '최근 5거래일 일봉' })).toBeNull()
   expect(indicatorCell('RSI 14').textContent).toBe('계산할 수 없음')
 })
+
+test('위쪽 수치 칸에 현재가와 RSI·ATR·평균 거래대금이 보이고, 현재가가 없으면 현재가 칸만 빠진다', async () => {
+  const indicators: StockData['indicators'] = { ...NO_INDICATORS, rsi14: 62.82, avg_trading_value_20: 1250000000 }
+  await readStock({ [STOCK_URL]: { status: 200, body: { ...PRICE_DATA, price: null, indicators } } })
+
+  expect(await screen.findByText('62.82', { selector: '.stat .v' })).toBeTruthy()
+  expect(screen.getByText('1,250,000,000원', { selector: '.stat .v' })).toBeTruthy()
+  expect(screen.getByText('계산할 수 없음', { selector: '.stat .v' })).toBeTruthy()
+  expect(screen.queryByText('068270 현재가')).toBeNull()
+})
