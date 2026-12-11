@@ -7,12 +7,13 @@
 | 이슈 카테고리 | FEAT |
 | 시작 시간 | 2026-12-11 10:25 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/73 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
+| 2026-12-11 10:44 | after 3. PR 확인 대기 | |
 
 ## 이력
 
@@ -122,3 +123,11 @@
 ### 2026-12-11 10:44 after 1. 테스트·검사 통과
 
 `uv run pytest` → 254 passed, `ruff check` · `ruff format --check` 통과, 함수 길이 검사 종료 0, `npm test` → 67 passed, lint 0, build 0, `check:api` → 같다.
+
+### 2026-12-11 10:44 after 2. 커밋 · 푸시 · PR
+
+`issue/64-session-key-price` 에 커밋해 푸시했다. PR: https://github.com/timonPark/krx-trade-scenario/pull/73
+
+### 2026-12-11 10:44 after 3. PR 확인
+
+PR 주소를 사용자에게 알리고 멈췄다.
