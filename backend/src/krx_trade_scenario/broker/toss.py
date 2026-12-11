@@ -1,11 +1,13 @@
-"""토스증권 Open API 클라이언트: 토큰 발급, 계좌 목록, IP 허용 확인 (docs/toss-api.md 2~6장).
+"""토스증권 Open API 클라이언트: 토큰 발급, 계좌 목록, IP 허용 확인, 현재가 (docs/toss-api.md).
 
 주문 API 는 이 모듈에 없다. 요청은 outbound.call 로 보내 토스 키와 토큰이 로그·오류 메시지에
 나오지 않게 한다. 가리지 않은 계좌번호는 repr 에도 보이지 않는다.
 """
 
+import threading
 import time
 from dataclasses import dataclass, field
+from datetime import datetime
 from ipaddress import ip_address
 from typing import Literal
 
@@ -19,7 +21,11 @@ from krx_trade_scenario.outbound import Unreachable, call
 VISIBLE_DIGITS: int = 4
 # 계좌 목록의 호출 한도는 초당 1회다 (docs/toss-api.md 3장). 넘으면 이만큼 기다려 한 번 더 부른다.
 RATE_LIMIT_WAIT_SECONDS: float = 1.0
-FailureReason = Literal["invalid_key", "ip_not_allowed", "no_account", "unreachable"]
+FailureReason = Literal[
+    "invalid_key", "ip_not_allowed", "no_account", "stock_not_found", "unreachable"
+]
+# 이 오류면 토큰을 새로 받아 한 번 다시 부른다 (docs/toss-api.md 2절).
+STALE_TOKEN_CODES: frozenset[str] = frozenset({"expired-token", "token-revoked"})
 
 
 class TossRefused(Exception):
@@ -61,6 +67,28 @@ class AccountsAnswer(BaseModel):
     result: list[AccountItem]
 
 
+class PriceItem(BaseModel):
+    """현재가 하나. lastPrice 는 문자열로 온다 (docs/toss-api.md 8절)."""
+
+    last_price: int = Field(alias="lastPrice")
+    timestamp: datetime
+
+
+class PricesAnswer(BaseModel):
+    result: list[PriceItem]
+
+
+@dataclass(frozen=True)
+class TossPrice:
+    price: int
+    at: datetime
+
+
+# client_id 마다 지금 쓰는 토큰. 토스는 클라이언트당 토큰 하나만 받으므로 함께 쓴다.
+_tokens: dict[str, str] = {}
+_token_lock: threading.Lock = threading.Lock()
+
+
 def mask_account_no(account_no: str) -> str:
     """뒤 4자리만 남기고 앞을 `*` 로 가린다."""
     hidden: int = max(len(account_no) - VISIBLE_DIGITS, 0)
@@ -87,9 +115,13 @@ def reason_for_token_failure(response: httpx.Response) -> FailureReason:
     return "unreachable"
 
 
-def reason_for_accounts_failure(response: httpx.Response) -> FailureReason:
-    if response.status_code == 403 and read_error_code(response) == "ip-not-allowed":
+def reason_for_read_failure(response: httpx.Response) -> FailureReason:
+    """조회 API 의 실패 이유. 모르는 실패는 닿지 못한 것으로 본다."""
+    code: str = read_error_code(response)
+    if response.status_code == 403 and code == "ip-not-allowed":
         return "ip_not_allowed"
+    if response.status_code == 404 and code == "stock-not-found":
+        return "stock_not_found"
     return "unreachable"
 
 
@@ -139,7 +171,7 @@ def get_accounts_once_more_if_limited(token: str) -> httpx.Response:
 def fetch_accounts(token: str) -> list[TossAccount]:
     response: httpx.Response = get_accounts_once_more_if_limited(token)
     if response.status_code != 200:
-        raise TossRefused(reason_for_accounts_failure(response))
+        raise TossRefused(reason_for_read_failure(response))
     try:
         items: list[AccountItem] = AccountsAnswer.model_validate_json(response.content).result
     except ValidationError:
@@ -185,3 +217,46 @@ def check_ip_allowed(key: TossKey) -> IpCheckResult:
     키가 거부되면 TossRefused("invalid_key"), 닿지 못하면 TossRefused("unreachable").
     """
     return IpCheckResult(allowed=is_ip_allowed(key), address=find_public_ip())
+
+
+def forget_toss_tokens() -> None:
+    """메모리의 토큰을 모두 버린다. 테스트가 쓴다."""
+    with _token_lock:
+        _tokens.clear()
+
+
+def shared_token(key: TossKey, stale: str | None = None) -> str:
+    """그 키의 토큰. 없거나 stale 과 같으면 새로 받는다. 동시에 받아 서로 끊지 않게 잠근다."""
+    with _token_lock:
+        if _tokens.get(key.client_id) in (None, stale):
+            _tokens[key.client_id] = request_token(key)
+        return _tokens[key.client_id]
+
+
+def bearer_headers(token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}"}
+
+
+def is_stale_token(response: httpx.Response) -> bool:
+    return response.status_code == 401 and read_error_code(response) in STALE_TOKEN_CODES
+
+
+def get_with_shared_token(key: TossKey, path: str) -> httpx.Response:
+    """함께 쓰는 토큰으로 조회한다. 만료되었거나 끊긴 토큰이면 새로 받아 한 번만 다시 부른다."""
+    token: str = shared_token(key)
+    response: httpx.Response = send("GET", path, headers=bearer_headers(token))
+    if not is_stale_token(response):
+        return response
+    return send("GET", path, headers=bearer_headers(shared_token(key, stale=token)))
+
+
+def fetch_price(key: TossKey, stock_code: str) -> TossPrice:
+    """종목의 현재가. 받지 못하면 TossRefused (이유는 FailureReason). 주문 API 는 부르지 않는다."""
+    response: httpx.Response = get_with_shared_token(key, f"/api/v1/prices?symbols={stock_code}")
+    if response.status_code != 200:
+        raise TossRefused(reason_for_read_failure(response))
+    try:
+        item: PriceItem = PricesAnswer.model_validate_json(response.content).result[0]
+    except (ValidationError, IndexError):
+        raise TossRefused("unreachable") from None
+    return TossPrice(price=item.last_price, at=item.timestamp)

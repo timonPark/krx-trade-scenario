@@ -116,7 +116,7 @@ export interface paths {
         get?: never;
         /**
          * Save Toss
-         * @description 고른 계좌가 토스의 목록에 있으면 키를 암호화해 저장한다.
+         * @description 고른 계좌가 토스의 목록에 있으면 키를 암호화해 저장하고, 세션들의 메모리 키도 바꾼다.
          */
         put: operations["save_toss_api_connection_toss_put"];
         post?: never;
@@ -155,6 +155,23 @@ export interface paths {
         };
         /** Health */
         get: operations["health_api_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stocks/{stock_code}/data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Stock Data */
+        get: operations["read_stock_data_api_stocks__stock_code__data_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -250,12 +267,43 @@ export interface components {
             password: string;
         };
         /**
+         * MissingItem
+         * @description 받지 못한 항목과 이유. 이유는 토스 실패의 이름이다 (예: unreachable, stock_not_found).
+         */
+        MissingItem: {
+            /** Item */
+            item: string;
+            /** Reason */
+            reason: string;
+        };
+        /**
          * Refusal
          * @description 실패한 요청의 본문. reason 으로 화면이 안내 문구를 고른다.
          */
         Refusal: {
             /** Reason */
             reason: string;
+        };
+        /** StockData */
+        StockData: {
+            /** Missing */
+            missing: components["schemas"]["MissingItem"][];
+            price: components["schemas"]["StockPrice"] | null;
+            /** Stock Code */
+            stock_code: string;
+        };
+        /**
+         * StockPrice
+         * @description 현재가(원)와 토스가 그 값을 낸 시각.
+         */
+        StockPrice: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Price */
+            price: number;
         };
         /** TelegramSetting */
         TelegramSetting: {
@@ -825,6 +873,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    read_stock_data_api_stocks__stock_code__data_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stock_code: string;
+            };
+            cookie?: {
+                krx_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockData"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
                 };
             };
         };

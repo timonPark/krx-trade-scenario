@@ -1,13 +1,14 @@
-"""테스트 안에서 띄우는 가짜 토스증권 Open API 서버. 토큰 발급과 계좌 목록만 흉내 낸다.
+"""테스트 안에서 띄우는 가짜 토스증권 Open API 서버. 토큰 발급, 계좌 목록, 현재가를 흉내 낸다.
 
 요청·응답의 모양은 docs/toss-api.md 를 따른다. 틀린 키에는 401 invalid_client 를 돌려주고,
 ip_refused_at 으로 토큰 발급이나 계좌 목록에서의 IP 거부를, accounts 를 비우면 계좌가 없는 경우를
-만든다. 받은 요청의 경로를 모은다.
+만든다. 실제 토스처럼 토큰은 키마다 하나만 유효하다: 새로 받으면 앞의 토큰은 token-revoked 다.
+받은 요청의 경로(매개변수 뺌)를 모은다.
 """
 
 import time
 from dataclasses import dataclass, field
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlsplit
 
 from tests.fake_server import FakeReply, FakeRequest, json_reply, text_reply
 
@@ -17,8 +18,10 @@ FAKE_ACCESS_TOKEN: str = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJmYWtlIn0.ZmFrZS1zaWduY
 # 같은 가짜 서버가 공인 IP 를 알려 주는 바깥 서비스(GET /ip, 평문 본문)도 흉내 낸다.
 FAKE_PUBLIC_IP: str = "203.0.113.7"
 PUBLIC_IP_PATH: str = "/ip"
-# 토스의 조회 경로. 이 저장소의 테스트가 부르는 토스 경로는 이 둘뿐이다 (주문 API 는 없다).
-TOSS_READ_PATHS: frozenset[str] = frozenset({"/oauth2/token", "/api/v1/accounts"})
+# 토스의 조회 경로. 이 저장소의 테스트가 부르는 토스 경로는 이것뿐이다 (주문 API 는 없다).
+TOSS_READ_PATHS: frozenset[str] = frozenset({"/oauth2/token", "/api/v1/accounts", "/api/v1/prices"})
+FAKE_PRICE: str = "100000"
+FAKE_PRICE_AT: str = "2026-12-11T10:15:00.000+09:00"
 FIRST_ACCOUNT_NO: str = "12345678901"
 SECOND_ACCOUNT_NO: str = "98765432109"
 TossAnswer = tuple[int, dict[str, object]]
@@ -51,8 +54,45 @@ class FakeToss:
     last_accounts_call: float = 0.0
     # 공인 IP 서비스가 돌려줄 본문. None 이면 500 으로 답한다.
     public_ip: str | None = FAKE_PUBLIC_IP
+    # 정해 두면 현재가에만 이 상태 코드와 오류 코드로 답한다.
+    price_failure: tuple[int, str] | None = None
+    # 정해 두면 현재가 200 응답의 result 를 이것으로 바꾼다 (비었거나 모양이 틀린 응답).
+    price_result: list[dict[str, object]] | None = None
     paths: list[str] = field(default_factory=list)
     base_url: str = ""
+    # 키마다 지금 유효한 토큰, 받은 토큰의 주인(client_id), 무효가 된 토큰과 그 이유.
+    live_tokens: dict[str, str] = field(default_factory=dict)
+    token_owners: dict[str, str] = field(default_factory=dict)
+    dead_tokens: dict[str, str] = field(default_factory=dict)
+    # 현재가를 부른 토큰의 주인(client_id)을 차례로 쌓는다.
+    price_callers: list[str] = field(default_factory=list)
+
+    def issue_token(self, client_id: str) -> str:
+        """새 토큰을 만들고, 그 키의 앞 토큰은 token-revoked 로 만든다."""
+        token: str = f"{FAKE_ACCESS_TOKEN}.{len(self.token_owners) + 1}"
+        if client_id in self.live_tokens:
+            self.dead_tokens[self.live_tokens[client_id]] = "token-revoked"
+        self.live_tokens[client_id] = token
+        self.token_owners[token] = client_id
+        return token
+
+    def expire_tokens(self) -> None:
+        """지금 유효한 토큰을 모두 만료시킨다 (401 expired-token)."""
+        for token in self.live_tokens.values():
+            self.dead_tokens[token] = "expired-token"
+        self.live_tokens = {}
+
+    def token_count(self) -> int:
+        return self.paths.count("/oauth2/token")
+
+    def refuse_token(self, authorization: str) -> TossAnswer | None:
+        """토큰이 유효하지 않으면 401 응답, 유효하면 None."""
+        token: str = authorization.removeprefix("Bearer ")
+        if token in self.dead_tokens:
+            return 401, toss_error(self.dead_tokens[token], "토큰을 다시 받아 주세요.")
+        if token not in self.token_owners:
+            return 401, toss_error("invalid-token", "유효하지 않은 토큰입니다.")
+        return None
 
     def answer_token(self, form: dict[str, str]) -> TossAnswer:
         if self.ip_refused_at == "token":
@@ -62,16 +102,31 @@ class FakeToss:
                 "error": "invalid_client",
                 "error_description": "Client authentication failed",
             }
-        return 200, {"access_token": FAKE_ACCESS_TOKEN, "token_type": "Bearer", "expires_in": 86399}
+        token: str = self.issue_token(form["client_id"])
+        return 200, {"access_token": token, "token_type": "Bearer", "expires_in": 86399}
 
     def answer_accounts(self, authorization: str) -> TossAnswer:
-        if authorization != f"Bearer {FAKE_ACCESS_TOKEN}":
-            return 401, toss_error("invalid-token", "유효하지 않은 토큰입니다.")
+        refused: TossAnswer | None = self.refuse_token(authorization)
+        if refused is not None:
+            return refused
         if self.accounts_rate_limited and self.over_accounts_limit():
             return 429, toss_error("rate-limit-exceeded", "호출 한도를 넘었습니다.")
         if self.ip_refused_at == "accounts":
             return 403, toss_error("ip-not-allowed", "허용되지 않은 IP 주소입니다.")
         return 200, {"result": self.accounts}
+
+    def answer_prices(self, query: str, authorization: str) -> TossAnswer:
+        refused: TossAnswer | None = self.refuse_token(authorization)
+        if refused is not None:
+            return refused
+        self.price_callers.append(self.token_owners[authorization.removeprefix("Bearer ")])
+        if self.price_failure is not None:
+            return self.price_failure[0], toss_error(self.price_failure[1], "정해 둔 실패")
+        if self.price_result is not None:
+            return 200, {"result": self.price_result}
+        symbol: str = parse_qs(query).get("symbols", [""])[0]
+        item: dict[str, str] = {"symbol": symbol, "timestamp": FAKE_PRICE_AT}
+        return 200, {"result": [{**item, "lastPrice": FAKE_PRICE, "currency": "KRW"}]}
 
     def refuse_key(self) -> None:
         """어떤 키도 받지 않는다 (401 invalid_client)."""
@@ -88,9 +143,10 @@ class FakeToss:
         return over
 
     def answer(
-        self, method: str, path: str, form: dict[str, str], authorization: str
+        self, method: str, target: str, form: dict[str, str], authorization: str
     ) -> TossAnswer:
         """요청 하나에 대한 상태 코드와 응답 본문. 받은 경로를 paths 에 쌓는다."""
+        path, query = urlsplit(target)[2:4]
         self.paths.append(path)
         if (method, path) == ("GET", PUBLIC_IP_PATH):
             return (500, {}) if self.public_ip is None else (200, {"text": self.public_ip})
@@ -100,6 +156,8 @@ class FakeToss:
             return self.answer_token(form)
         if (method, path) == ("GET", "/api/v1/accounts"):
             return self.answer_accounts(authorization)
+        if (method, path) == ("GET", "/api/v1/prices"):
+            return self.answer_prices(query, authorization)
         return 404, toss_error("not-found", "없는 경로")
 
     def reply(self, request: FakeRequest) -> FakeReply:

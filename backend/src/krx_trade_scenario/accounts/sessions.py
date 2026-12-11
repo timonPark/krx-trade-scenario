@@ -10,6 +10,8 @@ from sqlalchemy.orm import Session
 
 from krx_trade_scenario.accounts.models import AccountRow, SessionRow
 from krx_trade_scenario.accounts.service import Account, to_account
+from krx_trade_scenario.accounts.session_toss import forget_session_toss, hold_session_toss
+from krx_trade_scenario.accounts.toss_key import UnlockedToss
 from krx_trade_scenario.config import get_settings
 
 SESSION_LIFETIME: timedelta = timedelta(hours=12)
@@ -49,14 +51,24 @@ def start_session(db: Session, account: Account) -> str:
 
 
 def find_session_account(db: Session, token: str) -> Account | None:
-    """만료되지 않은 세션의 계정. 없거나 만료됐으면 None."""
+    """만료되지 않은 세션의 계정. 세션·계정이 없거나 만료면 None 이고 그 세션의 토스 키를 지운다."""
     row: SessionRow | None = db.get(SessionRow, session_key(token))
-    if row is None or row.expires_at <= utc_now():
+    live: bool = row is not None and row.expires_at > utc_now()
+    account_row: AccountRow | None = db.get(AccountRow, row.account_id) if live and row else None
+    if account_row is None:
+        forget_session_toss(session_key(token))
         return None
-    account_row: AccountRow | None = db.get(AccountRow, row.account_id)
-    return to_account(account_row) if account_row is not None else None
+    return to_account(account_row)
 
 
 def end_session(db: Session, token: str) -> None:
     db.execute(delete(SessionRow).where(SessionRow.id == session_key(token)))
     db.commit()
+    forget_session_toss(session_key(token))
+
+
+def keep_session_toss(db: Session, token: str, account_id: int, unlocked: UnlockedToss) -> None:
+    """그 세션이 끝날 때까지 풀린 토스 키를 메모리에 둔다. 세션이 없으면 두지 않는다."""
+    row: SessionRow | None = db.get(SessionRow, session_key(token))
+    if row is not None:
+        hold_session_toss(row.id, account_id, unlocked, row.expires_at)

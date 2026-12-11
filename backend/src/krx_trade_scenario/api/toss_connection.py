@@ -11,14 +11,23 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from krx_trade_scenario.accounts.service import Account, verify_account_password
+from krx_trade_scenario.accounts.session_toss import replace_account_toss
+from krx_trade_scenario.accounts.sessions import keep_session_toss
 from krx_trade_scenario.accounts.toss_key import (
     ChosenAccount,
     TossKey,
+    UnlockedToss,
     WrongPassword,
     save_toss_connection,
     seal_toss_key,
 )
-from krx_trade_scenario.api.auth import Locked, Refusal, Refused, require_account
+from krx_trade_scenario.api.auth import (
+    Locked,
+    Refusal,
+    Refused,
+    SessionCookie,
+    require_account,
+)
 from krx_trade_scenario.api.connection import FilledText, TossStatus
 from krx_trade_scenario.broker.toss import (
     TossAccount,
@@ -102,10 +111,14 @@ def save_toss(
     body: TossKeyChoice,
     account: Annotated[Account, Depends(require_account)],
     db: Annotated[Session, Depends(get_db)],
+    krx_session: SessionCookie = None,
 ) -> TossStatus:
-    """고른 계좌가 토스의 목록에 있으면 키를 암호화해 저장한다."""
+    """고른 계좌가 토스의 목록에 있으면 키를 암호화해 저장하고, 세션들의 메모리 키도 바꾼다."""
     require_password(account, body.password)
     chosen: ChosenAccount = find_chosen(fetch_toss_accounts(body), body.account_ref)
     key: TossKey = TossKey(client_id=body.client_id, client_secret=body.client_secret)
     save_toss_connection(db, account.id, seal_toss_key(key, body.password, account.id), chosen)
+    unlocked: UnlockedToss = UnlockedToss(key=key, account_seq=chosen.account_seq)
+    replace_account_toss(account.id, unlocked)
+    keep_session_toss(db, str(krx_session), account.id, unlocked)
     return TossStatus(connected=True, brokerage_account=chosen.brokerage_account)
