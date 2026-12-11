@@ -8,7 +8,7 @@ def read_settings(monkeypatch: pytest.MonkeyPatch, name: str, value: str) -> Set
     return Settings()
 
 
-@pytest.mark.parametrize("field", ["toss_base_url", "telegram_base_url"])
+@pytest.mark.parametrize("field", ["toss_base_url", "telegram_base_url", "dart_base_url"])
 def test_base_urls_lose_spaces_and_the_trailing_slash(
     monkeypatch: pytest.MonkeyPatch, field: str
 ) -> None:

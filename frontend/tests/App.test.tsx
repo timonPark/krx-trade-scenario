@@ -499,7 +499,7 @@ test('로그인 요청을 기다리는 동안 버튼이 막히고, 끝나면 다
 // 종목 자료 (전략 화면). 로그인할 때 풀어 둔 토스 키로 부르므로 비밀번호를 묻지 않는다.
 const STOCK_URL: string = 'GET /api/stocks/068270/data'
 const NO_INDICATORS: StockData['indicators'] = { ma5: null, ma20: null, ma60: null, ma120: null, rsi14: null, atr14: null, avg_trading_value_20: null }
-const PRICE_DATA: StockData = { stock_code: '068270', price: { price: 100000, at: '2026-12-11T01:15:00Z' }, daily: [], indicators: NO_INDICATORS, missing: [] }
+const PRICE_DATA: StockData = { stock_code: '068270', price: { price: 100000, at: '2026-12-11T01:15:00Z' }, daily: [], indicators: NO_INDICATORS, financials: [], disclosures: [], missing: [] }
 
 async function readStock(routes: Routes, stockCode: string = '068270'): Promise<void> {
   serve({ 'GET /api/auth/me': { status: 200, body: jiho }, ...routes })
@@ -600,4 +600,86 @@ test('위쪽 수치 칸에 현재가와 RSI·ATR·평균 거래대금이 보이�
   expect(screen.getByText('1,250,000,000원', { selector: '.stat .v' })).toBeTruthy()
   expect(screen.getByText('계산할 수 없음', { selector: '.stat .v' })).toBeTruthy()
   expect(screen.queryByText('068270 현재가')).toBeNull()
+})
+
+type QuarterFinancials = StockData['financials'][number]
+const EOK: number = 100_000_000
+
+function won(standalone: number | null, cumulative: number | null): QuarterFinancials['revenue'] {
+  return { standalone: standalone === null ? null : standalone * EOK, cumulative: cumulative === null ? null : cumulative * EOK }
+}
+
+function quarterOf(quarter: string, period: QuarterFinancials['period'], revenue: number): QuarterFinancials {
+  return {
+    quarter, period, revenue: won(revenue, revenue * 3), operating_income: won(5252, 12989), net_income: won(783, 7995),
+    receivables: won(null, null), operating_cash_flow: won(-2170, 8684), operating_margin: { standalone: 33.34, cumulative: 31.57 },
+  }
+}
+
+const FINANCE_DATA: StockData = {
+  ...PRICE_DATA,
+  financials: [quarterOf('2026Q3', 'latest', 15755), quarterOf('2026Q2', 'previous', 13936), quarterOf('2025Q3', 'year_ago', 10289)],
+  disclosures: [
+    { date: '2026-11-16', title: '분기보고서 (2026.09)', kind: '정기공시', largest_holder_change: false },
+    { date: '2026-10-27', title: '주식등의대량보유상황보고서(일반)', kind: '지분공시', largest_holder_change: true },
+  ],
+  missing: [{ item: 'financials.2026Q3.receivables', reason: 'not_in_report' }],
+}
+
+// 표에서 그 이름의 줄의 칸 글자들.
+function rowTexts(table: string, label: string): string[] {
+  const row: HTMLElement = within(screen.getByRole('table', { name: table })).getByText(label).closest('tr') as HTMLElement
+  return within(row).getAllByRole('cell').map((cell: HTMLElement) => cell.textContent ?? '')
+}
+
+test('세 분기의 재무가 분기 단독과 누적 표로 억 원 단위로 보이고, 없는 값은 이유와 함께 비어 있다', async () => {
+  await readStock({ [STOCK_URL]: { status: 200, body: FINANCE_DATA } })
+
+  const standalone: HTMLElement = await screen.findByRole('table', { name: '재무 (분기 단독)' })
+  expect(within(standalone).getAllByRole('columnheader').map((h: HTMLElement) => h.textContent)).toEqual(['항목', '2026년 3분기', '2026년 2분기', '2025년 3분기'])
+  expect(rowTexts('재무 (분기 단독)', '매출액')).toEqual(['매출액', '15,755억', '13,936억', '10,289억'])
+  expect(rowTexts('재무 (분기 단독)', '영업이익률')).toEqual(['영업이익률', '33.34%', '33.34%', '33.34%'])
+  expect(rowTexts('재무 (분기 단독)', '영업활동 현금흐름')[1]).toBe('-2,170억')
+  expect(rowTexts('재무 (분기 단독)', '매출채권')[1]).toBe('없음')
+  expect(rowTexts('재무 (연초부터 누적)', '매출액')[1]).toBe('47,265억')
+  expect(screen.getByText('2026년 3분기 매출채권: 보고서에 없습니다')).toBeTruthy()
+})
+
+test('최근 공시가 보이고 최대주주 지분 변동 공시가 표시된다', async () => {
+  await readStock({ [STOCK_URL]: { status: 200, body: FINANCE_DATA } })
+
+  await screen.findByRole('table', { name: '최근 90일 공시' })
+  expect(rowTexts('최근 90일 공시', '분기보고서 (2026.09)')).toEqual(['2026-11-16', '분기보고서 (2026.09)', '정기공시', ''])
+  expect(rowTexts('최근 90일 공시', '주식등의대량보유상황보고서(일반)')[3]).toBe('최대주주 지분 변동')
+})
+
+test('DART 키가 없으면 재무와 공시 표 없이 "DART 키가 없습니다"가 보인다', async () => {
+  const missing: StockData['missing'] = [{ item: 'financials', reason: 'no_dart_key' }, { item: 'disclosures', reason: 'no_dart_key' }]
+  await readStock({ [STOCK_URL]: { status: 200, body: { ...PRICE_DATA, missing } } })
+
+  expect(await screen.findByText('재무: DART 키가 없습니다')).toBeTruthy()
+  expect(screen.getByText('공시: DART 키가 없습니다')).toBeTruthy()
+  expect(screen.queryByRole('table', { name: '재무 (분기 단독)' })).toBeNull()
+  expect(screen.queryByRole('table', { name: '최근 90일 공시' })).toBeNull()
+})
+
+test('보고서가 없는 분기와 앞 분기가 없어 구하지 못한 단독값의 이유가 보인다', async () => {
+  const missing: StockData['missing'] = [
+    { item: 'financials.2025Q3', reason: 'no_report' },
+    { item: 'financials.2026Q2.operating_cash_flow', reason: 'no_previous_report' },
+  ]
+  await readStock({ [STOCK_URL]: { status: 200, body: { ...PRICE_DATA, missing } } })
+
+  expect(await screen.findByText('2025년 3분기 재무: 보고서가 아직 없습니다')).toBeTruthy()
+  expect(screen.getByText('2026년 2분기 영업활동 현금흐름: 앞 분기 보고서가 없어 분기 단독값을 구할 수 없습니다')).toBeTruthy()
+})
+
+test('1억 원보다 작은 금액은 만 원 단위로 보이고 -0 이 보이지 않는다', async () => {
+  const small: QuarterFinancials = { ...quarterOf('2026Q3', 'latest', 1), receivables: { standalone: 30_000_000, cumulative: 30_000_000 }, net_income: { standalone: -4_000, cumulative: 0 } }
+  await readStock({ [STOCK_URL]: { status: 200, body: { ...PRICE_DATA, financials: [small] } } })
+
+  await screen.findByRole('table', { name: '재무 (분기 단독)' })
+  expect(rowTexts('재무 (분기 단독)', '매출채권')[1]).toBe('3,000만')
+  expect(rowTexts('재무 (분기 단독)', '당기순이익')[1]).toBe('0만')
+  expect(rowTexts('재무 (분기 단독)', '매출액')[1]).toBe('1억')
 })

@@ -16,8 +16,10 @@ from krx_trade_scenario.accounts.passwords import hash_password
 from krx_trade_scenario.accounts.session_toss import forget_all_session_toss
 from krx_trade_scenario.api.app import create_app
 from krx_trade_scenario.broker.toss import forget_toss_tokens
+from krx_trade_scenario.collect.dart import forget_corp_codes
 from krx_trade_scenario.config import REPO_ROOT, Settings, get_settings
 from krx_trade_scenario.db import get_engine, open_db_session
+from tests.fake_dart import FAKE_DART_KEY, FakeDart
 from tests.fake_server import FakeServer, closed_port_url, start_fake_server
 from tests.fake_telegram import FakeTelegram
 from tests.fake_toss import FAKE_CLIENT_ID, FAKE_CLIENT_SECRET, PUBLIC_IP_PATH, FakeToss
@@ -58,10 +60,12 @@ def isolate_settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setenv("KRX_SESSION_SECRET", TEST_SESSION_SECRET)
     monkeypatch.setenv("KRX_TELEGRAM_KEY", TEST_TELEGRAM_KEY)
     monkeypatch.setenv("KRX_DATABASE_URL", build_test_database_url())
-    # 가짜 서버를 띄우지 않은 테스트가 실제 텔레그램, 토스, 공인 IP 서비스에 닿지 않게 한다.
+    # 가짜 서버를 띄우지 않은 테스트가 실제 텔레그램, 토스, 공인 IP 서비스, DART 에 닿지 않게 한다.
     monkeypatch.setenv("KRX_TELEGRAM_BASE_URL", closed_port_url())
     monkeypatch.setenv("KRX_TOSS_BASE_URL", closed_port_url())
     monkeypatch.setenv("KRX_PUBLIC_IP_URL", closed_port_url())
+    monkeypatch.setenv("KRX_DART_BASE_URL", closed_port_url())
+    monkeypatch.delenv("KRX_DART_KEY", raising=False)
     clear_cached_settings()
     yield
     clear_cached_settings()
@@ -201,6 +205,25 @@ def fake_toss(use_settings: UseSettings) -> Iterator[FakeToss]:
     server.close()
 
 
+@pytest.fixture(autouse=True)
+def empty_corp_codes() -> Iterator[None]:
+    """DART 고유번호 목록은 프로세스 메모리에 하루 동안 있다. 테스트마다 새로 받게 한다."""
+    forget_corp_codes()
+    yield
+    forget_corp_codes()
+
+
+@pytest.fixture
+def fake_dart(use_settings: UseSettings) -> Iterator[FakeDart]:
+    """가짜 DART 서버를 띄우고 앱이 가짜 키로 그곳을 부르게 한다."""
+    fake: FakeDart = FakeDart()
+    server: FakeServer = start_fake_server(fake.reply)
+    fake.base_url = server.base_url
+    use_settings(KRX_DART_BASE_URL=server.base_url, KRX_DART_KEY=FAKE_DART_KEY)
+    yield fake
+    server.close()
+
+
 def find_account(db: Session, login_id: str) -> AccountRow:
     """저장소의 최신 값을 읽는다 (expire_all).
 
@@ -244,3 +267,15 @@ def toss_connected(
         return client
 
     return connect
+
+
+DART_ITEMS: tuple[str, ...] = ("financials", "disclosures")
+
+
+def toss_missing(data: dict[str, object]) -> list[object]:
+    """종목 자료의 missing 가운데 토스 항목만.
+
+    토스만 보는 테스트는 DART 키가 없어 생기는 줄을 뺀다.
+    """
+    items: list[dict[str, str]] = data["missing"]  # type: ignore[assignment]
+    return [item for item in items if not item["item"].startswith(DART_ITEMS)]

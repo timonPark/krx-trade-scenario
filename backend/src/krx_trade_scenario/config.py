@@ -15,14 +15,16 @@ MIN_TELEGRAM_KEY_LENGTH: int = 32
 REAL_TELEGRAM_BASE_URL: str = "https://api.telegram.org"
 REAL_TOSS_BASE_URL: str = "https://openapi.tossinvest.com"
 REAL_PUBLIC_IP_URL: str = "https://api.ipify.org"
+REAL_DART_BASE_URL: str = "https://opendart.fss.or.kr"
 # 바깥 서비스 주소 설정과, 비워 두었을 때 쓰는 실제 주소.
 REAL_SERVICE_URLS: dict[str, str] = {
     "telegram_base_url": REAL_TELEGRAM_BASE_URL,
     "toss_base_url": REAL_TOSS_BASE_URL,
     "public_ip_url": REAL_PUBLIC_IP_URL,
+    "dart_base_url": REAL_DART_BASE_URL,
 }
 # 뒤에 경로를 붙이는 바탕 주소. 끝의 `/` 를 뗀다. 그대로 부르는 주소(공인 IP)는 떼지 않는다.
-BASE_URL_FIELDS: frozenset[str] = frozenset({"telegram_base_url", "toss_base_url"})
+BASE_URL_FIELDS: frozenset[str] = frozenset({"telegram_base_url", "toss_base_url", "dart_base_url"})
 
 
 class Settings(BaseSettings):
@@ -51,6 +53,11 @@ class Settings(BaseSettings):
     toss_base_url: str = REAL_TOSS_BASE_URL
     # 이 PC 의 공인 IP 를 평문으로 돌려주는 바깥 서비스. 테스트는 가짜 서버를 가리킨다.
     public_ip_url: str = REAL_PUBLIC_IP_URL
+    # DART Open API 키 (docs/dart-api.md). 모든 계정이 함께 쓴다.
+    # 없어도 서버는 뜨고 재무·공시만 비운다.
+    dart_key: str | None = None
+    # DART Open API 의 주소. 테스트는 가짜 서버를 가리킨다.
+    dart_base_url: str = REAL_DART_BASE_URL
 
     @field_validator("tls_cert_file", "tls_key_file", mode="before")
     @classmethod
@@ -84,6 +91,11 @@ class Settings(BaseSettings):
         """앞뒤 공백을 뺀 텔레그램 열쇠. 32자보다 짧거나 없으면 None (서버를 띄우면 안 된다)."""
         key: str = (self.telegram_key or "").strip()
         return key if len(key) >= MIN_TELEGRAM_KEY_LENGTH else None
+
+    @property
+    def usable_dart_key(self) -> str | None:
+        """앞뒤 공백을 뺀 DART 키. 비어 있으면 None (재무·공시를 받지 않는다)."""
+        return (self.dart_key or "").strip() or None
 
     @property
     def tls_enabled(self) -> bool:
