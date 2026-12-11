@@ -159,6 +159,15 @@ def read_sealed_toss(db: Session, account_id: int) -> tuple[SealedTossKey, int]:
     return sealed, row.toss_account_seq
 
 
+def open_saved_toss(db: Session, account_id: int, password: str) -> UnlockedToss | None:
+    """이미 확인한 비밀번호로 저장된 토스 키를 푼다 (로그인). 넣은 키가 없으면 None."""
+    try:
+        sealed, account_seq = read_sealed_toss(db, account_id)
+    except TossKeyMissing:
+        return None
+    return UnlockedToss(key=open_toss_key(sealed, password, account_id), account_seq=account_seq)
+
+
 def unlock_toss_key(account: Account, password: str) -> UnlockedToss:
     """현재 비밀번호로 계정의 토스 키를 푼다. 승인과 실행이 쓴다.
 

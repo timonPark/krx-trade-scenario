@@ -6,6 +6,7 @@ import { afterEach, expect, test, vi, type Mock } from 'vitest'
 import App from '../src/App'
 import type { LoggedInAccount } from '../src/auth'
 import type { Connection } from '../src/connection'
+import type { StockData } from '../src/stock'
 import type { TossAccountOption } from '../src/toss'
 
 type Answer = { status: number; body?: unknown }
@@ -493,4 +494,58 @@ test('로그인 요청을 기다리는 동안 버튼이 막히고, 끝나면 다
   await user.click(button)
 
   expect(fetchMock.mock.calls.filter(([url]) => url === '/api/auth/login')).toHaveLength(2)
+})
+
+// 종목 자료 (전략 화면). 로그인할 때 풀어 둔 토스 키로 부르므로 비밀번호를 묻지 않는다.
+const STOCK_URL: string = 'GET /api/stocks/068270/data'
+const PRICE_DATA: StockData = { stock_code: '068270', price: { price: 100000, at: '2026-12-11T01:15:00Z' }, missing: [] }
+
+async function readStock(routes: Routes, stockCode: string = '068270'): Promise<void> {
+  serve({ 'GET /api/auth/me': { status: 200, body: jiho }, ...routes })
+  render(<App />)
+  const user: UserEvent = userEvent.setup()
+  await user.type(await screen.findByLabelText('종목코드'), stockCode)
+  await user.click(screen.getByRole('button', { name: '자료 보기' }))
+}
+
+test('종목코드를 넣고 자료 보기를 누르면 현재가와 받은 시각(한국 시각)이 보인다', async () => {
+  await readStock({ [STOCK_URL]: { status: 200, body: PRICE_DATA } })
+
+  expect(await screen.findByText('100,000원')).toBeTruthy()
+  expect(screen.getByText('2026-12-11 10:15')).toBeTruthy()
+  expect(screen.queryByText('받지 못한 자료')).toBeNull()
+})
+
+test.each([
+  ['no_toss_key', '토스 키를 먼저 넣어 주세요'],
+  ['toss_key_locked', '토스 키를 쓰려면 다시 로그인해 주세요'],
+])('종목 자료가 409 %s 면 "%s" 가 보인다', async (reason: string, message: string) => {
+  await readStock({ [STOCK_URL]: { status: 409, body: { reason } } })
+
+  expect((await screen.findByRole('alert')).textContent).toBe(message)
+})
+
+test('받지 못한 항목은 "받지 못한 자료" 아래에 이유와 함께 보이고 현재가는 비어 있다', async () => {
+  const data: StockData = { stock_code: '068270', price: null, missing: [{ item: 'price', reason: 'unreachable' }] }
+  await readStock({ [STOCK_URL]: { status: 200, body: data } })
+
+  expect(await screen.findByText('받지 못한 자료')).toBeTruthy()
+  expect(screen.getByText('현재가: 토스증권에 연결하지 못했습니다')).toBeTruthy()
+  expect(screen.queryByText(/원$/)).toBeNull()
+})
+
+test('종목코드가 숫자 6자리가 아니면 서버에 보내지 않고 안내한다', async () => {
+  await readStock({}, '06827')
+
+  expect((await screen.findByRole('alert')).textContent).toBe('종목코드는 숫자 6자리입니다')
+})
+
+test('받은 자료에는 종목코드가 함께 보이고, 종목코드를 고치면 앞의 자료가 사라진다', async () => {
+  await readStock({ [STOCK_URL]: { status: 200, body: PRICE_DATA } })
+  expect(await screen.findByText('100,000원')).toBeTruthy()
+  expect(screen.getByText('068270 현재가')).toBeTruthy()
+
+  await userEvent.setup().type(screen.getByLabelText('종목코드'), '{Backspace}')
+
+  expect(screen.queryByText('100,000원')).toBeNull()
 })

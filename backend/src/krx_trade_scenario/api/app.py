@@ -9,8 +9,9 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from krx_trade_scenario.accounts.service import AccountLocked
+from krx_trade_scenario.accounts.session_toss import TossKeyLocked
 from krx_trade_scenario.accounts.toss_key import TossKeyMissing, WrongPassword
-from krx_trade_scenario.api import auth, connection, ip_check, toss_connection
+from krx_trade_scenario.api import auth, connection, ip_check, stock_data, toss_connection
 from krx_trade_scenario.api.access import SameNetworkOnly
 from krx_trade_scenario.broker.toss import TossRefused
 from krx_trade_scenario.config import get_settings
@@ -54,6 +55,7 @@ async def answer_locked(request: Request, error: Exception) -> JSONResponse:
 FIXED_FAILURES: dict[type[Exception], tuple[int, str]] = {
     WrongPassword: (403, "wrong_password"),
     TossKeyMissing: (409, "no_toss_key"),
+    TossKeyLocked: (409, "toss_key_locked"),
     Unreachable: (502, "unreachable"),
 }
 SERVICE_REFUSALS: tuple[type[TelegramRefused], type[TossRefused]] = (TelegramRefused, TossRefused)
@@ -95,6 +97,7 @@ def create_app() -> FastAPI:
     app.include_router(connection.router)
     app.include_router(toss_connection.router)
     app.include_router(ip_check.router)
+    app.include_router(stock_data.router)
     app.add_exception_handler(auth.Refused, answer_refusal)
     app.add_exception_handler(AccountLocked, answer_locked)
     app.add_exception_handler(RequestValidationError, answer_invalid_request)

@@ -18,9 +18,9 @@ async function refusalMessage(response: Response, messages: Record<string, strin
   return messages[body?.reason ?? ''] ?? `서버 응답 ${response.status}`
 }
 
-// JSON 본문을 보낸다. 거절되면 messages 의 문구를, 닿지 못하면 연결 실패 문구를 돌려준다.
-export async function send<T>(method: string, url: string, body: object, messages: Record<string, string>): Promise<Result<T>> {
-  const init: RequestInit = { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+// JSON 본문을 보낸다 (body 가 null 이면 본문 없이). 거절되면 messages 의 문구를, 닿지 못하면 연결 실패 문구를 돌려준다.
+export async function send<T>(method: string, url: string, body: object | null, messages: Record<string, string>): Promise<Result<T>> {
+  const init: RequestInit = body === null ? { method } : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
   const response: Response | null = await fetch(url, init).catch(() => null)
   if (response === null) return { kind: 'refused', message: UNREACHABLE_MESSAGE }
   if (!response.ok) return { kind: 'refused', message: await refusalMessage(response, messages) }

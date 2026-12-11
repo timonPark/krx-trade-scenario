@@ -2,6 +2,7 @@ import { useState, type ReactElement } from 'react'
 import type { LoggedInAccount } from './auth'
 import ConnectionScreen from './ConnectionScreen'
 import { menuFor, roleLabel, type MenuItem, type PageKey } from './menu'
+import StockDataCard from './StockDataCard'
 
 type Props = { account: LoggedInAccount; logOutError: string | null; onLogOut: () => void }
 
@@ -23,6 +24,7 @@ export default function AppShell({ account, logOutError, onLogOut }: Props): Rea
 
 function PageBody({ page }: { page: MenuItem }): ReactElement {
   if (page.key === 'connection') return <ConnectionScreen />
+  if (page.key === 'strategies') return <><h1>전략</h1><StockDataCard /></>
   return (
     <>
       <h1>{page.label}</h1>

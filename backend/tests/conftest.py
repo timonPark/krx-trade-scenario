@@ -13,7 +13,9 @@ from sqlalchemy.orm import Session
 
 from krx_trade_scenario.accounts.models import AccountRow
 from krx_trade_scenario.accounts.passwords import hash_password
+from krx_trade_scenario.accounts.session_toss import forget_all_session_toss
 from krx_trade_scenario.api.app import create_app
+from krx_trade_scenario.broker.toss import forget_toss_tokens
 from krx_trade_scenario.config import REPO_ROOT, Settings, get_settings
 from krx_trade_scenario.db import get_engine, open_db_session
 from tests.fake_server import FakeServer, closed_port_url, start_fake_server
@@ -63,6 +65,16 @@ def isolate_settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     clear_cached_settings()
     yield
     clear_cached_settings()
+
+
+@pytest.fixture(autouse=True)
+def empty_memory_keys() -> Iterator[None]:
+    """세션의 토스 키와 토스 토큰은 프로세스 메모리에 있다. 테스트마다 빈 채로 시작하고 끝낸다."""
+    forget_all_session_toss()
+    forget_toss_tokens()
+    yield
+    forget_all_session_toss()
+    forget_toss_tokens()
 
 
 def create_test_database_if_missing(url: str) -> None:

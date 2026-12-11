@@ -7,11 +7,25 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from krx_trade_scenario.accounts.service import Account, Role, authenticate
+from krx_trade_scenario.accounts.session_toss import (
+    TossKeyLocked,
+    find_session_toss,
+    forget_expired_session_toss,
+    forget_session_toss,
+)
 from krx_trade_scenario.accounts.sessions import (
     SESSION_LIFETIME,
     end_session,
     find_session_account,
+    keep_session_toss,
+    session_key,
     start_session,
+)
+from krx_trade_scenario.accounts.toss_key import (
+    TossKeyMissing,
+    UnlockedToss,
+    find_brokerage_account,
+    open_saved_toss,
 )
 from krx_trade_scenario.config import get_settings
 from krx_trade_scenario.db import get_db
@@ -61,13 +75,33 @@ SessionCookie = Annotated[str | None, Cookie(alias=SESSION_COOKIE)]
 def require_account(
     db: Annotated[Session, Depends(get_db)], krx_session: SessionCookie = None
 ) -> Account:
-    """로그인한 계정. 로그인하지 않았으면 401, 정지된 계정이면 403."""
+    """로그인한 계정. 로그인하지 않았으면 401, 정지된 계정이면 403. 끝난 세션의 토스 키를 치운다."""
+    forget_expired_session_toss()
     account: Account | None = find_session_account(db, krx_session) if krx_session else None
     if account is None:
         raise Refused(401, "not_logged_in")
     if account.suspended:
+        forget_session_toss(session_key(str(krx_session)))
         raise Refused(403, "suspended")
     return account
+
+
+def require_session_toss(
+    account: Annotated[Account, Depends(require_account)],
+    db: Annotated[Session, Depends(get_db)],
+    krx_session: SessionCookie = None,
+) -> UnlockedToss:
+    """로그인할 때 풀어 둔 토스 키와 고른 계좌. 비밀번호를 묻지 않는 조회가 쓴다.
+
+    키를 넣지 않은 계정이면 TossKeyMissing (409 no_toss_key), 키는 있으나 이 세션의 메모리에
+    없으면(서버를 다시 켬) TossKeyLocked (409 toss_key_locked).
+    """
+    unlocked: UnlockedToss | None = find_session_toss(session_key(str(krx_session)), account.id)
+    if unlocked is not None:
+        return unlocked
+    if find_brokerage_account(db, account.id) is None:
+        raise TossKeyMissing()
+    raise TossKeyLocked()
 
 
 def to_logged_in(account: Account) -> LoggedInAccount:
@@ -103,7 +137,12 @@ def login(
         raise Refused(401, "wrong_credentials")
     if account.suspended:
         raise Refused(403, "suspended")
-    set_session_cookie(response, start_session(db, account))
+    # 세션보다 먼저 푼다. 풀다 실패하면 세션 행이 남지 않는다.
+    unlocked: UnlockedToss | None = open_saved_toss(db, account.id, body.password)
+    token: str = start_session(db, account)
+    if unlocked is not None:
+        keep_session_toss(db, token, account.id, unlocked)
+    set_session_cookie(response, token)
     return to_logged_in(account)
 
 
