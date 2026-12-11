@@ -7,12 +7,13 @@
 | 이슈 카테고리 | FEAT |
 | 시작 시간 | 2026-12-11 15:07 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/85 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
+| 2026-12-11 15:56 | after 3. PR 확인 대기 | |
 
 ## 이력
 
@@ -117,3 +118,11 @@
 ### 2026-12-11 15:56 after 1. 테스트·검사 통과
 
 `uv run pytest` → 273 passed, `ruff check` · `ruff format --check` 통과, 함수 길이 검사 종료 0, `npm test` → 76 passed, lint 0, build 0, `check:api` → 같다. 완료 기준의 "PR 에 화면 캡처"는 Claude 가 등록 때 덧붙인 것이라 사용자의 말에 따라 뺐다. 화면은 사용자가 개발 서버에서 직접 확인했다.
+
+### 2026-12-11 15:56 after 2. 커밋 · 푸시 · PR
+
+`issue/80-stock-data-a2ui` 에 커밋해 푸시했다. PR: https://github.com/timonPark/krx-trade-scenario/pull/85
+
+### 2026-12-11 15:56 after 3. PR 확인
+
+PR 주소를 알리고 멈췄다.
