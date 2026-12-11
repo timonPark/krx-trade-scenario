@@ -7,7 +7,7 @@
 | 이슈 카테고리 | RESEARCH |
 | 시작 시간 | 2026-12-11 08:05 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/69 |
 
 ## 중단
 
@@ -18,6 +18,7 @@
 | 2026-12-11 08:28 | RESEARCH 1. 종가·거래량 조건에 토스 통합 일봉을 쓸지 사용자의 답을 기다림 | 2026-12-11 08:50 |
 | 2026-12-11 08:50 | RESEARCH 1. 감시 시간(09:00~15:30 유지 또는 넓힘)을 사용자가 정하기를 기다림 | 2026-12-11 08:51 |
 | 2026-12-11 08:53 | RESEARCH 2. 완료 확인 대기 | 2026-12-11 09:08 |
+| 2026-12-11 09:10 | after 3. PR 확인 대기 | |
 
 ## 이력
 
@@ -174,3 +175,11 @@ REQUIREMENTS 6장 "며칠 연속 종가 조건에서 지난 날은 일봉의 실
 ### 2026-12-11 09:10 after 1. 테스트·검사 통과
 
 문서만 바뀌었지만 모두 돌렸다. `uv run pytest` → 227 passed, `ruff check` · `ruff format --check` 통과, `check_function_length.py` 종료 0, `npm test` → 61 passed, `npm run lint` 종료 0, `npm run build` 통과, `npm run check:api` → 같다.
+
+### 2026-12-11 09:10 after 2. 커밋 · 푸시 · PR
+
+`issue/61-toss-quote-apis` 에 커밋해 푸시했다. PR: https://github.com/timonPark/krx-trade-scenario/pull/69
+
+### 2026-12-11 09:10 after 3. PR 확인
+
+PR 주소를 사용자에게 알리고 멈췄다.
