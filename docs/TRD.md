@@ -23,7 +23,7 @@
 | 전략의 데이터 표현 | Pydantic v2 모델, JSONB 로 저장 | 5장 |
 | AI 호출 | Claude Code CLI 헤드리스, JSON 스키마 출력 | 호출부는 갈아 끼울 수 있게 분리. 이 PC 의 구독 하나로 모든 계정의 호출이 나간다 |
 | 토스 연동 | httpx (조회·주문), websockets (체결 통지) | |
-| 지표 계산 | pandas, 직접 쓴 함수 (이동평균, RSI, ATR) | 계산식을 테스트로 고정. RSI·ATR 은 토스 앱과 같은 Wilder 평활이고, 진행 중인 오늘 봉은 빼고 계산한다 ([toss-api.md](toss-api.md) 9절) |
+| 지표 계산 | 직접 쓴 순수 함수 `collect/indicators.py` (이동평균, RSI, ATR, 평균 거래대금) | 계산식을 손계산 테스트로 고정. RSI·ATR 은 토스 앱과 같은 Wilder 평활이고, 진행 중인 오늘 봉(오늘 날짜이고 20:00 전)은 빼고 계산한다 ([toss-api.md](toss-api.md) 9절). 평균 거래대금은 종가 × 거래량. 기간 내내 종가가 같으면 RSI 는 50 (손실이 없으면 100, 이득이 없으면 0). 끝난 일봉이 없으면(새로 상장) 지표마다 `too_few_candles`. pandas 는 쓰지 않는다 (#65: 반복문 몇 줄이라 의존성을 늘리지 않음) |
 | 재무·공시 | OpenDartReader | |
 | 수급 | 네이버 증권, httpx | krx-screener 의 경로 참고 |
 | 로그인 | 세션 쿠키, Argon2id 비밀번호 해시 | |

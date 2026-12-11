@@ -56,11 +56,9 @@ def test_price_comes_without_password_after_logging_in(
     response: Response = read_stock(log_in())
 
     assert response.status_code == 200
-    assert response.json() == {
-        "stock_code": "068270",
-        "price": {"price": 100000, "at": "2026-12-11T10:15:00+09:00"},
-        "missing": [],
-    }
+    assert response.json()["stock_code"] == "068270"
+    assert response.json()["price"] == {"price": 100000, "at": "2026-12-11T10:15:00+09:00"}
+    assert response.json()["missing"] == []
 
 
 def test_saving_the_key_lets_the_same_session_read_prices(
@@ -203,7 +201,7 @@ def test_unreachable_toss_is_listed_as_missing(
 
     response: Response = read_stock(client)
 
-    assert response.json()["missing"] == [{"item": "price", "reason": "unreachable"}]
+    assert {"item": "price", "reason": "unreachable"} in response.json()["missing"]
 
 
 @pytest.mark.parametrize("stock_code", ["06827", "abcdef", "0682700"])
@@ -336,7 +334,7 @@ def test_refused_key_is_listed_as_invalid_key(
 
     response: Response = read_stock(client)
 
-    assert response.json()["missing"] == [{"item": "price", "reason": "invalid_key"}]
+    assert {"item": "price", "reason": "invalid_key"} in response.json()["missing"]
 
 
 def test_token_is_renewed_only_once_per_request(

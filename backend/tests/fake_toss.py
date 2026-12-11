@@ -8,6 +8,7 @@ ip_refused_at 으로 토큰 발급이나 계좌 목록에서의 IP 거부를, ac
 
 import time
 from dataclasses import dataclass, field
+from datetime import date, timedelta
 from urllib.parse import parse_qs, urlsplit
 
 from tests.fake_server import FakeReply, FakeRequest, json_reply, text_reply
@@ -19,7 +20,13 @@ FAKE_ACCESS_TOKEN: str = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJmYWtlIn0.ZmFrZS1zaWduY
 FAKE_PUBLIC_IP: str = "203.0.113.7"
 PUBLIC_IP_PATH: str = "/ip"
 # 토스의 조회 경로. 이 저장소의 테스트가 부르는 토스 경로는 이것뿐이다 (주문 API 는 없다).
-TOSS_READ_PATHS: frozenset[str] = frozenset({"/oauth2/token", "/api/v1/accounts", "/api/v1/prices"})
+TOSS_READ_PATHS: frozenset[str] = frozenset(
+    {"/oauth2/token", "/api/v1/accounts", "/api/v1/prices", "/api/v1/candles"}
+)
+# 가짜 일봉의 마지막 끝난 날과, 진행 중인 오늘 봉의 날짜와 종가 (끝난 봉과 섞이면 보이게 튀는 값).
+LAST_CLOSED_DAY: date = date(2026, 12, 10)
+TODAY: date = date(2026, 12, 11)
+TODAY_CLOSE: int = 999000
 FAKE_PRICE: str = "100000"
 FAKE_PRICE_AT: str = "2026-12-11T10:15:00.000+09:00"
 FIRST_ACCOUNT_NO: str = "12345678901"
@@ -29,6 +36,40 @@ TossAnswer = tuple[int, dict[str, object]]
 
 def toss_account(account_no: str, seq: int, kind: str = "BROKERAGE") -> dict[str, object]:
     return {"accountNo": account_no, "accountSeq": seq, "accountType": kind}
+
+
+def trading_days_back(last: date, count: int) -> list[date]:
+    """last 부터 거꾸로 주말을 뺀 count 일. 오래된 것부터."""
+    days: list[date] = []
+    day: date = last
+    while len(days) < count:
+        if day.weekday() < 5:
+            days.append(day)
+        day -= timedelta(days=1)
+    return days[::-1]
+
+
+def fake_close(index: int) -> int:
+    """오래된 것부터 index 번째 끝난 봉의 종가. 오르내림이 있어 지표가 모두 값이 있다."""
+    return 100000 + (index % 10) * 500 - (index % 3) * 700
+
+
+def toss_candle(day: date, close: int, volume: int) -> dict[str, str]:
+    return {
+        "timestamp": f"{day.isoformat()}T00:00:00.000+09:00",
+        "openPrice": str(close - 200),
+        "highPrice": str(close + 1000),
+        "lowPrice": str(close - 1000),
+        "closePrice": str(close),
+        "volume": str(volume),
+        "currency": "KRW",
+    }
+
+
+def closed_fake_candles(count: int) -> list[dict[str, str]]:
+    """끝난 가짜 일봉 count 개. 오래된 것부터."""
+    days: list[date] = trading_days_back(LAST_CLOSED_DAY, count)
+    return [toss_candle(day, fake_close(i), 10000 + i) for i, day in enumerate(days)]
 
 
 def toss_error(code: str, message: str) -> dict[str, object]:
@@ -58,6 +99,14 @@ class FakeToss:
     price_failure: tuple[int, str] | None = None
     # 정해 두면 현재가 200 응답의 result 를 이것으로 바꾼다 (비었거나 모양이 틀린 응답).
     price_result: list[dict[str, object]] | None = None
+    # 일봉: 돌려줄 개수(오늘 봉 포함), 진행 중인 오늘 봉을 맨 앞에 넣을지, 정해 두면 일봉의 실패.
+    candle_count: int = 200
+    with_today_candle: bool = False
+    candle_failure: tuple[int, str] | None = None
+    # 켜면 일봉의 종가를 숫자가 아닌 글자로 보낸다 (모양이 틀린 응답).
+    candles_broken: bool = False
+    # 받은 요청의 경로별 마지막 매개변수.
+    queries: dict[str, str] = field(default_factory=dict)
     paths: list[str] = field(default_factory=list)
     base_url: str = ""
     # 키마다 지금 유효한 토큰, 받은 토큰의 주인(client_id), 무효가 된 토큰과 그 이유.
@@ -128,6 +177,20 @@ class FakeToss:
         item: dict[str, str] = {"symbol": symbol, "timestamp": FAKE_PRICE_AT}
         return 200, {"result": [{**item, "lastPrice": FAKE_PRICE, "currency": "KRW"}]}
 
+    def answer_candles(self, authorization: str) -> TossAnswer:
+        refused: TossAnswer | None = self.refuse_token(authorization)
+        if refused is not None:
+            return refused
+        if self.candle_failure is not None:
+            return self.candle_failure[0], toss_error(self.candle_failure[1], "정해 둔 실패")
+        today: list[dict[str, str]] = [toss_candle(TODAY, TODAY_CLOSE, 500)]
+        closed_count: int = self.candle_count - (1 if self.with_today_candle else 0)
+        newest_first: list[dict[str, str]] = closed_fake_candles(closed_count)[::-1]
+        candles: list[dict[str, str]] = (today if self.with_today_candle else []) + newest_first
+        if self.candles_broken:
+            candles = [{**candles[0], "closePrice": "-"}, *candles[1:]]
+        return 200, {"result": {"candles": candles, "nextBefore": "2026-01-01T00:00:00.000+09:00"}}
+
     def refuse_key(self) -> None:
         """어떤 키도 받지 않는다 (401 invalid_client)."""
         self.valid_keys = set()
@@ -148,6 +211,7 @@ class FakeToss:
         """요청 하나에 대한 상태 코드와 응답 본문. 받은 경로를 paths 에 쌓는다."""
         path, query = urlsplit(target)[2:4]
         self.paths.append(path)
+        self.queries[path] = query
         if (method, path) == ("GET", PUBLIC_IP_PATH):
             return (500, {}) if self.public_ip is None else (200, {"text": self.public_ip})
         if self.forced_status is not None:
@@ -158,6 +222,8 @@ class FakeToss:
             return self.answer_accounts(authorization)
         if (method, path) == ("GET", "/api/v1/prices"):
             return self.answer_prices(query, authorization)
+        if (method, path) == ("GET", "/api/v1/candles"):
+            return self.answer_candles(authorization)
         return 404, toss_error("not-found", "없는 경로")
 
     def reply(self, request: FakeRequest) -> FakeReply:
