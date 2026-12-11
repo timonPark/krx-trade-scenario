@@ -6,7 +6,7 @@
 | 브랜치 | issue/62-dart-research |
 | 이슈 카테고리 | RESEARCH |
 | 시작 시간 | 2026-12-11 16:03 |
-| 완료 시간 | |
+| 완료 시간 | 2026-12-11 16:17 |
 | PR | https://github.com/timonPark/krx-trade-scenario/pull/86 |
 
 ## 중단
@@ -107,3 +107,20 @@ https://github.com/timonPark/krx-trade-scenario/pull/86
 ### 2026-12-11 16:17 after 3. PR 확인
 
 사용자가 "네 머지해주세요"라고 했다. 추가 의견 없음.
+
+### 2026-12-11 16:17 after 4. 머지
+
+`gh pr merge 86 --squash` 가 처음에 "Base branch was modified" 로 실패했다. main 은 바뀌지 않았고 PR 은 CLEAN 이었다. 바로 다시 돌려 머지됐다 (adbe9b0).
+
+### 2026-12-11 16:17 after 5. 회고
+
+1. 도구: 기록 파일을 만드는 명령을 `scripts/work_history.py` 에 더한다 (`new <번호> <영문 이름>`)
+   - 겪은 일: before 5 에서 기록을 손으로 만들며 빈 칸을 공백 두 개로 적어, before 7 의 `set` 이 "이미 채워져 있다"로 실패했다. 파일을 고쳐 다시 돌렸다.
+   - 고칠 곳: `scripts/work_history.py` 에 이슈 제목을 `gh` 로 읽어 양식대로 파일을 만드는 `new` 를 더하고, `docs/issue-workflow/README.md` before 5 의 "하는 일"을 그 명령으로 바꾼다.
+2. 도구: 푸시 직후 머지가 "Base branch was modified" 로 실패하면 한 번 다시 돌린다
+   - 겪은 일: after 4 에서 기록 커밋을 푸시한 바로 뒤 `gh pr merge` 가 실패했고, main 은 그대로였으며 다시 돌리자 머지됐다.
+   - 고칠 곳: `docs/issue-workflow/README.md` after 4 의 "하는 일"에 한 줄.
+
+### 2026-12-11 16:17 after 6. 최종 기록
+
+결과: `docs/dart-api.md` 를 만들고 TRD·REQUIREMENTS 의 DART 줄을 고쳤다. DART 는 `outbound.call` 로 직접 부른다. #67 "재무와 공시"가 이 문서를 따른다.
