@@ -7,12 +7,13 @@
 | 이슈 카테고리 | FEAT |
 | 시작 시간 | 2026-12-11 12:17 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/77 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
+| 2026-12-11 12:31 | after 3. PR 확인 대기 | |
 
 ## 이력
 
@@ -113,3 +114,11 @@
 ### 2026-12-11 12:31 after 1. 테스트·검사 통과
 
 `uv run pytest` → 273 passed, `ruff check` · `ruff format --check` 통과, 함수 길이 검사 종료 0, `npm test` → 69 passed, lint 0, build 0, `check:api` → 같다.
+
+### 2026-12-11 12:31 after 2. 커밋 · 푸시 · PR
+
+`issue/65-daily-indicators` 에 커밋해 푸시했다. PR: https://github.com/timonPark/krx-trade-scenario/pull/77
+
+### 2026-12-11 12:31 after 3. PR 확인
+
+PR 주소와 화면 변경(일봉 표, 지표 표)과 개발 서버로 볼 수 있다는 것을 알리고 멈췄다.
