@@ -1,6 +1,26 @@
 // 이 파일은 `npm run gen:api` 가 백엔드의 OpenAPI 문서에서 만든다. 손으로 고치지 않는다.
 
 export interface paths {
+    "/api/account/buying-power": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Buying Power
+         * @description 틀린 비밀번호는 403 (잠금 횟수에 센다), 잠김 423, 키 없음 409, 토스 실패는 422·502.
+         */
+        post: operations["read_buying_power_api_account_buying_power_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/login": {
         parameters: {
             query?: never;
@@ -184,6 +204,27 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * BuyingPower
+         * @description 현금 매수 가능 금액(원)과 토스에서 읽은 시각.
+         */
+        BuyingPower: {
+            /** Amount */
+            amount: number;
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+        };
+        /**
+         * BuyingPowerRequest
+         * @description 금액을 볼 때마다 다시 넣는 현재 비밀번호.
+         */
+        BuyingPowerRequest: {
+            /** Password */
+            password: string;
+        };
         /**
          * Connection
          * @description 연결 설정 화면이 보여 주는 세 가지 상태.
@@ -487,6 +528,86 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    read_buying_power_api_account_buying_power_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                krx_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BuyingPowerRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuyingPower"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Locked */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Locked"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
     login_api_auth_login_post: {
         parameters: {
             query?: never;
