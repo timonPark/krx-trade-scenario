@@ -6,7 +6,7 @@
 | 브랜치 | issue/67-financials-disclosures |
 | 이슈 카테고리 | FEAT |
 | 시작 시간 | 2026-12-11 16:20 |
-| 완료 시간 | |
+| 완료 시간 | 2026-12-12 09:51 |
 | PR | https://github.com/timonPark/krx-trade-scenario/pull/87 |
 
 ## 중단
@@ -150,3 +150,13 @@ https://github.com/timonPark/krx-trade-scenario/pull/87
 ### 2026-12-12 09:51 after 3. PR 확인
 
 사용자가 서버를 띄워 화면을 본 뒤 "머지해주세요"라고 했다. 추가 의견 없음.
+
+### 2026-12-12 09:51 after 5. 회고
+
+1. 정보: 코드 리뷰를 맡길 때 이슈 본문을 프롬프트에 넣어 넘긴다
+   - 겪은 일: FEAT 3. 코드 리뷰에서 Codex 가 GitHub 연결 실패로 이슈 본문을 읽지 못해 "완료 기준 충족 여부는 확정하지 못했다"고 했다.
+   - 고칠 곳: docs/issue-workflow/ 의 FEAT 코드 리뷰 단계에 "리뷰 도구에는 이슈 본문(`gh issue view <번호>` 출력)을 프롬프트에 함께 넘긴다"를 더한다.
+
+### 2026-12-12 09:51 after 6. 최종 기록
+
+PR #87 을 squash 머지했다. 종목 자료에 DART 재무(세 분기, 분기 단독·누적)와 최근 90일 공시, 최대주주 지분 변동 표시가 들어갔다.
