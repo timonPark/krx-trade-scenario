@@ -7,13 +7,14 @@
 | 이슈 카테고리 | RESEARCH |
 | 시작 시간 | 2026-12-12 09:57 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/88 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
 | 2026-12-12 10:00 | RESEARCH 2. 완료 확인 대기 | 2026-12-12 10:35 |
+| 2026-12-12 10:37 | after 3. PR 확인 대기 | |
 
 ## 이력
 
@@ -79,3 +80,7 @@ RESEARCH. 이슈 라벨과 같다.
 ### 2026-12-12 10:37 after 1. 테스트·검사 통과
 
 문서만 바뀌었다. 백엔드 `uv run pytest` 311 passed, ruff check·format, 함수 길이 통과. 화면 `npm test` 81 passed, lint, build, check:api 통과.
+
+### 2026-12-12 10:37 after 2. 커밋 · 푸시 · PR
+
+https://github.com/timonPark/krx-trade-scenario/pull/88
