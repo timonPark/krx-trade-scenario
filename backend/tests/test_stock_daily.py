@@ -6,6 +6,7 @@ import time_machine
 from fastapi.testclient import TestClient
 from httpx import Response
 
+from tests.conftest import toss_missing
 from tests.fake_toss import TODAY, TOSS_READ_PATHS, FakeToss, fake_close
 
 INDICATOR_NAMES: list[str] = [
@@ -37,7 +38,7 @@ def test_daily_candles_and_indicators_come_with_the_price(
     indicators: dict[str, object] = data["indicators"]  # type: ignore[assignment]
     assert all(indicators[name] is not None for name in INDICATOR_NAMES)
     assert indicators["ma5"] == round(sum(fake_close(i) for i in range(195, 200)) / 5, 2)
-    assert data["missing"] == []
+    assert toss_missing(data) == []
     assert data["price"] is not None
 
 
@@ -67,7 +68,7 @@ def test_100_candles_leave_only_ma120_empty_with_its_reason(
     indicators: dict[str, object] = data["indicators"]  # type: ignore[assignment]
     assert indicators["ma120"] is None
     assert all(indicators[name] is not None for name in INDICATOR_NAMES if name != "ma120")
-    assert data["missing"] == [{"item": "ma120", "reason": "too_few_candles"}]
+    assert toss_missing(data) == [{"item": "ma120", "reason": "too_few_candles"}]
 
 
 def test_failed_candles_leave_daily_and_indicators_empty_but_keep_the_price(
@@ -80,7 +81,7 @@ def test_failed_candles_leave_daily_and_indicators_empty_but_keep_the_price(
 
     assert data["daily"] == []
     assert data["indicators"] == dict.fromkeys(INDICATOR_NAMES)
-    assert data["missing"] == [{"item": "daily", "reason": "unreachable"}]
+    assert toss_missing(data) == [{"item": "daily", "reason": "unreachable"}]
     assert data["price"] is not None
 
 
@@ -111,7 +112,7 @@ def test_no_finished_candle_yet_lists_every_indicator_as_too_few(
         data: dict[str, object] = read_stock(client)
 
     assert data["daily"] == []
-    assert data["missing"] == [
+    assert toss_missing(data) == [
         {"item": name, "reason": "too_few_candles"} for name in INDICATOR_NAMES
     ]
 
@@ -125,4 +126,4 @@ def test_unreadable_candles_are_listed_as_missing(
     data: dict[str, object] = read_stock(client)
 
     assert data["daily"] == []
-    assert data["missing"] == [{"item": "daily", "reason": "unreachable"}]
+    assert toss_missing(data) == [{"item": "daily", "reason": "unreachable"}]

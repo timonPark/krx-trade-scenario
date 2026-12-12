@@ -4,6 +4,7 @@ import NoteView from './NoteView'
 import { isStockCode, readStockData, type StockData } from './stock'
 import { Heading, Notice, StatGrid } from './design'
 import { toStockView, type StockView } from './stockView'
+import { DISCLOSURE_COLUMNS, toFinanceView, type FinanceView } from './financeView'
 import Table from './Table'
 import { useSubmit, type Note, type Submit } from './submit'
 
@@ -71,7 +72,22 @@ function StockDataView({ data }: { data: StockData }): ReactElement {
       {view.dailyRows.length > 0 && <><Heading text="최근 5거래일 일봉" /><Table label="최근 5거래일 일봉" columns={DAILY_COLUMNS} rows={view.dailyRows} /></>}
       <Heading text="지표" />
       <Table label="지표" columns={[]} rows={view.indicatorRows} />
+      <FinanceTables data={data} />
       {view.missingLines.length > 0 && <Notice tone="danger" title="받지 못한 자료" lines={view.missingLines} />}
+    </>
+  )
+}
+
+// DART 의 재무(세 분기)와 최근 공시. 받은 것이 없으면 표를 그리지 않는다 (이유는 "받지 못한 자료"에).
+function FinanceTables({ data }: { data: StockData }): ReactElement {
+  const view: FinanceView = toFinanceView(data)
+  return (
+    <>
+      {data.financials.length > 0 && <>
+        <Heading text="재무 (분기 단독)" /><Table label="재무 (분기 단독)" columns={view.columns} rows={view.standaloneRows} />
+        <Heading text="재무 (연초부터 누적)" /><Table label="재무 (연초부터 누적)" columns={view.columns} rows={view.cumulativeRows} />
+      </>}
+      {data.disclosures.length > 0 && <><Heading text="최근 90일 공시" /><Table label="최근 90일 공시" columns={DISCLOSURE_COLUMNS} rows={view.disclosureRows} numeric={false} /></>}
     </>
   )
 }

@@ -214,6 +214,20 @@ export interface components {
             /** Volume */
             volume: number;
         };
+        /** Disclosure */
+        Disclosure: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Kind */
+            kind: string;
+            /** Largest Holder Change */
+            largest_holder_change: boolean;
+            /** Title */
+            title: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -309,13 +323,40 @@ export interface components {
         };
         /**
          * MissingItem
-         * @description 받지 못한 항목과 이유. 이유는 토스 실패의 이름이거나 too_few_candles(일봉이 모자람)다.
+         * @description 받지 못한 항목과 이유. 이유는 토스 실패의 이름, too_few_candles(일봉이 모자람),
+         *     또는 DART 의 이유(api/stock_dart.py)다.
          */
         MissingItem: {
             /** Item */
             item: string;
             /** Reason */
             reason: string;
+        };
+        /** QuarterFinancials */
+        QuarterFinancials: {
+            net_income: components["schemas"]["WonAmount"];
+            operating_cash_flow: components["schemas"]["WonAmount"];
+            operating_income: components["schemas"]["WonAmount"];
+            operating_margin: components["schemas"]["Ratio"];
+            /**
+             * Period
+             * @enum {string}
+             */
+            period: "latest" | "previous" | "year_ago";
+            /** Quarter */
+            quarter: string;
+            receivables: components["schemas"]["WonAmount"];
+            revenue: components["schemas"]["WonAmount"];
+        };
+        /**
+         * Ratio
+         * @description 백분율(%), 소수 둘째 자리.
+         */
+        Ratio: {
+            /** Cumulative */
+            cumulative: number | null;
+            /** Standalone */
+            standalone: number | null;
         };
         /**
          * Refusal
@@ -329,6 +370,10 @@ export interface components {
         StockData: {
             /** Daily */
             daily: components["schemas"]["DailyCandle"][];
+            /** Disclosures */
+            disclosures: components["schemas"]["Disclosure"][];
+            /** Financials */
+            financials: components["schemas"]["QuarterFinancials"][];
             indicators: components["schemas"]["Indicators"];
             /** Missing */
             missing: components["schemas"]["MissingItem"][];
@@ -420,6 +465,18 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /**
+         * WonAmount
+         * @description 원 단위. standalone 은 그 분기 3개월, cumulative 는 그해 1월부터.
+         *
+         *     매출채권은 둘 다 분기말 잔액이다.
+         */
+        WonAmount: {
+            /** Cumulative */
+            cumulative: number | null;
+            /** Standalone */
+            standalone: number | null;
         };
     };
     responses: never;
