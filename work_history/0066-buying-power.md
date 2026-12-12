@@ -126,3 +126,8 @@ agy 실행 앞뒤의 `git status` 가 같았다. Codex 는 GitHub 연결 실패�
 ### 2026-12-12 11:19 after 2. 커밋 · 푸시 · PR
 
 https://github.com/timonPark/krx-trade-scenario/pull/89
+
+### 2026-12-12 12:03 after 3. PR 확인 (대기 이어짐)
+
+사용자가 PR 확인 중 실제 토스 조회를 해 보려 했으나, 지금 이 PC 의 IP 가 토스에 등록한 IP 와 맞지 않아 조회할 수 없다. 토스 앱의 주문 가능 금액과 견주는 확인은 등록한 IP 에서 다음에 한다. 오늘(2026-12-12) 작업은 여기서 멈춘다.
+다시 시작할 때: 등록한 IP 에서 `scripts/dev-servers.sh start` → 연결 설정의 "매수 가능 금액 보기"로 금액을 토스 앱과 견준다 → 사용자의 PR 확인을 받아 after 4(머지)로 간다. 중단 표의 "after 3. PR 확인 대기" 줄이 아직 열려 있다.
