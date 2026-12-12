@@ -1,4 +1,5 @@
-"""테스트 안에서 띄우는 가짜 토스증권 Open API 서버. 토큰 발급, 계좌 목록, 현재가를 흉내 낸다.
+"""테스트 안에서 띄우는 가짜 토스증권 Open API 서버. 토큰 발급, 계좌 목록, 현재가, 일봉, 매수 가능
+금액을 흉내 낸다.
 
 요청·응답의 모양은 docs/toss-api.md 를 따른다. 틀린 키에는 401 invalid_client 를 돌려주고,
 ip_refused_at 으로 토큰 발급이나 계좌 목록에서의 IP 거부를, accounts 를 비우면 계좌가 없는 경우를
@@ -21,7 +22,13 @@ FAKE_PUBLIC_IP: str = "203.0.113.7"
 PUBLIC_IP_PATH: str = "/ip"
 # 토스의 조회 경로. 이 저장소의 테스트가 부르는 토스 경로는 이것뿐이다 (주문 API 는 없다).
 TOSS_READ_PATHS: frozenset[str] = frozenset(
-    {"/oauth2/token", "/api/v1/accounts", "/api/v1/prices", "/api/v1/candles"}
+    {
+        "/oauth2/token",
+        "/api/v1/accounts",
+        "/api/v1/prices",
+        "/api/v1/candles",
+        "/api/v1/buying-power",
+    }
 )
 # 가짜 일봉의 마지막 끝난 날과, 진행 중인 오늘 봉의 날짜와 종가 (끝난 봉과 섞이면 보이게 튀는 값).
 LAST_CLOSED_DAY: date = date(2026, 12, 10)
@@ -29,6 +36,7 @@ TODAY: date = date(2026, 12, 11)
 TODAY_CLOSE: int = 999000
 FAKE_PRICE: str = "100000"
 FAKE_PRICE_AT: str = "2026-12-11T10:15:00.000+09:00"
+FAKE_BUYING_POWER: str = "3000000"
 FIRST_ACCOUNT_NO: str = "12345678901"
 SECOND_ACCOUNT_NO: str = "98765432109"
 TossAnswer = tuple[int, dict[str, object]]
@@ -105,6 +113,11 @@ class FakeToss:
     candle_failure: tuple[int, str] | None = None
     # 켜면 일봉의 종가를 숫자가 아닌 글자로 보낸다 (모양이 틀린 응답).
     candles_broken: bool = False
+    # 매수 가능 금액 200 응답의 cashBuyingPower. 정해 두면 그 상태 코드와 오류 코드로 답한다.
+    buying_power: str = FAKE_BUYING_POWER
+    buying_power_failure: tuple[int, str] | None = None
+    # 매수 가능 금액을 부른 (토큰의 주인 client_id, X-Tossinvest-Account) 를 차례로 쌓는다.
+    buying_power_callers: list[tuple[str, str]] = field(default_factory=list)
     # 받은 요청의 경로별 마지막 매개변수.
     queries: dict[str, str] = field(default_factory=dict)
     paths: list[str] = field(default_factory=list)
@@ -191,6 +204,17 @@ class FakeToss:
             candles = [{**candles[0], "closePrice": "-"}, *candles[1:]]
         return 200, {"result": {"candles": candles, "nextBefore": "2026-01-01T00:00:00.000+09:00"}}
 
+    def answer_buying_power(self, authorization: str, account: str) -> TossAnswer:
+        refused: TossAnswer | None = self.refuse_token(authorization)
+        if refused is not None:
+            return refused
+        owner: str = self.token_owners[authorization.removeprefix("Bearer ")]
+        self.buying_power_callers.append((owner, account))
+        if self.buying_power_failure is not None:
+            status, code = self.buying_power_failure
+            return status, toss_error(code, "정해 둔 실패")
+        return 200, {"result": {"currency": "KRW", "cashBuyingPower": self.buying_power}}
+
     def refuse_key(self) -> None:
         """어떤 키도 받지 않는다 (401 invalid_client)."""
         self.valid_keys = set()
@@ -206,7 +230,12 @@ class FakeToss:
         return over
 
     def answer(
-        self, method: str, target: str, form: dict[str, str], authorization: str
+        self,
+        method: str,
+        target: str,
+        form: dict[str, str],
+        authorization: str,
+        account: str = "",
     ) -> TossAnswer:
         """요청 하나에 대한 상태 코드와 응답 본문. 받은 경로를 paths 에 쌓는다."""
         path, query = urlsplit(target)[2:4]
@@ -216,20 +245,29 @@ class FakeToss:
             return (500, {}) if self.public_ip is None else (200, {"text": self.public_ip})
         if self.forced_status is not None:
             return self.forced_status, toss_error("forced", "정해 둔 응답")
-        if (method, path) == ("POST", "/oauth2/token"):
+        return self.answer_toss(f"{method} {path}", query, form, authorization, account)
+
+    def answer_toss(
+        self, route: str, query: str, form: dict[str, str], authorization: str, account: str
+    ) -> TossAnswer:
+        """토스 경로 하나의 응답. 없는 경로는 404."""
+        if route == "POST /oauth2/token":
             return self.answer_token(form)
-        if (method, path) == ("GET", "/api/v1/accounts"):
+        if route == "GET /api/v1/accounts":
             return self.answer_accounts(authorization)
-        if (method, path) == ("GET", "/api/v1/prices"):
+        if route == "GET /api/v1/prices":
             return self.answer_prices(query, authorization)
-        if (method, path) == ("GET", "/api/v1/candles"):
+        if route == "GET /api/v1/candles":
             return self.answer_candles(authorization)
+        if route == "GET /api/v1/buying-power":
+            return self.answer_buying_power(authorization, account)
         return 404, toss_error("not-found", "없는 경로")
 
     def reply(self, request: FakeRequest) -> FakeReply:
         """가짜 서버 뼈대가 부르는 응답 함수. {"text": ...} 는 평문으로 보낸다 (공인 IP 서비스)."""
         form: dict[str, str] = {k: v[0] for k, v in parse_qs(request.body.decode()).items()}
         authorization: str = request.headers.get("authorization", "")
-        status, body = self.answer(request.method, request.path, form, authorization)
+        account: str = request.headers.get("x-tossinvest-account", "")
+        status, body = self.answer(request.method, request.path, form, authorization, account)
         text: object = body.get("text")
         return text_reply(status, str(text)) if text is not None else json_reply(status, body)
