@@ -6,7 +6,7 @@
 | 브랜치 | issue/63-naver-flow |
 | 이슈 카테고리 | RESEARCH |
 | 시작 시간 | 2026-12-12 09:57 |
-| 완료 시간 | |
+| 완료 시간 | 2026-12-12 10:42 |
 | PR | https://github.com/timonPark/krx-trade-scenario/pull/88 |
 
 ## 중단
@@ -88,3 +88,11 @@ https://github.com/timonPark/krx-trade-scenario/pull/88
 ### 2026-12-12 10:41 after 3. PR 확인
 
 사용자가 "머지해주세요"라고 했다. 추가 의견 없음.
+
+### 2026-12-12 10:42 after 5. 회고
+
+없음.
+
+### 2026-12-12 10:42 after 6. 최종 기록
+
+PR #88 을 squash 머지했다. docs/naver-api.md 에 네이버 수급 경로의 사실을 적었고, 최근 날 줄이 확정되는 때는 확인하지 못함으로 남겼다 (문제가 생기면 이슈로 등록).
