@@ -1,5 +1,6 @@
 import { useState, type ReactElement } from 'react'
 import type { Result } from './api'
+import BuyingPowerRow from './BuyingPowerRow'
 import NoteView from './NoteView'
 import { SAVED_PLACEHOLDER, useSubmit, type Note, type Submit } from './submit'
 import { listTossAccounts, saveToss, type TossAccountOption, type TossKeyFields, type TossStatus } from './toss'
@@ -36,6 +37,8 @@ export default function TossCard({ initialStatus, onConnected }: { initialStatus
       </div>
       {form.options && <AccountChoice form={form} />}
       <NoteView note={form.note} />
+      {/* 계좌를 바꿔 저장하면 줄을 새로 그려 앞 계좌의 금액을 지운다. */}
+      {form.status.connected && <BuyingPowerRow key={form.status.brokerage_account ?? ''} />}
     </section>
   )
 }

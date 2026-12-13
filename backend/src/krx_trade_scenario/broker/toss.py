@@ -1,4 +1,5 @@
-"""토스증권 Open API 클라이언트: 토큰 발급, 계좌 목록, IP 허용 확인, 현재가 (docs/toss-api.md).
+"""토스증권 Open API 클라이언트: 토큰 발급, 계좌 목록, IP 허용 확인, 현재가, 일봉, 매수 가능 금액
+(docs/toss-api.md).
 
 주문 API 는 이 모듈에 없다. 요청은 outbound.call 로 보내 토스 키와 토큰이 로그·오류 메시지에
 나오지 않게 한다. 가리지 않은 계좌번호는 repr 에도 보이지 않는다.
@@ -103,6 +104,16 @@ class CandlePage(BaseModel):
 
 class CandlesAnswer(BaseModel):
     result: CandlePage
+
+
+class BuyingPowerResult(BaseModel):
+    """매수 가능 금액. 현금 기준, 원 단위, 문자열로 온다 (docs/toss-api.md 10절)."""
+
+    cash_buying_power: int = Field(alias="cashBuyingPower")
+
+
+class BuyingPowerAnswer(BaseModel):
+    result: BuyingPowerResult
 
 
 @dataclass(frozen=True)
@@ -266,21 +277,26 @@ def shared_token(key: TossKey, stale: str | None = None) -> str:
         return _tokens[key.client_id]
 
 
-def bearer_headers(token: str) -> dict[str, str]:
-    return {"Authorization": f"Bearer {token}"}
+def bearer_headers(token: str, extra: dict[str, str] | None = None) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}", **(extra or {})}
 
 
 def is_stale_token(response: httpx.Response) -> bool:
     return response.status_code == 401 and read_error_code(response) in STALE_TOKEN_CODES
 
 
-def get_with_shared_token(key: TossKey, path: str) -> httpx.Response:
-    """함께 쓰는 토큰으로 조회한다. 만료되었거나 끊긴 토큰이면 새로 받아 한 번만 다시 부른다."""
+def get_with_shared_token(
+    key: TossKey, path: str, extra: dict[str, str] | None = None
+) -> httpx.Response:
+    """함께 쓰는 토큰으로 조회한다. 만료되었거나 끊긴 토큰이면 새로 받아 한 번만 다시 부른다.
+
+    extra 는 토큰 말고 더 실을 헤더다 (계좌 헤더 등).
+    """
     token: str = shared_token(key)
-    response: httpx.Response = send("GET", path, headers=bearer_headers(token))
+    response: httpx.Response = send("GET", path, headers=bearer_headers(token, extra))
     if not is_stale_token(response):
         return response
-    return send("GET", path, headers=bearer_headers(shared_token(key, stale=token)))
+    return send("GET", path, headers=bearer_headers(shared_token(key, stale=token), extra))
 
 
 def fetch_price(key: TossKey, stock_code: str) -> TossPrice:
@@ -320,3 +336,17 @@ def fetch_daily_candles(key: TossKey, stock_code: str) -> list[TossCandle]:
     except ValidationError:
         raise TossRefused("unreachable") from None
     return sorted((to_candle(item) for item in items), key=lambda candle: candle.day)
+
+
+def fetch_buying_power(key: TossKey, account_seq: int) -> int:
+    """그 계좌의 현금 매수 가능 금액(원). 받지 못하면 TossRefused. 주문 API 는 부르지 않는다."""
+    account: dict[str, str] = {"X-Tossinvest-Account": str(account_seq)}
+    response: httpx.Response = get_with_shared_token(
+        key, "/api/v1/buying-power?currency=KRW", account
+    )
+    if response.status_code != 200:
+        raise TossRefused(reason_for_read_failure(response))
+    try:
+        return BuyingPowerAnswer.model_validate_json(response.content).result.cash_buying_power
+    except ValidationError:
+        raise TossRefused("unreachable") from None

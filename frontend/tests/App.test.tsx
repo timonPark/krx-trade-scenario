@@ -319,6 +319,90 @@ test('잠긴 계정이면 남은 시간이 보인다', async () => {
   expect((await within(card).findByRole('alert')).textContent).toBe('로그인이 잠겼습니다. 5분 뒤에 다시 시도해 주세요')
 })
 
+const BUYING_POWER_PASSWORD: string = '현재 비밀번호 (금액을 볼 때마다 넣습니다)'
+
+async function askBuyingPower(user: UserEvent, routes: Routes, password: string = 'pw-1234'): Promise<HTMLElement> {
+  const card: HTMLElement = await openTossCard(user, { 'GET /api/connection': { status: 200, body: TOSS_CONNECTED }, ...routes })
+  if (password) await user.type(inputOf(card, BUYING_POWER_PASSWORD), password)
+  await user.click(within(card).getByRole('button', { name: '매수 가능 금액 보기' }))
+  return card
+}
+
+test('현재 비밀번호를 넣고 누르면 매수 가능 금액과 기준 시각이 보이고 비밀번호 칸이 빈다', async () => {
+  const user: UserEvent = userEvent.setup()
+  const card: HTMLElement = await askBuyingPower(user, { 'POST /api/account/buying-power': { status: 200, body: { amount: 3000000, checked_at: '2026-12-12T05:05:00Z' } } })
+
+  expect(await within(card).findByText('매수 가능 금액 3,000,000원 · 14:05 기준')).toBeTruthy()
+  expect(sentBody('POST', '/api/account/buying-power')).toEqual({ password: 'pw-1234' })
+  expect(inputOf(card, BUYING_POWER_PASSWORD).value).toBe('')
+})
+
+test.each([
+  [403, { reason: 'wrong_password' }, '비밀번호가 맞지 않습니다'],
+  [409, { reason: 'no_toss_key' }, '토스 키를 먼저 넣어 주세요'],
+  [422, { reason: 'invalid_key' }, '토스 키가 더는 유효하지 않습니다. 키를 다시 넣어 주세요'],
+  [422, { reason: 'ip_not_allowed' }, '토스증권이 이 PC 의 IP 를 허용하지 않습니다. 토스증권에 이 PC 의 IP 를 등록한 뒤 다시 시도해 주세요'],
+  [502, { reason: 'unreachable' }, '토스증권에 연결하지 못했습니다'],
+  [423, { reason: 'locked', retry_after_seconds: 300 }, '로그인이 잠겼습니다. 5분 뒤에 다시 시도해 주세요'],
+])('매수 가능 금액이 %i 로 실패하면 이유가 보인다', async (status: number, body: object, message: string): Promise<void> => {
+  const user: UserEvent = userEvent.setup()
+  const card: HTMLElement = await askBuyingPower(user, { 'POST /api/account/buying-power': { status, body } })
+
+  expect((await within(card).findByRole('alert')).textContent).toBe(message)
+  expect(within(card).queryByText(/원 · .* 기준/)).toBeNull()
+})
+
+test('금액을 본 뒤 다시 실패하면 앞의 금액이 사라진다', async () => {
+  const user: UserEvent = userEvent.setup()
+  const card: HTMLElement = await askBuyingPower(user, { 'POST /api/account/buying-power': { status: 200, body: { amount: 3000000, checked_at: '2026-12-12T05:05:00Z' } } })
+  await within(card).findByText('매수 가능 금액 3,000,000원 · 14:05 기준')
+  serve({ 'GET /api/auth/me': { status: 200, body: jiho }, 'POST /api/account/buying-power': { status: 502, body: { reason: 'unreachable' } } })
+
+  await user.type(inputOf(card, BUYING_POWER_PASSWORD), 'pw-1234')
+  await user.click(within(card).getByRole('button', { name: '매수 가능 금액 보기' }))
+
+  expect((await within(card).findByRole('alert')).textContent).toBe('토스증권에 연결하지 못했습니다')
+  expect(within(card).queryByText(/원 · .* 기준/)).toBeNull()
+})
+
+test('금액을 본 뒤 다른 계좌로 다시 저장하면 앞 계좌의 금액이 사라진다', async () => {
+  const user: UserEvent = userEvent.setup()
+  const card: HTMLElement = await askBuyingPower(user, {
+    'POST /api/account/buying-power': { status: 200, body: { amount: 3000000, checked_at: '2026-12-12T05:05:00Z' } },
+    'POST /api/connection/toss/accounts': { status: 200, body: { accounts: [SECOND_OPTION] } },
+    'PUT /api/connection/toss': { status: 200, body: { connected: true, brokerage_account: '*******2109' } },
+  })
+  await within(card).findByText('매수 가능 금액 3,000,000원 · 14:05 기준')
+
+  await fillToss(user, card)
+
+  expect(await within(card).findByText('*******2109')).toBeTruthy()
+  expect(within(card).queryByText(/원 · .* 기준/)).toBeNull()
+})
+
+test('비밀번호 없이 누르면 서버에 보내지 않고 안내한다', async () => {
+  const user: UserEvent = userEvent.setup()
+  const card: HTMLElement = await askBuyingPower(user, {}, '')
+
+  expect((await within(card).findByRole('alert')).textContent).toBe('현재 비밀번호를 입력해 주세요')
+  expect(sentBody('POST', '/api/account/buying-power')).toBeUndefined()
+})
+
+test('토스 키를 넣지 않았으면 매수 가능 금액 줄이 보이지 않는다', async () => {
+  const card: HTMLElement = await openTossCard(userEvent.setup(), tossRoutes([]))
+
+  expect(within(card).queryByRole('button', { name: '매수 가능 금액 보기' })).toBeNull()
+})
+
+test('토스 키를 저장하면 매수 가능 금액 줄이 나타난다', async () => {
+  const user: UserEvent = userEvent.setup()
+  const card: HTMLElement = await openTossCard(user, tossRoutes([FIRST_OPTION]))
+
+  await fillToss(user, card)
+
+  expect(await within(card).findByRole('button', { name: '매수 가능 금액 보기' })).toBeTruthy()
+})
+
 test('토스의 세 칸 가운데 하나가 비어 있으면 서버에 보내지 않고 안내한다', async () => {
   const user: UserEvent = userEvent.setup()
   const card: HTMLElement = await openTossCard(user, tossRoutes([FIRST_OPTION]))
