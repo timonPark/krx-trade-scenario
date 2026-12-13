@@ -6,7 +6,7 @@
 | 브랜치 | issue/66-buying-power |
 | 이슈 카테고리 | FEAT |
 | 시작 시간 | 2026-12-12 11:03 |
-| 완료 시간 | |
+| 완료 시간 | 2026-12-14 08:23 |
 | PR | https://github.com/timonPark/krx-trade-scenario/pull/89 |
 
 ## 중단
@@ -135,3 +135,20 @@ https://github.com/timonPark/krx-trade-scenario/pull/89
 ### 2026-12-14 08:22 after 3. PR 확인
 
 공인 IP 203.234.253.254 에서 개발 서버를 띄우고, 사용자가 연결 설정의 "매수 가능 금액 보기"로 실제 토스 조회 금액을 보았다. 추가 의견 없음.
+
+### 2026-12-14 08:23 after 4. 머지
+
+PR #89 를 squash 로 머지했다.
+
+### 2026-12-14 08:23 after 5. 회고
+
+1. 도구: `scripts/dev-servers.sh start` 가 저장소(Docker)가 꺼져 있으면 먼저 알리거나 띄우게 한다
+   - 겪은 일: after 3 재개 때 Docker 가 꺼져 있어 백엔드가 `connection refused` 트레이스백으로 실패했고, Docker 를 켜고 `docker compose up -d` 를 한 뒤 다시 띄웠다.
+   - 고칠 곳: `scripts/dev-servers.sh` 의 start 앞에 54320 포트 확인과 안내(또는 `docker compose up -d`)를 더한다.
+2. 워크플로우: 실제 토스 호출로 확인하는 PR 은 after 3 에서 이 PC 의 공인 IP 를 함께 알린다
+   - 겪은 일: 2026-12-12 PR 확인 중 IP 가 토스 허용 IP 와 맞지 않아 이틀 멈췄다.
+   - 고칠 곳: `docs/issue-workflow/README.md` after 3 "하는 일"에 "실제 토스를 부르는 확인이면 공인 IP 를 알리고 허용 IP 관리에 있는지 묻는다"를 더한다. 또는 `dev-servers.sh status` 가 공인 IP 를 보여 준다.
+
+### 2026-12-14 08:23 after 6. 최종 기록
+
+매수 가능 금액 보기를 main 에 넣었다. 실제 토스 조회로 금액이 화면에 나오는 것을 사용자가 보았다.
