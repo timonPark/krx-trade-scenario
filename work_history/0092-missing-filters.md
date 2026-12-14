@@ -6,7 +6,7 @@
 | 브랜치 | issue/92-missing-filters |
 | 이슈 카테고리 | REFACTOR |
 | 시작 시간 | 2026-12-14 10:48 |
-| 완료 시간 | |
+| 완료 시간 | 2026-12-14 11:24 |
 | PR | https://github.com/timonPark/krx-trade-scenario/pull/95 |
 
 ## 중단
@@ -78,3 +78,17 @@ https://github.com/timonPark/krx-trade-scenario/pull/95
 ### 2026-12-14 11:24 after 3. PR 확인
 
 사용자 확인: "네 머지해주세요". 추가 의견 없음.
+
+### 2026-12-14 11:24 after 4. 머지
+
+PR #95 를 squash 로 머지했다.
+
+### 2026-12-14 11:24 after 5. 회고
+
+1. 도구: Codex 리뷰는 저장소 루트에서 실행한다고 code-review.md 에 적는다
+   - 겪은 일: 결과 파일을 모으려고 scratchpad 로 cd 한 뒤 codex exec 를 띄워 "Not inside a trusted directory" 로 바로 멈췄다 (REFACTOR 3).
+   - 고칠 곳: `docs/issue-workflow/code-review.md` 의 Codex 실행 줄에 "저장소 루트에서 실행한다(`-o` 의 결과 파일만 바깥 경로)"를 더한다.
+
+### 2026-12-14 11:24 after 6. 최종 기록
+
+종목 자료 테스트가 missing 을 거르지 않고 전체를 견준다. 사용자가 PR 을 확인했다.
