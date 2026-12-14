@@ -19,16 +19,12 @@ from tests.fake_toss import FakeToss
 EOK: int = 100_000_000
 TODAY: str = "2026-12-11 10:00 +0900"
 Data = dict[str, object]
+DART_ITEMS: tuple[str, ...] = ("financials", "disclosures")
 
 
 def read_stock(client: TestClient, stock_code: str = "068270") -> Response:
     with time_machine.travel(TODAY):
         return client.get(f"/api/stocks/{stock_code}/dart")
-
-
-def dart_missing(data: Data) -> list[dict[str, str]]:
-    items: list[dict[str, str]] = data["missing"]  # type: ignore[assignment]
-    return [item for item in items if item["item"].startswith(("financials", "disclosures"))]
 
 
 def won(standalone: int | None, cumulative: int | None) -> dict[str, int | None]:
@@ -57,7 +53,7 @@ def test_three_quarters_of_five_values_with_margins(
         "cumulative": round(12989 / 41142 * 100, 2),
     }
     assert financials[2]["operating_cash_flow"] == won(5061 - 3015, 5061)
-    assert dart_missing(data) == []
+    assert data["missing"] == []
 
 
 def test_recent_disclosures_come_newest_first_with_their_kind(
@@ -94,7 +90,7 @@ def test_a_stock_without_financials_is_listed_with_the_reason(
     data: Data = read_stock(toss_connected()).json()
 
     assert data["financials"] == []
-    assert {"item": "financials", "reason": "no_report"} in dart_missing(data)
+    assert data["missing"] == [{"item": "financials", "reason": "no_report"}]
 
 
 def test_a_missing_quarter_is_left_out_with_its_reason(
@@ -105,7 +101,7 @@ def test_a_missing_quarter_is_left_out_with_its_reason(
     data: Data = read_stock(toss_connected()).json()
 
     assert [f["quarter"] for f in data["financials"]] == ["2026Q3", "2026Q2"]  # type: ignore[attr-defined]
-    assert dart_missing(data) == [{"item": "financials.2025Q3", "reason": "no_report"}]
+    assert data["missing"] == [{"item": "financials.2025Q3", "reason": "no_report"}]
 
 
 def test_a_stock_not_in_dart_says_so(
@@ -113,7 +109,7 @@ def test_a_stock_not_in_dart_says_so(
 ) -> None:
     data: Data = read_stock(toss_connected(), "005930").json()
 
-    assert dart_missing(data) == [
+    assert data["missing"] == [
         {"item": "financials", "reason": "not_in_dart"},
         {"item": "disclosures", "reason": "not_in_dart"},
     ]
@@ -129,7 +125,7 @@ def test_without_a_dart_key_nothing_is_asked_of_dart(
 
     data: Data = read_stock(toss_connected()).json()
 
-    assert dart_missing(data) == [
+    assert data["missing"] == [
         {"item": "financials", "reason": "no_dart_key"},
         {"item": "disclosures", "reason": "no_dart_key"},
     ]
@@ -144,14 +140,18 @@ def test_a_refused_key_and_a_limit_are_told_apart(
 ) -> None:
     client: TestClient = toss_connected()
     use_settings(KRX_DART_KEY="not-the-registered-key")
-    assert {"item": "financials", "reason": "dart_key_refused"} in dart_missing(
-        read_stock(client).json()
-    )
+    assert read_stock(client).json()["missing"] == [
+        {"item": "financials", "reason": "dart_key_refused"},
+        {"item": "disclosures", "reason": "dart_key_refused"},
+    ]
 
     use_settings(KRX_DART_KEY=FAKE_DART_KEY)
     fake_dart.forced_status = "020"
     data: Data = read_stock(client).json()
-    assert {"item": "financials", "reason": "dart_failed"} in dart_missing(data)
+    assert data["missing"] == [
+        {"item": "financials", "reason": "dart_failed"},
+        {"item": "disclosures", "reason": "dart_failed"},
+    ]
 
 
 def test_unreachable_dart_empties_only_dart_items(
@@ -163,7 +163,7 @@ def test_unreachable_dart_empties_only_dart_items(
 
     data: Data = read_stock(toss_connected()).json()
 
-    assert dart_missing(data) == [
+    assert data["missing"] == [
         {"item": "financials", "reason": "dart_unreachable"},
         {"item": "disclosures", "reason": "dart_unreachable"},
     ]
@@ -214,7 +214,9 @@ def test_the_dart_key_is_in_no_response_or_log(
         assert FAKE_DART_KEY not in text
 
 
-@pytest.mark.parametrize("base_url", ["fake", "closed"])
+@pytest.mark.parametrize(
+    ("base_url", "reason"), [("fake", "dart_key_refused"), ("closed", "dart_unreachable")]
+)
 def test_a_refused_or_unreachable_key_is_in_no_response_or_log(
     toss_connected: Callable[..., TestClient],
     fake_toss: FakeToss,
@@ -222,6 +224,7 @@ def test_a_refused_or_unreachable_key_is_in_no_response_or_log(
     use_settings: Callable[..., None],
     caplog: pytest.LogCaptureFixture,
     base_url: str,
+    reason: str,
 ) -> None:
     caplog.set_level(logging.DEBUG)
     client: TestClient = toss_connected()
@@ -232,7 +235,8 @@ def test_a_refused_or_unreachable_key_is_in_no_response_or_log(
 
     response: Response = read_stock(client)
 
-    assert dart_missing(response.json())[0]["reason"] in ("dart_key_refused", "dart_unreachable")
+    expected: list[dict[str, str]] = [{"item": n, "reason": reason} for n in DART_ITEMS]
+    assert response.json()["missing"] == expected
     assert other_key not in response.text
     assert other_key not in caplog.text
 
@@ -267,7 +271,7 @@ def test_a_malformed_dart_value_empties_financials_but_keeps_the_disclosures(
     data: Data = read_stock(toss_connected()).json()
 
     assert data["financials"] == []
-    assert {"item": "financials", "reason": "dart_failed"} in dart_missing(data)
+    assert data["missing"] == [{"item": "financials", "reason": "dart_failed"}]
     assert len(data["disclosures"]) == 4  # type: ignore[arg-type]
 
 
@@ -281,7 +285,7 @@ def test_without_bulk_holding_reports_only_titles_mark_the_largest_holder(
     disclosures: list[Data] = data["disclosures"]  # type: ignore[assignment]
     assert len(disclosures) == 4
     assert not any(d["largest_holder_change"] for d in disclosures)
-    assert dart_missing(data) == []
+    assert data["missing"] == []
 
 
 def test_failing_disclosures_leave_the_financials(
@@ -292,7 +296,7 @@ def test_failing_disclosures_leave_the_financials(
     data: Data = read_stock(toss_connected()).json()
 
     assert len(data["financials"]) == 3  # type: ignore[arg-type]
-    assert dart_missing(data) == [{"item": "disclosures", "reason": "dart_failed"}]
+    assert data["missing"] == [{"item": "disclosures", "reason": "dart_failed"}]
 
 
 def test_disclosures_on_later_pages_are_read(

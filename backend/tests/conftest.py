@@ -281,16 +281,3 @@ def toss_connected(
         return client
 
     return connect
-
-
-# 토스가 아닌 항목: DART 의 재무·공시와 네이버의 수급.
-OTHER_ITEMS: tuple[str, ...] = ("financials", "disclosures", "flows")
-
-
-def toss_missing(data: dict[str, object]) -> list[object]:
-    """종목 자료의 missing 가운데 토스 항목만.
-
-    토스만 보는 테스트는 DART 키가 없거나 네이버에 닿지 못해 생기는 줄을 뺀다.
-    """
-    items: list[dict[str, str]] = data["missing"]  # type: ignore[assignment]
-    return [item for item in items if not item["item"].startswith(OTHER_ITEMS)]

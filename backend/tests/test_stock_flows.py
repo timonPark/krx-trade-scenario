@@ -15,11 +15,6 @@ def read_stock(client: TestClient, stock_code: str = CELLTRION) -> Data:
     return client.get(f"/api/stocks/{stock_code}/flows").json()
 
 
-def flow_missing(data: Data) -> list[dict[str, str]]:
-    items: list[dict[str, str]] = data["missing"]  # type: ignore[assignment]
-    return [item for item in items if item["item"] == "flows"]
-
-
 def test_twenty_trading_days_of_foreign_and_institution_net_buying_oldest_first(
     toss_connected: Callable[..., TestClient], fake_toss: FakeToss, fake_naver: FakeNaver
 ) -> None:
@@ -29,7 +24,7 @@ def test_twenty_trading_days_of_foreign_and_institution_net_buying_oldest_first(
     assert len(flows) == 20
     assert flows[-1] == {"date": "2026-12-11", "foreign_net": 1000, "institution_net": -100}
     assert flows[0] == {"date": "2026-11-16", "foreign_net": 20000, "institution_net": -2000}
-    assert flow_missing(data) == []
+    assert data["missing"] == []
     assert fake_naver.requests[0].path == f"/api/stock/{CELLTRION}/trend?pageSize=20"
     assert fake_naver.requests[0].headers["user-agent"] == "Mozilla/5.0"
 
@@ -45,7 +40,7 @@ def test_a_missing_field_empties_flows_and_keeps_the_other_items(
     data: Data = read_stock(client)
 
     assert data["flows"] == []
-    assert flow_missing(data) == [{"item": "flows", "reason": "naver_changed"}]
+    assert data["missing"] == [{"item": "flows", "reason": "naver_changed"}]
     assert client.get(f"/api/stocks/{CELLTRION}/price").json()["price"] is not None
     assert len(client.get(f"/api/stocks/{CELLTRION}/daily").json()["daily"]) > 0
 
@@ -60,7 +55,7 @@ def test_an_unreadable_number_is_a_changed_shape_not_zero(
     data: Data = read_stock(toss_connected())
 
     assert data["flows"] == []
-    assert flow_missing(data) == [{"item": "flows", "reason": "naver_changed"}]
+    assert data["missing"] == [{"item": "flows", "reason": "naver_changed"}]
 
 
 @pytest.mark.parametrize(
@@ -89,7 +84,7 @@ def test_a_value_in_an_unexpected_shape_is_a_changed_shape(
     data: Data = read_stock(toss_connected())
 
     assert data["flows"] == []
-    assert flow_missing(data) == [{"item": "flows", "reason": "naver_changed"}]
+    assert data["missing"] == [{"item": "flows", "reason": "naver_changed"}]
 
 
 @pytest.mark.parametrize("body", [{"result": []}, [None], b"<html>", [1, 2]])
@@ -103,7 +98,7 @@ def test_a_body_in_an_unexpected_shape_is_a_changed_shape(
 
     data: Data = read_stock(toss_connected())
 
-    assert flow_missing(data) == [{"item": "flows", "reason": "naver_changed"}]
+    assert data["missing"] == [{"item": "flows", "reason": "naver_changed"}]
 
 
 def test_the_same_day_twice_is_a_changed_shape(
@@ -116,7 +111,7 @@ def test_the_same_day_twice_is_a_changed_shape(
     data: Data = read_stock(toss_connected())
 
     assert data["flows"] == []
-    assert flow_missing(data) == [{"item": "flows", "reason": "naver_changed"}]
+    assert data["missing"] == [{"item": "flows", "reason": "naver_changed"}]
 
 
 def test_fewer_than_twenty_days_come_as_they_are(
@@ -127,7 +122,7 @@ def test_fewer_than_twenty_days_come_as_they_are(
     data: Data = read_stock(toss_connected())
 
     assert len(data["flows"]) == 3  # type: ignore[arg-type]
-    assert flow_missing(data) == []
+    assert data["missing"] == []
 
 
 def test_unreachable_naver_empties_flows_with_the_reason(
@@ -136,7 +131,7 @@ def test_unreachable_naver_empties_flows_with_the_reason(
     data: Data = read_stock(toss_connected())
 
     assert data["flows"] == []
-    assert flow_missing(data) == [{"item": "flows", "reason": "naver_unreachable"}]
+    assert data["missing"] == [{"item": "flows", "reason": "naver_unreachable"}]
 
 
 def test_an_empty_list_means_no_data(
@@ -147,7 +142,7 @@ def test_an_empty_list_means_no_data(
     data: Data = read_stock(toss_connected())
 
     assert data["flows"] == []
-    assert flow_missing(data) == [{"item": "flows", "reason": "naver_no_data"}]
+    assert data["missing"] == [{"item": "flows", "reason": "naver_no_data"}]
 
 
 def test_a_refused_request_is_a_failure(
@@ -157,4 +152,4 @@ def test_a_refused_request_is_a_failure(
 
     data: Data = read_stock(toss_connected())
 
-    assert flow_missing(data) == [{"item": "flows", "reason": "naver_failed"}]
+    assert data["missing"] == [{"item": "flows", "reason": "naver_failed"}]
