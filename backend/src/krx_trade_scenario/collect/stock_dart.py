@@ -1,16 +1,16 @@
-"""종목 자료의 DART 칸: 세 분기(최근, 직전, 전년 같은 분기)의 재무와 최근 90일 공시.
+"""종목 자료의 DART 칸: 회사 이름, 세 분기(최근, 직전, 전년 같은 분기)의 재무, 최근 90일 공시.
 
 docs/dart-api.md 를 따른다.
 
-받지 못한 것은 0 이나 빈 값으로 채우지 않고 (항목, 이유) 로 돌려준다. 항목은 재무 전체가
-financials, 한 분기가 financials.2026Q3, 한 값이 financials.2026Q3.revenue, 공시가 disclosures 다.
+받지 못한 것은 0 이나 빈 값으로 채우지 않고 Missing 으로 돌려준다. 항목은 재무 전체가
+financials, 한 분기가 financials.2026Q3, 한 값이 financials.2026Q3.revenue, 공시가 disclosures,
+회사 이름이 name 이다.
 """
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Literal
-
-from pydantic import BaseModel
 
 from krx_trade_scenario.collect.dart import (
     DISCLOSURE_KINDS,
@@ -30,47 +30,32 @@ from krx_trade_scenario.collect.financials import (
     largest_holder,
     quarter_figures,
 )
+from krx_trade_scenario.collect.missing import Missing
 
-Missing = tuple[str, str]
 Period = Literal["latest", "previous", "year_ago"]
 # 최근 분기를 찾을 때 거꾸로 볼 분기 수 (늦게 낸 보고서를 건너뛰고 그 앞 분기로 간다).
 LATEST_SEARCH_QUARTERS: int = 4
 DISCLOSURE_DAYS: int = 90
 
 
-class WonAmount(BaseModel):
-    """원 단위. standalone 은 그 분기 3개월, cumulative 는 그해 1월부터.
+@dataclass(frozen=True)
+class QuarterReport:
+    """한 분기의 재무. values 는 값 이름(revenue 등) → 원 단위 단독·누적, margin 은 영업이익률(%)
+    (단독, 누적). 없는 값은 None 이고 이유는 Missing 에 있다."""
 
-    매출채권은 둘 다 분기말 잔액이다.
-    """
-
-    standalone: int | None
-    cumulative: int | None
-
-
-class Ratio(BaseModel):
-    """백분율(%), 소수 둘째 자리."""
-
-    standalone: float | None
-    cumulative: float | None
-
-
-class QuarterFinancials(BaseModel):
     quarter: str
     period: Period
-    revenue: WonAmount
-    operating_income: WonAmount
-    net_income: WonAmount
-    receivables: WonAmount
-    operating_cash_flow: WonAmount
-    operating_margin: Ratio
+    values: dict[str, Amount]
+    margin: tuple[float | None, float | None]
 
 
-class Disclosure(BaseModel):
+@dataclass(frozen=True)
+class DisclosureRecord:
+    """공시 한 건. largest_holder_change 는 최대주주 지분 변동 공시 (docs/dart-api.md 6절)."""
+
     date: date
     title: str
     kind: str
-    # 최대주주 지분 변동에 해당하는 공시 (docs/dart-api.md 6절)
     largest_holder_change: bool
 
 
@@ -102,46 +87,34 @@ class ReportBook:
         return None
 
 
-def to_financials(quarter: Quarter, period: Period, figures: QuarterFigures) -> QuarterFinancials:
-    def won(name: str) -> WonAmount:
-        amount: Amount = figures.values[name]
-        return WonAmount(standalone=amount.standalone, cumulative=amount.cumulative)
-
-    return QuarterFinancials(
-        quarter=quarter.label,
-        period=period,
-        revenue=won("revenue"),
-        operating_income=won("operating_income"),
-        net_income=won("net_income"),
-        receivables=won("receivables"),
-        operating_cash_flow=won("operating_cash_flow"),
-        operating_margin=Ratio(standalone=figures.margin[0], cumulative=figures.margin[1]),
-    )
+def to_report(quarter: Quarter, period: Period, figures: QuarterFigures) -> QuarterReport:
+    return QuarterReport(quarter.label, period, figures.values, figures.margin)
 
 
 def read_quarter(
     book: ReportBook, quarter: Quarter, period: Period
-) -> tuple[QuarterFinancials | None, list[Missing]]:
+) -> tuple[QuarterReport | None, list[Missing]]:
     rows: list[Row] | None = book.report_of(quarter)
     if rows is None:
-        return None, [(f"financials.{quarter.label}", "no_report")]
+        return None, [Missing(f"financials.{quarter.label}", "no_report")]
     previous: list[Row] | None = book.report_of(quarter.previous()) if quarter.number != 1 else None
     figures: QuarterFigures = quarter_figures(quarter, rows, previous)
-    missing: list[Missing] = [(f"financials.{quarter.label}.{n}", r) for n, r in figures.missing]
-    return to_financials(quarter, period, figures), missing
+    prefix: str = f"financials.{quarter.label}"
+    missing: list[Missing] = [Missing(f"{prefix}.{n}", r) for n, r in figures.missing]
+    return to_report(quarter, period, figures), missing
 
 
-def read_financials(corp_code: str, today: date) -> tuple[list[QuarterFinancials], list[Missing]]:
+def read_financials(corp_code: str, today: date) -> tuple[list[QuarterReport], list[Missing]]:
     book: ReportBook = ReportBook(corp_code)
     latest: Quarter | None = book.find_latest(today)
     if latest is None:
-        return [], [("financials", "no_report")]
+        return [], [Missing("financials", "no_report")]
     periods: list[tuple[Quarter, Period]] = [
         (latest, "latest"),
         (latest.previous(), "previous"),
         (latest.year_ago(), "year_ago"),
     ]
-    found: list[QuarterFinancials] = []
+    found: list[QuarterReport] = []
     missing: list[Missing] = []
     for quarter, period in periods:
         financials, quarter_missing = read_quarter(book, quarter, period)
@@ -158,9 +131,9 @@ def holder_or_none(corp_code: str) -> str | None:
         return None
 
 
-def to_disclosure(row: Row, kind: str, holder: str | None) -> Disclosure:
+def to_disclosure(row: Row, kind: str, holder: str | None) -> DisclosureRecord:
     title: str = str(row.get("report_nm") or "").strip()
-    return Disclosure(
+    return DisclosureRecord(
         date=datetime.strptime(str(row.get("rcept_dt")), "%Y%m%d").date(),
         title=title,
         kind=kind,
@@ -168,7 +141,7 @@ def to_disclosure(row: Row, kind: str, holder: str | None) -> Disclosure:
     )
 
 
-def read_disclosures(corp_code: str, today: date) -> list[Disclosure]:
+def read_disclosures(corp_code: str, today: date) -> list[DisclosureRecord]:
     """최근 90일 공시, 최근 것부터."""
     since: date = today - timedelta(days=DISCLOSURE_DAYS)
     found: list[tuple[Row, str]] = []
@@ -182,25 +155,25 @@ def read_disclosures(corp_code: str, today: date) -> list[Disclosure]:
 
 
 def guarded[T](item: str, read: Callable[[], T], empty: T) -> tuple[T, list[Missing]]:
-    """DART 를 부르지 못하면 빈 값과 (항목, 이유). 응답의 값이 예상 밖 모양이면 dart_failed."""
+    """DART 를 부르지 못하면 빈 값과 Missing. 응답의 값이 예상 밖 모양이면 dart_failed."""
     try:
         return read(), []
     except DartRefused as error:
-        return empty, [(item, error.reason)]
+        return empty, [Missing(item, error.reason)]
     except ValueError:
-        return empty, [(item, "dart_failed")]
+        return empty, [Missing(item, "dart_failed")]
 
 
-def read_dart_data(
+def read_dart(
     stock_code: str, today: date
-) -> tuple[list[QuarterFinancials], list[Disclosure], list[Missing]]:
+) -> tuple[list[QuarterReport], list[DisclosureRecord], list[Missing]]:
     """종목의 재무와 공시. 키가 없거나 DART 에 없는 종목이면 부르지 않거나 고유번호만 찾는다."""
     corp, missing = guarded("dart", lambda: corp_of(stock_code, today), None)
     if missing:
-        reason: str = missing[0][1]
-        return [], [], [("financials", reason), ("disclosures", reason)]
+        reason: str = missing[0].reason
+        return [], [], [Missing("financials", reason), Missing("disclosures", reason)]
     if corp is None:
-        return [], [], [("financials", "not_in_dart"), ("disclosures", "not_in_dart")]
+        return [], [], [Missing("financials", "not_in_dart"), Missing("disclosures", "not_in_dart")]
     corp_code: str = corp.code
     (financials, financial_missing), financial_failure = guarded(
         "financials", lambda: read_financials(corp_code, today), ([], [])
@@ -211,11 +184,11 @@ def read_dart_data(
     return financials, disclosures, financial_missing + financial_failure + disclosure_missing
 
 
-def read_stock_name(stock_code: str, today: date) -> tuple[str | None, list[Missing]]:
-    """DART 회사 목록의 회사 이름. 받지 못하면 None 과 (name, 이유)."""
+def read_name(stock_code: str, today: date) -> tuple[str | None, list[Missing]]:
+    """DART 회사 목록의 회사 이름. 받지 못하면 None 과 Missing("name", 이유)."""
     corp, missing = guarded("name", lambda: corp_of(stock_code, today), None)
     if missing:
         return None, missing
     if corp is None:
-        return None, [("name", "not_in_dart")]
+        return None, [Missing("name", "not_in_dart")]
     return corp.name, []
