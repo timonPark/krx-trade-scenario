@@ -13,7 +13,7 @@
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
-| 2026-12-14 11:05 | after 3. PR 확인 대기 | |
+| 2026-12-14 11:05 | after 3. PR 확인 대기 | 2026-12-14 11:24 |
 
 ## 이력
 
@@ -74,3 +74,7 @@ Codex 첫 실행은 저장소 밖(scratchpad)에서 띄워 "Not inside a trusted
 ### 2026-12-14 11:05 after 2. 커밋 · 푸시 · PR
 
 https://github.com/timonPark/krx-trade-scenario/pull/95
+
+### 2026-12-14 11:24 after 3. PR 확인
+
+사용자 확인: "네 머지해주세요". 추가 의견 없음.
