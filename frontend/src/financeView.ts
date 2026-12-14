@@ -2,7 +2,7 @@
 // 금액은 억 원(1억 미만은 만 원)으로 줄여 보이고, 없는 값은 "없음"이다 (이유는 "받지 못한 자료"에 있다).
 import type { components } from './api-types.gen'
 
-type StockData = components['schemas']['StockData']
+type StockDartData = components['schemas']['StockDartData']
 type QuarterFinancials = components['schemas']['QuarterFinancials']
 type Disclosure = components['schemas']['Disclosure']
 type Basis = 'standalone' | 'cumulative'
@@ -62,7 +62,7 @@ function disclosureRow(item: Disclosure): string[] {
   return [item.date, item.title, item.kind, item.largest_holder_change ? '최대주주 지분 변동' : '']
 }
 
-export function toFinanceView(data: StockData): FinanceView {
+export function toFinanceView(data: StockDartData): FinanceView {
   return {
     columns: ['항목', ...data.financials.map((q: QuarterFinancials) => quarterName(q.quarter))],
     standaloneRows: financeRows(data.financials, 'standalone'),

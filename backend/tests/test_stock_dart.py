@@ -23,7 +23,7 @@ Data = dict[str, object]
 
 def read_stock(client: TestClient, stock_code: str = "068270") -> Response:
     with time_machine.travel(TODAY):
-        return client.get(f"/api/stocks/{stock_code}/data")
+        return client.get(f"/api/stocks/{stock_code}/dart")
 
 
 def dart_missing(data: Data) -> list[dict[str, str]]:
@@ -86,7 +86,7 @@ def test_the_largest_holders_bulk_holding_report_is_marked(
     assert all(not str(d["title"]).endswith(" ") for d in disclosures)
 
 
-def test_a_stock_without_financials_keeps_price_and_daily_with_the_reason(
+def test_a_stock_without_financials_is_listed_with_the_reason(
     toss_connected: Callable[..., TestClient], fake_toss: FakeToss, fake_dart: FakeDart
 ) -> None:
     fake_dart.reports = {}
@@ -95,8 +95,6 @@ def test_a_stock_without_financials_keeps_price_and_daily_with_the_reason(
 
     assert data["financials"] == []
     assert {"item": "financials", "reason": "no_report"} in dart_missing(data)
-    assert data["price"] is not None
-    assert len(data["daily"]) > 0  # type: ignore[arg-type]
 
 
 def test_a_missing_quarter_is_left_out_with_its_reason(
@@ -136,7 +134,6 @@ def test_without_a_dart_key_nothing_is_asked_of_dart(
         {"item": "disclosures", "reason": "no_dart_key"},
     ]
     assert fake_dart.requests == []
-    assert data["price"] is not None
 
 
 def test_a_refused_key_and_a_limit_are_told_apart(
@@ -170,7 +167,6 @@ def test_unreachable_dart_empties_only_dart_items(
         {"item": "financials", "reason": "dart_unreachable"},
         {"item": "disclosures", "reason": "dart_unreachable"},
     ]
-    assert data["price"] is not None
 
 
 def test_separate_statements_are_used_when_there_are_no_consolidated_ones(
@@ -254,7 +250,7 @@ def test_a_fourth_quarter_latest_takes_the_year_less_nine_months(
         fake_dart.reports[(quarter, "CFS")] = figure_rows(quarter, figures, FAKE_EOK)
 
     with time_machine.travel("2027-04-10 10:00 +0900"):
-        data: Data = toss_connected().get("/api/stocks/068270/data").json()
+        data: Data = toss_connected().get("/api/stocks/068270/dart").json()
 
     financials: list[Data] = data["financials"]  # type: ignore[assignment]
     assert [f["quarter"] for f in financials] == ["2026Q4", "2026Q3", "2025Q4"]
@@ -263,7 +259,7 @@ def test_a_fourth_quarter_latest_takes_the_year_less_nine_months(
     assert financials[2]["net_income"] == won(10315 - 5035, 10315)
 
 
-def test_a_malformed_dart_value_empties_financials_but_keeps_the_price(
+def test_a_malformed_dart_value_empties_financials_but_keeps_the_disclosures(
     toss_connected: Callable[..., TestClient], fake_toss: FakeToss, fake_dart: FakeDart
 ) -> None:
     fake_dart.reports[(Quarter(2026, 3), "CFS")][0]["thstrm_amount"] = "1.5e3"
@@ -273,7 +269,6 @@ def test_a_malformed_dart_value_empties_financials_but_keeps_the_price(
     assert data["financials"] == []
     assert {"item": "financials", "reason": "dart_failed"} in dart_missing(data)
     assert len(data["disclosures"]) == 4  # type: ignore[arg-type]
-    assert data["price"] is not None
 
 
 def test_without_bulk_holding_reports_only_titles_mark_the_largest_holder(
@@ -318,3 +313,35 @@ def test_corp_codes_are_downloaded_again_the_next_day(fake_dart: FakeDart) -> No
     read_dart_data("068270", date(2026, 12, 12))
 
     assert fake_dart.paths().count("/api/corpCode.xml") == 2
+
+
+def read_name(client: TestClient, stock_code: str = "068270") -> Data:
+    with time_machine.travel(TODAY):
+        return client.get(f"/api/stocks/{stock_code}/name").json()
+
+
+def test_the_stock_name_comes_from_the_dart_corp_list(
+    logged_in: Callable[..., TestClient], fake_dart: FakeDart
+) -> None:
+    assert read_name(logged_in()) == {"name": "셀트리온", "missing": []}
+
+
+def test_a_stock_not_in_the_corp_list_has_no_name_with_the_reason(
+    logged_in: Callable[..., TestClient], fake_dart: FakeDart
+) -> None:
+    assert read_name(logged_in(), "005930") == {
+        "name": None,
+        "missing": [{"item": "name", "reason": "not_in_dart"}],
+    }
+
+
+def test_without_a_dart_key_the_name_says_so(logged_in: Callable[..., TestClient]) -> None:
+    assert read_name(logged_in())["missing"] == [{"item": "name", "reason": "no_dart_key"}]
+
+
+@pytest.mark.parametrize("part", ["name", "dart", "flows"])
+def test_parts_from_dart_and_naver_need_a_login_but_not_a_toss_key(
+    logged_in: Callable[..., TestClient], client: TestClient, part: str
+) -> None:
+    assert client.get(f"/api/stocks/068270/{part}").status_code == 401
+    assert logged_in().get(f"/api/stocks/068270/{part}").status_code == 200

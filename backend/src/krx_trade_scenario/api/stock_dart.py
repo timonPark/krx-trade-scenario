@@ -15,7 +15,7 @@ from pydantic import BaseModel
 from krx_trade_scenario.collect.dart import (
     DISCLOSURE_KINDS,
     DartRefused,
-    corp_code_of,
+    corp_of,
     fetch_disclosures_of_kind,
     fetch_major_holdings,
     fetch_report,
@@ -195,12 +195,13 @@ def read_dart_data(
     stock_code: str, today: date
 ) -> tuple[list[QuarterFinancials], list[Disclosure], list[Missing]]:
     """종목의 재무와 공시. 키가 없거나 DART 에 없는 종목이면 부르지 않거나 고유번호만 찾는다."""
-    corp_code, missing = guarded("dart", lambda: corp_code_of(stock_code, today), None)
+    corp, missing = guarded("dart", lambda: corp_of(stock_code, today), None)
     if missing:
         reason: str = missing[0][1]
         return [], [], [("financials", reason), ("disclosures", reason)]
-    if corp_code is None:
+    if corp is None:
         return [], [], [("financials", "not_in_dart"), ("disclosures", "not_in_dart")]
+    corp_code: str = corp.code
     (financials, financial_missing), financial_failure = guarded(
         "financials", lambda: read_financials(corp_code, today), ([], [])
     )
@@ -208,3 +209,13 @@ def read_dart_data(
         "disclosures", lambda: read_disclosures(corp_code, today), []
     )
     return financials, disclosures, financial_missing + financial_failure + disclosure_missing
+
+
+def read_stock_name(stock_code: str, today: date) -> tuple[str | None, list[Missing]]:
+    """DART 회사 목록의 회사 이름. 받지 못하면 None 과 (name, 이유)."""
+    corp, missing = guarded("name", lambda: corp_of(stock_code, today), None)
+    if missing:
+        return None, missing
+    if corp is None:
+        return None, [("name", "not_in_dart")]
+    return corp.name, []

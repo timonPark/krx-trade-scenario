@@ -6,7 +6,7 @@ import { afterEach, expect, test, vi, type Mock } from 'vitest'
 import App from '../src/App'
 import type { LoggedInAccount } from '../src/auth'
 import type { Connection } from '../src/connection'
-import type { StockData } from '../src/stock'
+import type { components } from '../src/api-types.gen'
 import type { TossAccountOption } from '../src/toss'
 
 type Answer = { status: number; body?: unknown }
@@ -580,10 +580,40 @@ test('로그인 요청을 기다리는 동안 버튼이 막히고, 끝나면 다
   expect(fetchMock.mock.calls.filter(([url]) => url === '/api/auth/login')).toHaveLength(2)
 })
 
-// 종목 자료 (전략 화면). 로그인할 때 풀어 둔 토스 키로 부르므로 비밀번호를 묻지 않는다.
-const STOCK_URL: string = 'GET /api/stocks/068270/data'
+// 종목 자료 (전략 화면). 칸마다 따로 부르고 받는 대로 그린다. 토스 칸은 로그인할 때 풀어 둔 토스 키로 부른다.
+type Schemas = components['schemas']
+// 칸들을 한데 모은 시험 자료. stockRoutes 가 칸별 응답으로 나눈다.
+type StockData = {
+  name: string | null
+  price: Schemas['StockPriceData']['price']
+  daily: Schemas['DailyCandle'][]
+  indicators: Schemas['Indicators']
+  financials: Schemas['QuarterFinancials'][]
+  disclosures: Schemas['Disclosure'][]
+  flows: Schemas['DailyFlow'][]
+  missing: Schemas['MissingItem'][]
+}
+const STOCK_BASE: string = 'GET /api/stocks/068270'
+const PRICE_URL: string = `${STOCK_BASE}/price`
+const DAILY_URL: string = `${STOCK_BASE}/daily`
 const NO_INDICATORS: StockData['indicators'] = { ma5: null, ma20: null, ma60: null, ma120: null, rsi14: null, atr14: null, avg_trading_value_20: null }
-const PRICE_DATA: StockData = { stock_code: '068270', price: { price: 100000, at: '2026-12-11T01:15:00Z' }, daily: [], indicators: NO_INDICATORS, financials: [], disclosures: [], missing: [] }
+const PRICE_DATA: StockData = { name: '셀트리온', price: { price: 100000, at: '2026-12-11T01:15:00Z' }, daily: [], indicators: NO_INDICATORS, financials: [], disclosures: [], flows: [], missing: [] }
+const DAILY_ITEMS: string[] = ['daily', ...Object.keys(NO_INDICATORS)]
+
+// missing 가운데 그 칸의 항목만 (재무는 "financials.2026Q3" 처럼 점 뒤가 붙는다).
+function missingOf(data: StockData, items: string[]): StockData['missing'] {
+  return data.missing.filter((m: Schemas['MissingItem']) => items.includes(m.item.split('.')[0]))
+}
+
+function stockRoutes(data: StockData): Routes {
+  return {
+    [`${STOCK_BASE}/name`]: { status: 200, body: { name: data.name, missing: missingOf(data, ['name']) } },
+    [PRICE_URL]: { status: 200, body: { price: data.price, missing: missingOf(data, ['price']) } },
+    [DAILY_URL]: { status: 200, body: { daily: data.daily, indicators: data.indicators, missing: missingOf(data, DAILY_ITEMS) } },
+    [`${STOCK_BASE}/flows`]: { status: 200, body: { flows: data.flows, missing: missingOf(data, ['flows']) } },
+    [`${STOCK_BASE}/dart`]: { status: 200, body: { financials: data.financials, disclosures: data.disclosures, missing: missingOf(data, ['financials', 'disclosures']) } },
+  }
+}
 
 async function readStock(routes: Routes, stockCode: string = '068270'): Promise<void> {
   serve({ 'GET /api/auth/me': { status: 200, body: jiho }, ...routes })
@@ -594,7 +624,7 @@ async function readStock(routes: Routes, stockCode: string = '068270'): Promise<
 }
 
 test('종목코드를 넣고 자료 보기를 누르면 현재가와 받은 시각(한국 시각)이 보인다', async () => {
-  await readStock({ [STOCK_URL]: { status: 200, body: PRICE_DATA } })
+  await readStock(stockRoutes(PRICE_DATA))
 
   expect(await screen.findByText('100,000원')).toBeTruthy()
   expect(screen.getByText('2026-12-11 10:15')).toBeTruthy()
@@ -605,14 +635,16 @@ test.each([
   ['no_toss_key', '토스 키를 먼저 넣어 주세요'],
   ['toss_key_locked', '토스 키를 쓰려면 다시 로그인해 주세요'],
 ])('종목 자료가 409 %s 면 "%s" 가 보인다', async (reason: string, message: string) => {
-  await readStock({ [STOCK_URL]: { status: 409, body: { reason } } })
+  const refused: Answer = { status: 409, body: { reason } }
+  await readStock({ ...stockRoutes(PRICE_DATA), [PRICE_URL]: refused, [DAILY_URL]: refused })
 
   expect((await screen.findByRole('alert')).textContent).toBe(message)
+  expect(await screen.findByRole('heading', { name: '셀트리온 068270' })).toBeTruthy()
 })
 
 test('받지 못한 항목은 "받지 못한 자료" 아래에 이유와 함께 보이고 현재가는 비어 있다', async () => {
   const data: StockData = { ...PRICE_DATA, price: null, missing: [{ item: 'price', reason: 'unreachable' }] }
-  await readStock({ [STOCK_URL]: { status: 200, body: data } })
+  await readStock(stockRoutes(data))
 
   expect(await screen.findByText('받지 못한 자료')).toBeTruthy()
   expect(screen.getByText('현재가: 토스증권에 연결하지 못했습니다')).toBeTruthy()
@@ -626,7 +658,7 @@ test('종목코드가 숫자 6자리가 아니면 서버에 보내지 않고 안
 })
 
 test('받은 자료에는 종목코드가 함께 보이고, 종목코드를 고치면 앞의 자료가 사라진다', async () => {
-  await readStock({ [STOCK_URL]: { status: 200, body: PRICE_DATA } })
+  await readStock(stockRoutes(PRICE_DATA))
   expect(await screen.findByText('100,000원')).toBeTruthy()
   expect(screen.getByText('068270 현재가')).toBeTruthy()
 
@@ -654,7 +686,7 @@ test('최근 5거래일 일봉이 최신부터 보이고, 지표와 계산할 �
     indicators,
     missing: [{ item: 'ma120', reason: 'too_few_candles' }],
   }
-  await readStock({ [STOCK_URL]: { status: 200, body: data } })
+  await readStock(stockRoutes(data))
 
   const daily: HTMLElement = await screen.findByRole('table', { name: '최근 5거래일 일봉' })
   const rows: HTMLElement[] = within(daily).getAllByRole('row').slice(1)
@@ -669,7 +701,7 @@ test('최근 5거래일 일봉이 최신부터 보이고, 지표와 계산할 �
 
 test('일봉을 받지 못하면 일봉 표 없이 이유가 보이고 지표는 "계산할 수 없음"이다', async () => {
   const data: StockData = { ...PRICE_DATA, missing: [{ item: 'daily', reason: 'unreachable' }] }
-  await readStock({ [STOCK_URL]: { status: 200, body: data } })
+  await readStock(stockRoutes(data))
 
   expect(await screen.findByText('일봉: 토스증권에 연결하지 못했습니다')).toBeTruthy()
   expect(screen.queryByRole('table', { name: '최근 5거래일 일봉' })).toBeNull()
@@ -678,7 +710,7 @@ test('일봉을 받지 못하면 일봉 표 없이 이유가 보이고 지표는
 
 test('위쪽 수치 칸에 현재가와 RSI·ATR·평균 거래대금이 보이고, 현재가가 없으면 현재가 칸만 빠진다', async () => {
   const indicators: StockData['indicators'] = { ...NO_INDICATORS, rsi14: 62.82, avg_trading_value_20: 1250000000 }
-  await readStock({ [STOCK_URL]: { status: 200, body: { ...PRICE_DATA, price: null, indicators } } })
+  await readStock(stockRoutes({ ...PRICE_DATA, price: null, indicators }))
 
   expect(await screen.findByText('62.82', { selector: '.stat .v' })).toBeTruthy()
   expect(screen.getByText('1,250,000,000원', { selector: '.stat .v' })).toBeTruthy()
@@ -717,7 +749,7 @@ function rowTexts(table: string, label: string): string[] {
 }
 
 test('세 분기의 재무가 분기 단독과 누적 표로 억 원 단위로 보이고, 없는 값은 이유와 함께 비어 있다', async () => {
-  await readStock({ [STOCK_URL]: { status: 200, body: FINANCE_DATA } })
+  await readStock(stockRoutes(FINANCE_DATA))
 
   const standalone: HTMLElement = await screen.findByRole('table', { name: '재무 (분기 단독)' })
   expect(within(standalone).getAllByRole('columnheader').map((h: HTMLElement) => h.textContent)).toEqual(['항목', '2026년 3분기', '2026년 2분기', '2025년 3분기'])
@@ -730,7 +762,7 @@ test('세 분기의 재무가 분기 단독과 누적 표로 억 원 단위로 �
 })
 
 test('최근 공시가 보이고 최대주주 지분 변동 공시가 표시된다', async () => {
-  await readStock({ [STOCK_URL]: { status: 200, body: FINANCE_DATA } })
+  await readStock(stockRoutes(FINANCE_DATA))
 
   await screen.findByRole('table', { name: '최근 90일 공시' })
   expect(rowTexts('최근 90일 공시', '분기보고서 (2026.09)')).toEqual(['2026-11-16', '분기보고서 (2026.09)', '정기공시', ''])
@@ -739,7 +771,7 @@ test('최근 공시가 보이고 최대주주 지분 변동 공시가 표시된�
 
 test('DART 키가 없으면 재무와 공시 표 없이 "DART 키가 없습니다"가 보인다', async () => {
   const missing: StockData['missing'] = [{ item: 'financials', reason: 'no_dart_key' }, { item: 'disclosures', reason: 'no_dart_key' }]
-  await readStock({ [STOCK_URL]: { status: 200, body: { ...PRICE_DATA, missing } } })
+  await readStock(stockRoutes({ ...PRICE_DATA, missing }))
 
   expect(await screen.findByText('재무: DART 키가 없습니다')).toBeTruthy()
   expect(screen.getByText('공시: DART 키가 없습니다')).toBeTruthy()
@@ -752,7 +784,7 @@ test('보고서가 없는 분기와 앞 분기가 없어 구하지 못한 단독
     { item: 'financials.2025Q3', reason: 'no_report' },
     { item: 'financials.2026Q2.operating_cash_flow', reason: 'no_previous_report' },
   ]
-  await readStock({ [STOCK_URL]: { status: 200, body: { ...PRICE_DATA, missing } } })
+  await readStock(stockRoutes({ ...PRICE_DATA, missing }))
 
   expect(await screen.findByText('2025년 3분기 재무: 보고서가 아직 없습니다')).toBeTruthy()
   expect(screen.getByText('2026년 2분기 영업활동 현금흐름: 앞 분기 보고서가 없어 분기 단독값을 구할 수 없습니다')).toBeTruthy()
@@ -760,10 +792,114 @@ test('보고서가 없는 분기와 앞 분기가 없어 구하지 못한 단독
 
 test('1억 원보다 작은 금액은 만 원 단위로 보이고 -0 이 보이지 않는다', async () => {
   const small: QuarterFinancials = { ...quarterOf('2026Q3', 'latest', 1), receivables: { standalone: 30_000_000, cumulative: 30_000_000 }, net_income: { standalone: -4_000, cumulative: 0 } }
-  await readStock({ [STOCK_URL]: { status: 200, body: { ...PRICE_DATA, financials: [small] } } })
+  await readStock(stockRoutes({ ...PRICE_DATA, financials: [small] }))
 
   await screen.findByRole('table', { name: '재무 (분기 단독)' })
   expect(rowTexts('재무 (분기 단독)', '매출채권')[1]).toBe('3,000만')
   expect(rowTexts('재무 (분기 단독)', '당기순이익')[1]).toBe('0만')
   expect(rowTexts('재무 (분기 단독)', '매출액')[1]).toBe('1억')
+})
+
+type DailyFlow = StockData['flows'][number]
+
+// 오래된 날부터 6거래일. 마지막 날(12-11)이 가장 최근이다.
+const FLOWS: DailyFlow[] = [
+  { date: '2026-12-04', foreign_net: 1, institution_net: 1 },
+  { date: '2026-12-05', foreign_net: 12000, institution_net: -300 },
+  { date: '2026-12-08', foreign_net: -5000, institution_net: 0 },
+  { date: '2026-12-09', foreign_net: 3, institution_net: 4 },
+  { date: '2026-12-10', foreign_net: 5, institution_net: 6 },
+  { date: '2026-12-11', foreign_net: 44749, institution_net: -6159 },
+]
+
+test('최근 5거래일의 외국인·기관 순매수가 최근 날부터 주 단위로 보인다', async () => {
+  await readStock(stockRoutes({ ...PRICE_DATA, flows: FLOWS }))
+
+  const table: HTMLElement = await screen.findByRole('table', { name: '최근 5거래일 수급' })
+  expect(within(table).getAllByRole('columnheader').map((h: HTMLElement) => h.textContent)).toEqual(['날짜', '외국인 (주)', '기관 (주)'])
+  const dates: string[] = within(table).getAllByRole('row').slice(1).map((row: HTMLElement): string => within(row).getAllByRole('cell')[0].textContent ?? '')
+  expect(dates).toEqual(['2026-12-11', '2026-12-10', '2026-12-09', '2026-12-08', '2026-12-05'])
+  expect(rowTexts('최근 5거래일 수급', '2026-12-11')).toEqual(['2026-12-11', '+44,749', '-6,159'])
+  expect(rowTexts('최근 5거래일 수급', '2026-12-08')).toEqual(['2026-12-08', '-5,000', '0'])
+  expect(within(table).queryByText('2026-12-04')).toBeNull()
+})
+
+test('수급을 받지 못하면 표 없이 이유가 보인다', async () => {
+  const missing: StockData['missing'] = [{ item: 'flows', reason: 'naver_changed' }]
+  await readStock(stockRoutes({ ...PRICE_DATA, missing }))
+
+  expect(await screen.findByText('수급: 네이버 증권의 응답 모양이 바뀌었습니다')).toBeTruthy()
+  expect(screen.queryByRole('table', { name: '최근 5거래일 수급' })).toBeNull()
+})
+
+test('제목에 종목 이름과 종목코드가 보인다', async () => {
+  await readStock(stockRoutes(PRICE_DATA))
+
+  expect(await screen.findByRole('heading', { name: '셀트리온 068270' })).toBeTruthy()
+})
+
+test('종목 이름을 받지 못하면 제목에 종목코드만 있고 이유가 보인다', async () => {
+  await readStock(stockRoutes({ ...PRICE_DATA, name: null, missing: [{ item: 'name', reason: 'no_dart_key' }] }))
+
+  expect(await screen.findByText('종목 이름: DART 키가 없습니다')).toBeTruthy()
+  expect(screen.getByRole('heading', { name: '068270' })).toBeTruthy()
+})
+
+const DART_URL: string = '/api/stocks/068270/dart'
+
+// DART 칸만 release 를 부를 때까지 붙잡아 두는 fetch. 나머지는 routes 대로 바로 답한다.
+function serveHoldingDart(routes: Routes): () => void {
+  let release: () => void = () => {}
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit): Promise<Response> => {
+    const answer: Answer = answerFor(routes, `${init?.method ?? 'GET'} ${url}`)
+    const reply = (): Response => new Response(JSON.stringify(answer.body), { status: answer.status })
+    if (url !== DART_URL) return reply()
+    return new Promise<Response>((resolve: (response: Response) => void): void => { release = (): void => resolve(reply()) })
+  }))
+  return () => release()
+}
+
+async function readStockHoldingDart(): Promise<{ release: () => void; user: UserEvent }> {
+  const release: () => void = serveHoldingDart({ 'GET /api/auth/me': { status: 200, body: jiho }, ...stockRoutes(FINANCE_DATA) })
+  render(<App />)
+  const user: UserEvent = userEvent.setup()
+  await user.type(await screen.findByLabelText('종목코드'), '068270')
+  await user.click(screen.getByRole('button', { name: '자료 보기' }))
+  return { release, user }
+}
+
+test('받은 칸부터 그리고, 기다리는 동안 진행 막대와 기다리는 칸의 자리가 보인다', async () => {
+  const { release } = await readStockHoldingDart()
+
+  expect(await screen.findByText('100,000원')).toBeTruthy()
+  const bar: HTMLElement = await screen.findByRole('progressbar', { name: '종목 자료 받는 중' })
+  await vi.waitFor(() => expect(bar.getAttribute('aria-valuenow')).toBe('4'))
+  expect(bar.getAttribute('aria-valuemax')).toBe('5')
+  expect(screen.getByText('재무·공시 받는 중')).toBeTruthy()
+  expect(screen.queryByRole('table', { name: '최근 90일 공시' })).toBeNull()
+
+  release()
+
+  expect(await screen.findByRole('table', { name: '최근 90일 공시' })).toBeTruthy()
+  expect(screen.queryByRole('progressbar')).toBeNull()
+  expect(screen.queryByText('재무·공시 받는 중')).toBeNull()
+})
+
+test('기다리는 동안 다른 종목을 다시 누르면 늦게 온 앞 종목의 자료를 그리지 않는다', async () => {
+  const other: Routes = Object.fromEntries(Object.entries(stockRoutes({ ...PRICE_DATA, name: '다른종목' })).map(([key, answer]: [string, Answer]) => [key.replace('068270', '068271'), answer]))
+  const release: () => void = serveHoldingDart({ 'GET /api/auth/me': { status: 200, body: jiho }, ...stockRoutes(FINANCE_DATA), ...other })
+  render(<App />)
+  const user: UserEvent = userEvent.setup()
+  await user.type(await screen.findByLabelText('종목코드'), '068270')
+  await user.click(screen.getByRole('button', { name: '자료 보기' }))
+  expect(await screen.findByText('100,000원')).toBeTruthy()
+
+  await user.type(screen.getByLabelText('종목코드'), '{Backspace}1')
+  await user.click(screen.getByRole('button', { name: '자료 보기' }))
+  expect(await screen.findByRole('heading', { name: '다른종목 068271' })).toBeTruthy()
+  await vi.waitFor(() => expect(screen.queryByRole('progressbar')).toBeNull())
+  release()
+
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  expect(screen.queryByRole('table', { name: '최근 90일 공시' })).toBeNull()
 })
