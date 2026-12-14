@@ -9,8 +9,8 @@ import time_machine
 from fastapi.testclient import TestClient
 from httpx import Response
 
-from krx_trade_scenario.api.stock_dart import read_dart_data
 from krx_trade_scenario.collect.financials import Quarter
+from krx_trade_scenario.collect.stock_dart import read_dart
 from tests.fake_dart import EOK as FAKE_EOK
 from tests.fake_dart import FAKE_DART_KEY, FakeDart, Figures, celltrion_reports, figure_rows
 from tests.fake_server import closed_port_url
@@ -312,9 +312,9 @@ def test_disclosures_on_later_pages_are_read(
 
 
 def test_corp_codes_are_downloaded_again_the_next_day(fake_dart: FakeDart) -> None:
-    read_dart_data("068270", date(2026, 12, 11))
-    read_dart_data("068270", date(2026, 12, 11))
-    read_dart_data("068270", date(2026, 12, 12))
+    read_dart("068270", date(2026, 12, 11))
+    read_dart("068270", date(2026, 12, 11))
+    read_dart("068270", date(2026, 12, 12))
 
     assert fake_dart.paths().count("/api/corpCode.xml") == 2
 

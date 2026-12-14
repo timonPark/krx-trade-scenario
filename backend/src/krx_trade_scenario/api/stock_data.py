@@ -13,23 +13,16 @@ from fastapi import APIRouter, Depends, Path
 from pydantic import BaseModel
 
 from krx_trade_scenario.accounts.service import Account
-from krx_trade_scenario.accounts.toss_key import TossKey, UnlockedToss
+from krx_trade_scenario.accounts.toss_key import UnlockedToss
 from krx_trade_scenario.api.auth import Refusal, require_account, require_session_toss
-from krx_trade_scenario.api.stock_dart import (
-    Disclosure,
-    QuarterFinancials,
-    read_dart_data,
-    read_stock_name,
-)
-from krx_trade_scenario.broker.toss import (
-    TossCandle,
-    TossPrice,
-    TossRefused,
-    fetch_daily_candles,
-    fetch_price,
-)
-from krx_trade_scenario.collect.indicators import KST, closed_candles, compute_indicators
-from krx_trade_scenario.collect.naver import Flow, NaverRefused, fetch_flows
+from krx_trade_scenario.broker.toss import TossCandle, TossPrice
+from krx_trade_scenario.collect import stock_dart
+from krx_trade_scenario.collect.financials import Amount
+from krx_trade_scenario.collect.indicators import KST
+from krx_trade_scenario.collect.missing import Missing
+from krx_trade_scenario.collect.naver import Flow
+from krx_trade_scenario.collect.stock import read_daily, read_flows, read_price
+from krx_trade_scenario.collect.stock_dart import DisclosureRecord, Period, QuarterReport
 
 router: APIRouter = APIRouter(prefix="/api/stocks")
 StockCode = Annotated[str, Path(pattern=r"^[0-9]{6}$")]
@@ -73,9 +66,44 @@ class DailyFlow(BaseModel):
     institution_net: int
 
 
+class WonAmount(BaseModel):
+    """원 단위. standalone 은 그 분기 3개월, cumulative 는 그해 1월부터.
+
+    매출채권은 둘 다 분기말 잔액이다.
+    """
+
+    standalone: int | None
+    cumulative: int | None
+
+
+class Ratio(BaseModel):
+    """백분율(%), 소수 둘째 자리."""
+
+    standalone: float | None
+    cumulative: float | None
+
+
+class QuarterFinancials(BaseModel):
+    quarter: str
+    period: Period
+    revenue: WonAmount
+    operating_income: WonAmount
+    net_income: WonAmount
+    receivables: WonAmount
+    operating_cash_flow: WonAmount
+    operating_margin: Ratio
+
+
+class Disclosure(BaseModel):
+    date: date
+    title: str
+    kind: str
+    # 최대주주 지분 변동에 해당하는 공시 (docs/dart-api.md 6절)
+    largest_holder_change: bool
+
+
 class MissingItem(BaseModel):
-    """받지 못한 항목과 이유. 이유는 토스 실패의 이름, too_few_candles(일봉이 모자람),
-    DART 의 이유(api/stock_dart.py), 또는 네이버의 이유(collect/naver.py)다."""
+    """받지 못한 항목과 이유 (collect/missing.py)."""
 
     item: str
     reason: str
@@ -113,60 +141,43 @@ class StockDartData(BaseModel):
     missing: list[MissingItem]
 
 
-NO_INDICATORS: Indicators = Indicators(
-    ma5=None, ma20=None, ma60=None, ma120=None, rsi14=None, atr14=None, avg_trading_value_20=None
-)
+def to_missing(items: list[Missing]) -> list[MissingItem]:
+    return [MissingItem(item=m.item, reason=m.reason) for m in items]
 
 
-def read_price(key: TossKey, stock_code: str) -> tuple[StockPrice | None, list[MissingItem]]:
-    try:
-        quoted: TossPrice = fetch_price(key, stock_code)
-    except TossRefused as error:
-        return None, [MissingItem(item="price", reason=error.reason)]
-    return StockPrice(price=quoted.price, at=quoted.at), []
-
-
-def read_daily(key: TossKey, stock_code: str) -> tuple[list[TossCandle], list[MissingItem]]:
-    """끝난 일봉. 진행 중인 오늘 봉은 부르기 전 시각으로 가려 뺀다. 못 받으면 빈 목록과 이유."""
-    asked_at: datetime = datetime.now(UTC)
-    try:
-        candles: list[TossCandle] = fetch_daily_candles(key, stock_code)
-    except TossRefused as error:
-        return [], [MissingItem(item="daily", reason=error.reason)]
-    return closed_candles(candles, asked_at), []
-
-
-def read_indicators(
-    candles: list[TossCandle], daily_failed: bool
-) -> tuple[Indicators, list[MissingItem]]:
-    """일봉을 받지 못했으면 지표를 모두 비우고, 그 이유는 일봉 쪽에 이미 있다.
-
-    받았는데 끝난 일봉이 모자라면(새로 상장한 종목 등) 지표마다 too_few_candles 를 적는다.
-    """
-    if daily_failed:
-        return NO_INDICATORS, []
-    values, too_few = compute_indicators(candles)
-    missing: list[MissingItem] = [MissingItem(item=n, reason="too_few_candles") for n in too_few]
-    return Indicators(**asdict(values)), missing
-
-
-def read_flows(stock_code: str) -> tuple[list[DailyFlow], list[MissingItem]]:
-    try:
-        flows: list[Flow] = fetch_flows(stock_code)
-    except NaverRefused as error:
-        return [], [MissingItem(item="flows", reason=error.reason)]
-    return [
-        DailyFlow(date=f.day, foreign_net=f.foreign_net, institution_net=f.institution_net)
-        for f in flows
-    ], []
-
-
-def to_missing(pairs: list[tuple[str, str]]) -> list[MissingItem]:
-    return [MissingItem(item=item, reason=reason) for item, reason in pairs]
+def to_price(price: TossPrice | None) -> StockPrice | None:
+    return None if price is None else StockPrice(price=price.price, at=price.at)
 
 
 def to_daily(candle: TossCandle) -> DailyCandle:
     return DailyCandle(**asdict(candle))
+
+
+def to_flow(flow: Flow) -> DailyFlow:
+    return DailyFlow(
+        date=flow.day, foreign_net=flow.foreign_net, institution_net=flow.institution_net
+    )
+
+
+def to_financials(report: QuarterReport) -> QuarterFinancials:
+    def won(name: str) -> WonAmount:
+        amount: Amount = report.values[name]
+        return WonAmount(standalone=amount.standalone, cumulative=amount.cumulative)
+
+    return QuarterFinancials(
+        quarter=report.quarter,
+        period=report.period,
+        revenue=won("revenue"),
+        operating_income=won("operating_income"),
+        net_income=won("net_income"),
+        receivables=won("receivables"),
+        operating_cash_flow=won("operating_cash_flow"),
+        operating_margin=Ratio(standalone=report.margin[0], cumulative=report.margin[1]),
+    )
+
+
+def to_disclosure(record: DisclosureRecord) -> Disclosure:
+    return Disclosure(**asdict(record))
 
 
 LOGIN_REFUSALS: dict[int | str, dict[str, object]] = {
@@ -185,36 +196,37 @@ def today_in_korea() -> date:
 
 @router.get("/{stock_code}/name", responses=LOGIN_REFUSALS)
 def read_name(stock_code: StockCode, account: LoggedIn) -> StockName:
-    name, missing = read_stock_name(stock_code, today_in_korea())
+    name, missing = stock_dart.read_name(stock_code, today_in_korea())
     return StockName(name=name, missing=to_missing(missing))
 
 
 @router.get("/{stock_code}/price", responses=TOSS_REFUSALS)
 def read_stock_price(stock_code: StockCode, toss: SessionToss) -> StockPriceData:
     price, missing = read_price(toss.key, stock_code)
-    return StockPriceData(price=price, missing=missing)
+    return StockPriceData(price=to_price(price), missing=to_missing(missing))
 
 
 @router.get("/{stock_code}/daily", responses=TOSS_REFUSALS)
 def read_stock_daily(stock_code: StockCode, toss: SessionToss) -> StockDailyData:
-    candles, daily_missing = read_daily(toss.key, stock_code)
-    indicators, indicator_missing = read_indicators(candles, daily_failed=bool(daily_missing))
+    candles, values, missing = read_daily(toss.key, stock_code, datetime.now(UTC))
     return StockDailyData(
         daily=[to_daily(candle) for candle in candles],
-        indicators=indicators,
-        missing=daily_missing + indicator_missing,
+        indicators=Indicators(**asdict(values)),
+        missing=to_missing(missing),
     )
 
 
 @router.get("/{stock_code}/flows", responses=LOGIN_REFUSALS)
 def read_stock_flows(stock_code: StockCode, account: LoggedIn) -> StockFlowData:
     flows, missing = read_flows(stock_code)
-    return StockFlowData(flows=flows, missing=missing)
+    return StockFlowData(flows=[to_flow(flow) for flow in flows], missing=to_missing(missing))
 
 
 @router.get("/{stock_code}/dart", responses=LOGIN_REFUSALS)
 def read_stock_dart(stock_code: StockCode, account: LoggedIn) -> StockDartData:
-    financials, disclosures, missing = read_dart_data(stock_code, today_in_korea())
+    reports, records, missing = stock_dart.read_dart(stock_code, today_in_korea())
     return StockDartData(
-        financials=financials, disclosures=disclosures, missing=to_missing(missing)
+        financials=[to_financials(report) for report in reports],
+        disclosures=[to_disclosure(record) for record in records],
+        missing=to_missing(missing),
     )

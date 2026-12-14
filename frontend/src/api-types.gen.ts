@@ -447,8 +447,7 @@ export interface components {
         };
         /**
          * MissingItem
-         * @description 받지 못한 항목과 이유. 이유는 토스 실패의 이름, too_few_candles(일봉이 모자람),
-         *     DART 의 이유(api/stock_dart.py), 또는 네이버의 이유(collect/naver.py)다.
+         * @description 받지 못한 항목과 이유 (collect/missing.py).
          */
         MissingItem: {
             /** Item */
