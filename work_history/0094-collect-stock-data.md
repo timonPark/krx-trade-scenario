@@ -7,12 +7,13 @@
 | 이슈 카테고리 | REFACTOR |
 | 시작 시간 | 2026-12-14 11:44 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/97 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
+| 2026-12-14 11:58 | after 3. PR 확인 대기 | |
 
 ## 이력
 
@@ -87,3 +88,7 @@ agy 실행 앞뒤의 `git status` 가 같았다. Codex 는 GitHub 연결 실패�
 ### 2026-12-14 11:58 after 1. 테스트·검사 통과
 
 백엔드 pytest 374 passed, ruff check·format, 함수 길이 통과. 화면 npm test 99 passed, lint, build, check:api 통과. api-types 의 차이는 MissingItem 설명 한 줄뿐이다.
+
+### 2026-12-14 11:58 after 2. 커밋 · 푸시 · PR
+
+https://github.com/timonPark/krx-trade-scenario/pull/97
