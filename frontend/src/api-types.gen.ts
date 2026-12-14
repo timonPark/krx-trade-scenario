@@ -183,15 +183,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/stocks/{stock_code}/data": {
+    "/api/stocks/{stock_code}/daily": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Read Stock Data */
-        get: operations["read_stock_data_api_stocks__stock_code__data_get"];
+        /** Read Stock Daily */
+        get: operations["read_stock_daily_api_stocks__stock_code__daily_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stocks/{stock_code}/dart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Stock Dart */
+        get: operations["read_stock_dart_api_stocks__stock_code__dart_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stocks/{stock_code}/flows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Stock Flows */
+        get: operations["read_stock_flows_api_stocks__stock_code__flows_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stocks/{stock_code}/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Name */
+        get: operations["read_name_api_stocks__stock_code__name_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stocks/{stock_code}/price": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Stock Price */
+        get: operations["read_stock_price_api_stocks__stock_code__price_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -254,6 +322,21 @@ export interface components {
             open: number;
             /** Volume */
             volume: number;
+        };
+        /**
+         * DailyFlow
+         * @description 하루의 외국인·기관 순매수. 한국거래소만의 수량(주)이고, 매수 우위면 양수다.
+         */
+        DailyFlow: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Foreign Net */
+            foreign_net: number;
+            /** Institution Net */
+            institution_net: number;
         };
         /** Disclosure */
         Disclosure: {
@@ -365,7 +448,7 @@ export interface components {
         /**
          * MissingItem
          * @description 받지 못한 항목과 이유. 이유는 토스 실패의 이름, too_few_candles(일봉이 모자람),
-         *     또는 DART 의 이유(api/stock_dart.py)다.
+         *     DART 의 이유(api/stock_dart.py), 또는 네이버의 이유(collect/naver.py)다.
          */
         MissingItem: {
             /** Item */
@@ -407,20 +490,39 @@ export interface components {
             /** Reason */
             reason: string;
         };
-        /** StockData */
-        StockData: {
+        /** StockDailyData */
+        StockDailyData: {
             /** Daily */
             daily: components["schemas"]["DailyCandle"][];
+            indicators: components["schemas"]["Indicators"];
+            /** Missing */
+            missing: components["schemas"]["MissingItem"][];
+        };
+        /** StockDartData */
+        StockDartData: {
             /** Disclosures */
             disclosures: components["schemas"]["Disclosure"][];
             /** Financials */
             financials: components["schemas"]["QuarterFinancials"][];
-            indicators: components["schemas"]["Indicators"];
             /** Missing */
             missing: components["schemas"]["MissingItem"][];
-            price: components["schemas"]["StockPrice"] | null;
-            /** Stock Code */
-            stock_code: string;
+        };
+        /** StockFlowData */
+        StockFlowData: {
+            /** Flows */
+            flows: components["schemas"]["DailyFlow"][];
+            /** Missing */
+            missing: components["schemas"]["MissingItem"][];
+        };
+        /**
+         * StockName
+         * @description 종목 이름 (DART 회사 목록의 회사 이름).
+         */
+        StockName: {
+            /** Missing */
+            missing: components["schemas"]["MissingItem"][];
+            /** Name */
+            name: string | null;
         };
         /**
          * StockPrice
@@ -434,6 +536,12 @@ export interface components {
             at: string;
             /** Price */
             price: number;
+        };
+        /** StockPriceData */
+        StockPriceData: {
+            /** Missing */
+            missing: components["schemas"]["MissingItem"][];
+            price: components["schemas"]["StockPrice"] | null;
         };
         /** TelegramSetting */
         TelegramSetting: {
@@ -1099,7 +1207,7 @@ export interface operations {
             };
         };
     };
-    read_stock_data_api_stocks__stock_code__data_get: {
+    read_stock_daily_api_stocks__stock_code__daily_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -1118,7 +1226,220 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["StockData"];
+                    "application/json": components["schemas"]["StockDailyData"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    read_stock_dart_api_stocks__stock_code__dart_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stock_code: string;
+            };
+            cookie?: {
+                krx_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockDartData"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    read_stock_flows_api_stocks__stock_code__flows_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stock_code: string;
+            };
+            cookie?: {
+                krx_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockFlowData"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    read_name_api_stocks__stock_code__name_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stock_code: string;
+            };
+            cookie?: {
+                krx_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockName"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    read_stock_price_api_stocks__stock_code__price_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stock_code: string;
+            };
+            cookie?: {
+                krx_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockPriceData"];
                 };
             };
             /** @description Unauthorized */

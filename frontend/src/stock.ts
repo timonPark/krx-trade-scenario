@@ -1,11 +1,25 @@
-// 전략 화면의 "종목 자료" 칸: 종목코드 하나로 모은 자료. 로그인할 때 풀어 둔 토스 키로 받는다.
+// 전략 화면의 "종목 자료" 칸: 종목코드 하나로 모은 자료. 칸마다 따로 받아 받는 대로 그린다.
+// 토스 칸(현재가, 일봉)은 로그인할 때 풀어 둔 토스 키로 받는다.
 import type { components } from './api-types.gen'
 import { send, type Result } from './api'
 import { FINANCE_LABELS, quarterName } from './financeView'
 
-export type StockData = components['schemas']['StockData']
+type Schemas = components['schemas']
+// 칸 이름 → 그 칸의 응답. 화면은 이 차례(위에서 아래)로 그린다.
+export type PartBodies = {
+  name: Schemas['StockName']
+  price: Schemas['StockPriceData']
+  daily: Schemas['StockDailyData']
+  flows: Schemas['StockFlowData']
+  dart: Schemas['StockDartData']
+}
+export type PartName = keyof PartBodies
+export const PART_NAMES: PartName[] = ['name', 'price', 'daily', 'flows', 'dart']
+// 받은 칸. 없는 칸은 아직 기다리는 중이고, null 은 거절된 칸이다.
+export type StockParts = { [K in PartName]?: PartBodies[K] | null }
 export type MissingItem = components['schemas']['MissingItem']
 export type DailyCandle = components['schemas']['DailyCandle']
+export type DailyFlow = components['schemas']['DailyFlow']
 export type Indicators = components['schemas']['Indicators']
 export type IndicatorRow = { key: keyof Indicators; label: string; format: (value: number) => string }
 
@@ -18,7 +32,7 @@ const INDICATOR_LABELS: Record<keyof Indicators, string> = {
   ma5: '이동평균 5일', ma20: '이동평균 20일', ma60: '이동평균 60일', ma120: '이동평균 120일',
   rsi14: 'RSI 14', atr14: 'ATR 14', avg_trading_value_20: '20일 평균 거래대금',
 }
-const ITEM_NAMES: Record<string, string> = { price: '현재가', daily: '일봉', financials: '재무', disclosures: '공시', ...INDICATOR_LABELS, ...FINANCE_LABELS }
+const ITEM_NAMES: Record<string, string> = { name: '종목 이름', price: '현재가', daily: '일봉', financials: '재무', disclosures: '공시', flows: '수급', ...INDICATOR_LABELS, ...FINANCE_LABELS }
 const MISSING_REASONS: Record<string, string> = {
   unreachable: '토스증권에 연결하지 못했습니다',
   ip_not_allowed: '토스증권이 이 PC 의 IP 를 허용하지 않습니다',
@@ -32,6 +46,10 @@ const MISSING_REASONS: Record<string, string> = {
   no_report: '보고서가 아직 없습니다',
   not_in_report: '보고서에 없습니다',
   no_previous_report: '앞 분기 보고서가 없어 분기 단독값을 구할 수 없습니다',
+  naver_unreachable: '네이버 증권에 연결하지 못했습니다',
+  naver_failed: '네이버 증권이 자료를 주지 않았습니다. 잠시 뒤 다시 해 주세요',
+  naver_changed: '네이버 증권의 응답 모양이 바뀌었습니다',
+  naver_no_data: '네이버 증권에 수급 자료가 없습니다',
 }
 
 export function isStockCode(text: string): boolean {
@@ -72,6 +90,6 @@ export function describeMissing(missing: MissingItem, dailyCount: number): strin
   return `${itemName(missing.item)}: ${missingReason(missing, dailyCount)}`
 }
 
-export function readStockData(stockCode: string): Promise<Result<StockData>> {
-  return send<StockData>('GET', `/api/stocks/${stockCode}/data`, null, STOCK_REFUSALS)
+export function readStockPart<K extends PartName>(stockCode: string, part: K): Promise<Result<PartBodies[K]>> {
+  return send<PartBodies[K]>('GET', `/api/stocks/${stockCode}/${part}`, null, STOCK_REFUSALS)
 }

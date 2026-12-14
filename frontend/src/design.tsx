@@ -34,3 +34,17 @@ export function Notice({ tone, title, lines }: { tone: NoteTone; title: string; 
     </div>
   )
 }
+
+// 진행 막대: 받을 것 total 개 가운데 done 개를 받았다.
+export function ProgressBar({ label, done, total }: { label: string; done: number; total: number }): ReactElement {
+  return (
+    <div className="progress" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}>
+      <div style={{ width: `${(done / total) * 100}%` }} />
+    </div>
+  )
+}
+
+// 아직 오지 않은 칸의 자리. 칸이 와도 아래 칸이 밀리지 않게 미리 자리를 잡는다.
+export function Pending({ label }: { label: string }): ReactElement {
+  return <div className="pending" aria-busy="true">{label}</div>
+}

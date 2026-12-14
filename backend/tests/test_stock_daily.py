@@ -15,12 +15,12 @@ INDICATOR_NAMES: list[str] = [
 
 
 def read_stock(client: TestClient) -> dict[str, object]:
-    response: Response = client.get("/api/stocks/068270/data")
+    response: Response = client.get("/api/stocks/068270/daily")
     assert response.status_code == 200
     return response.json()
 
 
-def test_daily_candles_and_indicators_come_with_the_price(
+def test_daily_candles_and_indicators_come(
     toss_connected: Callable[..., TestClient], fake_toss: FakeToss
 ) -> None:
     data: dict[str, object] = read_stock(toss_connected())
@@ -39,7 +39,6 @@ def test_daily_candles_and_indicators_come_with_the_price(
     assert all(indicators[name] is not None for name in INDICATOR_NAMES)
     assert indicators["ma5"] == round(sum(fake_close(i) for i in range(195, 200)) / 5, 2)
     assert toss_missing(data) == []
-    assert data["price"] is not None
 
 
 def test_todays_unfinished_candle_is_left_out(
@@ -82,7 +81,7 @@ def test_failed_candles_leave_daily_and_indicators_empty_but_keep_the_price(
     assert data["daily"] == []
     assert data["indicators"] == dict.fromkeys(INDICATOR_NAMES)
     assert toss_missing(data) == [{"item": "daily", "reason": "unreachable"}]
-    assert data["price"] is not None
+    assert client.get("/api/stocks/068270/price").json()["price"] is not None
 
 
 def test_only_read_paths_are_called(

@@ -20,6 +20,7 @@ from krx_trade_scenario.collect.dart import forget_corp_codes
 from krx_trade_scenario.config import REPO_ROOT, Settings, get_settings
 from krx_trade_scenario.db import get_engine, open_db_session
 from tests.fake_dart import FAKE_DART_KEY, FakeDart
+from tests.fake_naver import FakeNaver
 from tests.fake_server import FakeServer, closed_port_url, start_fake_server
 from tests.fake_telegram import FakeTelegram
 from tests.fake_toss import FAKE_CLIENT_ID, FAKE_CLIENT_SECRET, PUBLIC_IP_PATH, FakeToss
@@ -60,11 +61,13 @@ def isolate_settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setenv("KRX_SESSION_SECRET", TEST_SESSION_SECRET)
     monkeypatch.setenv("KRX_TELEGRAM_KEY", TEST_TELEGRAM_KEY)
     monkeypatch.setenv("KRX_DATABASE_URL", build_test_database_url())
-    # 가짜 서버를 띄우지 않은 테스트가 실제 텔레그램, 토스, 공인 IP 서비스, DART 에 닿지 않게 한다.
+    # 가짜 서버를 띄우지 않은 테스트가 실제 바깥 서비스(텔레그램, 토스, 공인 IP, DART, 네이버)에
+    # 닿지 않게 한다.
     monkeypatch.setenv("KRX_TELEGRAM_BASE_URL", closed_port_url())
     monkeypatch.setenv("KRX_TOSS_BASE_URL", closed_port_url())
     monkeypatch.setenv("KRX_PUBLIC_IP_URL", closed_port_url())
     monkeypatch.setenv("KRX_DART_BASE_URL", closed_port_url())
+    monkeypatch.setenv("KRX_NAVER_BASE_URL", closed_port_url())
     monkeypatch.delenv("KRX_DART_KEY", raising=False)
     clear_cached_settings()
     yield
@@ -224,6 +227,17 @@ def fake_dart(use_settings: UseSettings) -> Iterator[FakeDart]:
     server.close()
 
 
+@pytest.fixture
+def fake_naver(use_settings: UseSettings) -> Iterator[FakeNaver]:
+    """가짜 네이버 증권 서버를 띄우고 앱이 그곳을 부르게 한다."""
+    fake: FakeNaver = FakeNaver()
+    server: FakeServer = start_fake_server(fake.reply)
+    fake.base_url = server.base_url
+    use_settings(KRX_NAVER_BASE_URL=server.base_url)
+    yield fake
+    server.close()
+
+
 def find_account(db: Session, login_id: str) -> AccountRow:
     """저장소의 최신 값을 읽는다 (expire_all).
 
@@ -269,13 +283,14 @@ def toss_connected(
     return connect
 
 
-DART_ITEMS: tuple[str, ...] = ("financials", "disclosures")
+# 토스가 아닌 항목: DART 의 재무·공시와 네이버의 수급.
+OTHER_ITEMS: tuple[str, ...] = ("financials", "disclosures", "flows")
 
 
 def toss_missing(data: dict[str, object]) -> list[object]:
     """종목 자료의 missing 가운데 토스 항목만.
 
-    토스만 보는 테스트는 DART 키가 없어 생기는 줄을 뺀다.
+    토스만 보는 테스트는 DART 키가 없거나 네이버에 닿지 못해 생기는 줄을 뺀다.
     """
     items: list[dict[str, str]] = data["missing"]  # type: ignore[assignment]
-    return [item for item in items if not item["item"].startswith(DART_ITEMS)]
+    return [item for item in items if not item["item"].startswith(OTHER_ITEMS)]

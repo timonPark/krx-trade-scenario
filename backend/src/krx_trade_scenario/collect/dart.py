@@ -11,6 +11,7 @@ import io
 import re
 import threading
 import zipfile
+from dataclasses import dataclass
 from datetime import date
 from typing import Literal
 from urllib.parse import urlencode
@@ -95,19 +96,28 @@ def status_in_xml(content: bytes) -> str:
     return found.group(1).decode() if found else ""
 
 
-def read_corp_codes(content: bytes) -> dict[str, str]:
-    """CORPCODE.xml 의 상장사만: 종목코드 → 고유번호."""
+@dataclass(frozen=True)
+class Corp:
+    """DART 회사 목록의 한 회사: 고유번호와 회사 이름."""
+
+    code: str
+    name: str
+
+
+def read_corp_codes(content: bytes) -> dict[str, Corp]:
+    """CORPCODE.xml 의 상장사만: 종목코드 → 회사."""
     with zipfile.ZipFile(io.BytesIO(content)) as archive:
         root: ElementTree.Element = ElementTree.fromstring(archive.read(archive.namelist()[0]))
-    codes: dict[str, str] = {}
+    corps: dict[str, Corp] = {}
     for item in root.iter("list"):
         stock: str = (item.findtext("stock_code") or "").strip()
         if stock:
-            codes[stock] = (item.findtext("corp_code") or "").strip()
-    return codes
+            code: str = (item.findtext("corp_code") or "").strip()
+            corps[stock] = Corp(code=code, name=(item.findtext("corp_name") or "").strip())
+    return corps
 
 
-def download_corp_codes() -> dict[str, str]:
+def download_corp_codes() -> dict[str, Corp]:
     content: bytes = request_dart("corpCode.xml", {}).content
     try:
         return read_corp_codes(content)
@@ -116,13 +126,13 @@ def download_corp_codes() -> dict[str, str]:
 
 
 # 고유번호 목록(약 3.6MB)은 받은 날과 함께 메모리에 두고 하루 한 번 새로 받는다.
-_corp_codes: dict[str, str] = {}
+_corp_codes: dict[str, Corp] = {}
 _corp_codes_day: date | None = None
 _corp_codes_lock: threading.Lock = threading.Lock()
 
 
-def corp_code_of(stock_code: str, today: date) -> str | None:
-    """종목코드의 DART 고유번호. DART 에 없는 종목이면 None."""
+def corp_of(stock_code: str, today: date) -> Corp | None:
+    """종목코드의 DART 회사(고유번호와 이름). DART 에 없는 종목이면 None."""
     global _corp_codes, _corp_codes_day
     with _corp_codes_lock:
         if _corp_codes_day != today:

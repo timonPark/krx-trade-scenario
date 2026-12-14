@@ -71,6 +71,10 @@ td:first-child { white-space: nowrap; }
 .stat .k { font-size: 12px; color: var(--muted); font-weight: 700; }
 .stat .v { font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; margin-top: 2px; }
 h2.section { margin: 18px 0 8px; }
+.progress { height: 6px; margin-top: 12px; background: var(--line); border-radius: 3px; overflow: hidden; }
+.progress > div { height: 100%; background: var(--brand); transition: width .2s; }
+.pending { margin-top: 14px; padding: 14px; border-radius: 10px; background: var(--bg); color: var(--muted); font-size: 13px; }
+.stock-title { margin: 16px 0 0; }
 .note ul { margin: 6px 0 0 18px; }
 
 /* AI 결과 화면(A2UI)의 기본 배치 컴포넌트 색·글자·간격을 이 시안에 맞춘다 (docs/a2ui.md). 기본값은 :where() 라 여기서 덮인다.

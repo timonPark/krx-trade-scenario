@@ -16,15 +16,19 @@ REAL_TELEGRAM_BASE_URL: str = "https://api.telegram.org"
 REAL_TOSS_BASE_URL: str = "https://openapi.tossinvest.com"
 REAL_PUBLIC_IP_URL: str = "https://api.ipify.org"
 REAL_DART_BASE_URL: str = "https://opendart.fss.or.kr"
+REAL_NAVER_BASE_URL: str = "https://m.stock.naver.com"
 # 바깥 서비스 주소 설정과, 비워 두었을 때 쓰는 실제 주소.
 REAL_SERVICE_URLS: dict[str, str] = {
     "telegram_base_url": REAL_TELEGRAM_BASE_URL,
     "toss_base_url": REAL_TOSS_BASE_URL,
     "public_ip_url": REAL_PUBLIC_IP_URL,
     "dart_base_url": REAL_DART_BASE_URL,
+    "naver_base_url": REAL_NAVER_BASE_URL,
 }
 # 뒤에 경로를 붙이는 바탕 주소. 끝의 `/` 를 뗀다. 그대로 부르는 주소(공인 IP)는 떼지 않는다.
-BASE_URL_FIELDS: frozenset[str] = frozenset({"telegram_base_url", "toss_base_url", "dart_base_url"})
+BASE_URL_FIELDS: frozenset[str] = frozenset(
+    {"telegram_base_url", "toss_base_url", "dart_base_url", "naver_base_url"}
+)
 
 
 class Settings(BaseSettings):
@@ -58,6 +62,8 @@ class Settings(BaseSettings):
     dart_key: str | None = None
     # DART Open API 의 주소. 테스트는 가짜 서버를 가리킨다.
     dart_base_url: str = REAL_DART_BASE_URL
+    # 네이버 증권(수급)의 주소 (docs/naver-api.md). 테스트는 가짜 서버를 가리킨다.
+    naver_base_url: str = REAL_NAVER_BASE_URL
 
     @field_validator("tls_cert_file", "tls_key_file", mode="before")
     @classmethod

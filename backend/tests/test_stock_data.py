@@ -33,7 +33,7 @@ MINA_SECRET: str = "mina-client-secret-0123"
 
 
 def read_stock(client: TestClient, stock_code: str = "068270") -> Response:
-    return client.get(f"/api/stocks/{stock_code}/data")
+    return client.get(f"/api/stocks/{stock_code}/price")
 
 
 def log_in(login_id: str = "jiho", password: str = TEST_PASSWORD) -> TestClient:
@@ -56,7 +56,6 @@ def test_price_comes_without_password_after_logging_in(
     response: Response = read_stock(log_in())
 
     assert response.status_code == 200
-    assert response.json()["stock_code"] == "068270"
     assert response.json()["price"] == {"price": 100000, "at": "2026-12-11T10:15:00+09:00"}
     assert toss_missing(response.json()) == []
 
