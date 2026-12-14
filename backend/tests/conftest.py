@@ -17,7 +17,7 @@ from krx_trade_scenario.accounts.session_toss import forget_all_session_toss
 from krx_trade_scenario.api.app import create_app
 from krx_trade_scenario.broker.toss import forget_toss_tokens
 from krx_trade_scenario.collect.dart import forget_corp_codes
-from krx_trade_scenario.config import REPO_ROOT, Settings, get_settings
+from krx_trade_scenario.config import REAL_SERVICE_URLS, REPO_ROOT, Settings, get_settings
 from krx_trade_scenario.db import get_engine, open_db_session
 from tests.fake_dart import FAKE_DART_KEY, FakeDart
 from tests.fake_naver import FakeNaver
@@ -61,13 +61,10 @@ def isolate_settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setenv("KRX_SESSION_SECRET", TEST_SESSION_SECRET)
     monkeypatch.setenv("KRX_TELEGRAM_KEY", TEST_TELEGRAM_KEY)
     monkeypatch.setenv("KRX_DATABASE_URL", build_test_database_url())
-    # 가짜 서버를 띄우지 않은 테스트가 실제 바깥 서비스(텔레그램, 토스, 공인 IP, DART, 네이버)에
-    # 닿지 않게 한다.
-    monkeypatch.setenv("KRX_TELEGRAM_BASE_URL", closed_port_url())
-    monkeypatch.setenv("KRX_TOSS_BASE_URL", closed_port_url())
-    monkeypatch.setenv("KRX_PUBLIC_IP_URL", closed_port_url())
-    monkeypatch.setenv("KRX_DART_BASE_URL", closed_port_url())
-    monkeypatch.setenv("KRX_NAVER_BASE_URL", closed_port_url())
+    # 가짜 서버를 띄우지 않은 테스트가 실제 바깥 서비스에 닿지 않게 한다.
+    # 서비스 목록은 설정(REAL_SERVICE_URLS)에만 있다.
+    for field in REAL_SERVICE_URLS:
+        monkeypatch.setenv(f"KRX_{field.upper()}", closed_port_url())
     monkeypatch.delenv("KRX_DART_KEY", raising=False)
     clear_cached_settings()
     yield
