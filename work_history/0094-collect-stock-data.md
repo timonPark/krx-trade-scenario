@@ -6,7 +6,7 @@
 | 브랜치 | issue/94-collect-stock-data |
 | 이슈 카테고리 | REFACTOR |
 | 시작 시간 | 2026-12-14 11:44 |
-| 완료 시간 | |
+| 완료 시간 | 2026-12-14 12:02 |
 | PR | https://github.com/timonPark/krx-trade-scenario/pull/97 |
 
 ## 중단
@@ -96,3 +96,15 @@ https://github.com/timonPark/krx-trade-scenario/pull/97
 ### 2026-12-14 12:01 after 3. PR 확인
 
 사용자 확인: "네 머지해주세요". api-types 설명 한 줄의 예외를 알린 뒤 받았다. 추가 의견 없음.
+
+### 2026-12-14 12:02 after 4. 머지
+
+PR #97 을 squash 로 머지했다.
+
+### 2026-12-14 12:02 after 5. 회고
+
+없음. 완료 기준 'api-types 차이 없음'은 등록할 때 내가 쓴 기준이 docstring 이 OpenAPI 설명에 들어가는 것을 놓친 것이다. 이번 한 번의 쓰기 실수이고, 되풀이를 막을 문서·도구의 고칠 점은 찾지 못했다.
+
+### 2026-12-14 12:02 after 6. 최종 기록
+
+종목 자료를 collect 의 다섯 함수로 받는다. 화면과 응답은 같다. 사용자가 PR 을 확인했다.
