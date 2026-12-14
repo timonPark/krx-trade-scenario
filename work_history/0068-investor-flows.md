@@ -7,12 +7,13 @@
 | 이슈 카테고리 | FEAT |
 | 시작 시간 | 2026-12-14 08:26 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/90 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
+| 2026-12-14 09:12 | after 3. PR 확인 대기 | |
 
 ## 이력
 
@@ -127,3 +128,7 @@ agy 실행 앞뒤의 `git status` 가 같았다. Codex 는 GitHub 연결 실패�
 ### 2026-12-14 09:11 FEAT 2. 테스트·검사 통과 (의견 반영 뒤)
 
 백엔드 pytest 356 passed, ruff check·format, 함수 길이 통과. 화면 npm test 99 passed, build, check:api 통과. lint 가 둘을 잡아 고쳤다: 테스트의 Promise 콜백 반환 타입, `useStockForm` 22줄 (제출 앞의 불필요한 `setShown(null)` 을 빼고 `isReceiving` 으로 나눔). 고친 뒤 lint 통과, 화면 테스트 99 passed.
+
+### 2026-12-14 09:12 after 2. 커밋 · 푸시 · PR
+
+https://github.com/timonPark/krx-trade-scenario/pull/90
