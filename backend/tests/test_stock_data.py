@@ -18,7 +18,7 @@ from krx_trade_scenario.accounts.session_toss import (
 from krx_trade_scenario.accounts.sessions import session_key
 from krx_trade_scenario.accounts.toss_key import UnlockedToss
 from krx_trade_scenario.api.auth import SESSION_COOKIE
-from tests.conftest import TEST_PASSWORD, find_account, new_client, toss_missing
+from tests.conftest import TEST_PASSWORD, find_account, new_client
 from tests.fake_toss import (
     FAKE_ACCESS_TOKEN,
     FAKE_CLIENT_ID,
@@ -57,7 +57,7 @@ def test_price_comes_without_password_after_logging_in(
 
     assert response.status_code == 200
     assert response.json()["price"] == {"price": 100000, "at": "2026-12-11T10:15:00+09:00"}
-    assert toss_missing(response.json()) == []
+    assert response.json()["missing"] == []
 
 
 def test_saving_the_key_lets_the_same_session_read_prices(
@@ -189,7 +189,7 @@ def test_failed_price_is_listed_as_missing_not_zero(
 
     assert response.status_code == 200
     assert response.json()["price"] is None
-    assert toss_missing(response.json()) == [{"item": "price", "reason": reason}]
+    assert response.json()["missing"] == [{"item": "price", "reason": reason}]
 
 
 def test_unreachable_toss_is_listed_as_missing(
@@ -200,7 +200,7 @@ def test_unreachable_toss_is_listed_as_missing(
 
     response: Response = read_stock(client)
 
-    assert {"item": "price", "reason": "unreachable"} in toss_missing(response.json())
+    assert response.json()["missing"] == [{"item": "price", "reason": "unreachable"}]
 
 
 @pytest.mark.parametrize("stock_code", ["06827", "abcdef", "0682700"])
@@ -333,7 +333,7 @@ def test_refused_key_is_listed_as_invalid_key(
 
     response: Response = read_stock(client)
 
-    assert {"item": "price", "reason": "invalid_key"} in toss_missing(response.json())
+    assert response.json()["missing"] == [{"item": "price", "reason": "invalid_key"}]
 
 
 def test_token_is_renewed_only_once_per_request(
@@ -346,7 +346,7 @@ def test_token_is_renewed_only_once_per_request(
 
     response: Response = read_stock(client)
 
-    assert toss_missing(response.json()) == [{"item": "price", "reason": "unreachable"}]
+    assert response.json()["missing"] == [{"item": "price", "reason": "unreachable"}]
     assert fake_toss.token_count() == tokens_before + 1
 
 
@@ -364,4 +364,4 @@ def test_unreadable_price_is_listed_as_missing(
 
     response: Response = read_stock(client)
 
-    assert toss_missing(response.json()) == [{"item": "price", "reason": "unreachable"}]
+    assert response.json()["missing"] == [{"item": "price", "reason": "unreachable"}]
