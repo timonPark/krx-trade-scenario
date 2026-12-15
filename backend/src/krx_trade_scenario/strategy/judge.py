@@ -11,6 +11,7 @@ from typing import Literal
 
 from krx_trade_scenario.strategy.conditions import JudgingData, Verdict, judge_condition
 from krx_trade_scenario.strategy.model import (
+    Action,
     BuyUpTo,
     Notify,
     RaiseStop,
@@ -89,11 +90,20 @@ def combined_verdict(rule: Rule, data: JudgingData) -> Verdict:
     return unknown[0] if unknown else Verdict("met")
 
 
+SELL_ROLES: frozenset[str] = frozenset({"stop_loss", "target", "final_target"})
+
+
 @dataclass
-class Tally:
-    """한 확인 안에서 쌓아 가는 결과. 매도는 남은 보유에서 뺀다."""
+class PendingCheck:
+    """한 확인 안에서 쌓아 가는 결과.
+
+    매도는 남은 보유에서 빼고, 매수는 이번 확인에서 정한 매수액을 누적 매수액에 더해 계산한다.
+    sell_met 은 매도·손절 규칙이 충족했는지다 (주문이 0주라 생기지 않았어도).
+    """
 
     remaining: int
+    planned_buy: int = 0
+    sell_met: bool = False
     outcomes: list[RuleOutcome] = field(default_factory=list)
     buys: list[Order] = field(default_factory=list)
     sells: list[Order] = field(default_factory=list)
@@ -103,71 +113,105 @@ class Tally:
 
 
 def buy_order(
-    rule: Rule, action: BuyUpTo, data: JudgingData, progress: Progress, budget: int
+    rule: Rule, action: BuyUpTo, data: JudgingData, bought: int, committed_amount: int
 ) -> Order | str:
-    """(투입 금액 × 누적 비중 − 누적 매수액) ÷ 현재가, 소수점 아래 버림. 못 내면 이유."""
+    """(투입 금액 × 누적 비중 − 누적 매수액) ÷ 현재가, 소수점 아래 버림. 못 내면 이유.
+
+    bought 는 진행 상태의 누적 매수액에 이번 확인에서 이미 정한 매수액을 더한 값이다.
+    """
     if data.price is None:
         return "no_price"
-    shares: int = math.floor((Fraction(budget) * action.weight - progress.bought) / data.price)
+    gap: Fraction = Fraction(committed_amount) * action.weight - bought
+    shares: int = math.floor(gap / data.price)
     if shares <= 0:
         return "zero_shares"
     return Order(rule.name, "buy", shares, "limit", data.price)
 
 
-def sell_quantity(action: SellAdded | SellPart | SellAll, tally: Tally, progress: Progress) -> int:
+def sell_quantity(
+    action: SellAdded | SellPart | SellAll, pending: PendingCheck, progress: Progress
+) -> int:
+    """증액분, 남은 보유의 X%(버림), 남은 보유 전부. 이번 확인에서 앞서 판 수량은 뺀 보유다."""
     if isinstance(action, SellAdded):
-        return min(progress.added, tally.remaining)
+        return min(progress.added, pending.remaining)
     if isinstance(action, SellPart):
-        return tally.remaining * action.percent // 100
-    return tally.remaining
+        return pending.remaining * action.percent // 100
+    return pending.remaining
 
 
 def sell_order(
-    rule: Rule, action: SellAdded | SellPart | SellAll, tally: Tally, progress: Progress
+    rule: Rule, action: SellAdded | SellPart | SellAll, pending: PendingCheck, progress: Progress
 ) -> Order | str:
     """남은 보유에서 판다. 손절(가격 없는 전량 매도)은 시장가."""
-    if tally.remaining <= 0:
+    if pending.remaining <= 0:
         return "nothing_held"
-    shares: int = sell_quantity(action, tally, progress)
+    shares: int = sell_quantity(action, pending, progress)
     if shares <= 0:
         return "zero_shares"
     kind: Literal["limit", "market"] = "market" if action.price is None else "limit"
     return Order(rule.name, "sell", shares, kind, action.price)
 
 
-def act_without_order(action: object, progress: Progress, tally: Tally) -> str | None:
-    """손절선 변경(올리기만), 전략 중단, 알림."""
+def record_non_order_action(
+    action: RaiseStop | StopStrategy | Notify, progress: Progress, pending: PendingCheck
+) -> str | None:
+    """손절선 변경(지금 값과 이번 확인에서 이미 올린 값보다 높을 때만), 전략 중단, 알림."""
     if isinstance(action, RaiseStop):
-        if action.price <= progress.stop_price:
+        highest: int = max(progress.stop_price, pending.new_stop_price or 0)
+        if action.price <= highest:
             return "not_higher"
-        tally.new_stop_price = action.price
+        pending.new_stop_price = action.price
     elif isinstance(action, StopStrategy):
-        tally.stop_reason = action.reason
-    elif isinstance(action, Notify):
-        tally.notices.append(action.message)
+        pending.stop_reason = action.reason
+    else:
+        pending.notices.append(action.message)
     return None
 
 
-def act(rule: Rule, data: JudgingData, progress: Progress, budget: int, tally: Tally) -> str | None:
-    """충족한 규칙의 행동을 쌓는다. 하지 못했으면 그 이유."""
-    action: object = rule.action
-    if isinstance(action, BuyUpTo):
-        made: Order | str = buy_order(rule, action, data, progress, budget)
-        target: list[Order] = tally.buys
-    elif isinstance(action, SellAdded | SellPart | SellAll):
-        made = sell_order(rule, action, tally, progress)
-        target = tally.sells
-    else:
-        return act_without_order(action, progress, tally)
+def record_buy(
+    rule: Rule,
+    action: BuyUpTo,
+    data: JudgingData,
+    progress: Progress,
+    committed_amount: int,
+    pending: PendingCheck,
+) -> str | None:
+    bought: int = progress.bought + pending.planned_buy
+    made: Order | str = buy_order(rule, action, data, bought, committed_amount)
     if isinstance(made, str):
         return made
-    target.append(made)
-    tally.remaining -= made.quantity if made.side == "sell" else 0
+    pending.buys.append(made)
+    pending.planned_buy += made.quantity * (made.price or 0)
     return None
+
+
+def record_sell(
+    rule: Rule, action: SellAdded | SellPart | SellAll, progress: Progress, pending: PendingCheck
+) -> str | None:
+    made: Order | str = sell_order(rule, action, pending, progress)
+    if isinstance(made, str):
+        return made
+    pending.sells.append(made)
+    pending.remaining -= made.quantity
+    return None
+
+
+def apply_action(
+    rule: Rule, data: JudgingData, progress: Progress, committed_amount: int, pending: PendingCheck
+) -> str | None:
+    """충족한 규칙의 행동을 쌓는다. 하지 못했으면 그 이유."""
+    action: Action = rule.action
+    if rule.role in SELL_ROLES:
+        pending.sell_met = True
+    if isinstance(action, BuyUpTo):
+        return record_buy(rule, action, data, progress, committed_amount, pending)
+    if isinstance(action, SellAdded | SellPart | SellAll):
+        return record_sell(rule, action, progress, pending)
+    return record_non_order_action(action, progress, pending)
 
 
 def outcome_for(
-    rule: Rule, data: JudgingData, progress: Progress, budget: int, tally: Tally
+    rule: Rule, data: JudgingData, progress: Progress, committed_amount: int, pending: PendingCheck
 ) -> RuleOutcome:
     reason: str | None = skip_reason(rule, data, progress)
     if reason is not None:
@@ -175,28 +219,34 @@ def outcome_for(
     verdict: Verdict = combined_verdict(rule, data)
     if verdict.outcome != "met":
         return RuleOutcome(rule.name, verdict)
-    return RuleOutcome(rule.name, verdict, act(rule, data, progress, budget, tally))
+    note: str | None = apply_action(rule, data, progress, committed_amount, pending)
+    return RuleOutcome(rule.name, verdict, note)
 
 
-def finish(strategy: Strategy, tally: Tally) -> CheckResult:
-    """규칙 차례로 되돌리고, 매도가 있으면 매수는 내지 않는다 (같은 확인에서 매도 우선)."""
+def build_check_result(strategy: Strategy, pending: PendingCheck) -> CheckResult:
+    """규칙 차례로 되돌린다. 매도·손절이 충족했거나 전략을 중단하면 매수는 내지 않는다."""
     place: dict[str, int] = {r.name: i for i, r in enumerate(strategy.rules)}
-    outcomes: list[RuleOutcome] = sorted(tally.outcomes, key=lambda o: place[o.name])
-    held_back: set[str] = {o.rule for o in tally.buys} if tally.sells else set()
-    outcomes = [replace(o, note="sell_first") if o.name in held_back else o for o in outcomes]
-    orders: list[Order] = sorted(tally.sells or tally.buys, key=lambda o: place[o.rule])
-    return CheckResult(outcomes, orders, tally.new_stop_price, tally.stop_reason, tally.notices)
+    outcomes: list[RuleOutcome] = sorted(pending.outcomes, key=lambda o: place[o.name])
+    hold: bool = pending.sell_met or pending.stop_reason is not None
+    note: str = "sell_first" if pending.sell_met else "strategy_stops"
+    held_back: set[str] = {o.rule for o in pending.buys} if hold else set()
+    outcomes = [replace(o, note=note) if o.name in held_back else o for o in outcomes]
+    orders: list[Order] = pending.sells + ([] if hold else pending.buys)
+    orders.sort(key=lambda o: place[o.rule])
+    return CheckResult(
+        outcomes, orders, pending.new_stop_price, pending.stop_reason, pending.notices
+    )
 
 
 def judge_rules(
-    strategy: Strategy, data: JudgingData, progress: Progress, budget: int
+    strategy: Strategy, data: JudgingData, progress: Progress, committed_amount: int
 ) -> CheckResult:
     """이번 확인의 결과. 손절 규칙을 먼저 판정해, 손절이 나가면 다른 매도는 남은 보유가 없다.
 
     실행된 규칙과 지금 손절 가격은 진행 상태의 값으로 판정한다 (판정 자료의 같은 칸을 덮는다).
     """
     data = replace(data, executed=progress.executed, stop_price=progress.stop_price)
-    tally: Tally = Tally(remaining=progress.holding)
+    pending: PendingCheck = PendingCheck(remaining=progress.holding)
     for rule in sorted(strategy.rules, key=lambda r: r.role != "stop_loss"):
-        tally.outcomes.append(outcome_for(rule, data, progress, budget, tally))
-    return finish(strategy, tally)
+        pending.outcomes.append(outcome_for(rule, data, progress, committed_amount, pending))
+    return build_check_result(strategy, pending)
