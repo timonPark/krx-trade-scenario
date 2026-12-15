@@ -88,3 +88,7 @@
 ### 2026-12-15 13:34 after 2. 커밋 · 푸시 · PR
 
 PR https://github.com/timonPark/krx-trade-scenario/pull/111
+
+### 2026-12-15 13:50 after 3. PR 확인 (사용자 확인 중 고침)
+
+사용자가 테스트 이름 목록을 돌려 28 passed 를 확인했다. 그 목록에서 `test_entry_buys_a_third_of_the_budget` 의 "budget"(GLOSSARY _Avoid_ "예산")이 남아 있는 것을 봐 `..._committed_amount` 로 고쳤다. 28 passed.

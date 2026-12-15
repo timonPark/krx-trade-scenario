@@ -57,7 +57,7 @@ def outcome_of(result: CheckResult, name: str) -> str:
     return next(r.note or r.verdict.outcome for r in result.rules if r.name == name)
 
 
-def test_entry_buys_a_third_of_the_budget() -> None:
+def test_entry_buys_a_third_of_the_committed_amount() -> None:
     """1,000,000원 ÷ 206,000원 = 4.85 → 4주."""
     result: CheckResult = check(at("intraday", price=206_000))
     assert result.orders == [Order(ENTRY, "buy", 4, "limit", 206_000)]
