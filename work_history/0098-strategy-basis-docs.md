@@ -4,10 +4,10 @@
 |---|---|
 | 이슈 | https://github.com/timonPark/krx-trade-scenario/issues/98 |
 | 브랜치 | issue/98-strategy-basis-docs |
-| 이슈 카테고리 |  |
+| 이슈 카테고리 | DOCS |
 | 시작 시간 | 2026-12-15 11:18 |
-| 완료 시간 |  |
-| PR |  |
+| 완료 시간 | |
+| PR | |
 
 ## 중단
 
@@ -36,3 +36,22 @@
 
 - backend: `uv run pytest` → 374 passed, `ruff check` → All checks passed!, `ruff format --check` → 81 files already formatted, `check_function_length.py` → 통과.
 - frontend: `npm test` → 99 passed, `npm run lint` → 통과, `npm run build` → built, `npm run check:api` → api-types.gen.ts 가 지금의 백엔드와 같다.
+
+### 2026-12-15 11:25 before 6~9. 브레인스토밍 · 카테고리 · 과거 기록 · 플랜 (늦게 적음)
+
+이 항목은 11:20 무렵 끝낸 단계를 늦게 적은 것이다. 기록 파일을 손으로 만들 때 머리말의 빈 칸을 공백 두 칸(`|  |`)으로 써서 `work_history.py set` 이 "이미 채워짐"으로 실패했고, 그 뒤에 이어 붙인 이 항목도 함께 빠졌다. 빈 칸 세 개(이슈 카테고리, 완료 시간, PR)의 공백만 양식대로 한 칸으로 바로잡은 뒤(sed, 내용은 바꾸지 않음) `set` 으로 카테고리를 채우고 이 항목을 붙였다.
+
+- 되짚기: 사용자가 정한 기본 안 2판(숫자는 공식이 정함, 계획 손실 3%, 검증 전 실제 주문 금지)을 문서의 진실로 만들고, "AI 가 전략을 쓴다"로 적힌 곳과 기간 규칙을 고친다. M3 코드보다 먼저 한다. 여쭐 것 없음 (사용자가 "이것부터 수정하고 오세요"로 목록 전체를 정함).
+- 정한 것 (구현 쪽, Claude):
+  - 과거 자료 검증은 새 마일스톤 `M3.5 과거 자료 검증` 으로 둔다. M4~M8 의 이름을 바꾸지 않으려고 3 과 4 사이의 번호를 썼다.
+  - M7 실제 주문의 관문에 "M3.5 검증 통과"를 더한다 (사용자가 정한 "검증 전 실제 주문에 쓰지 않음"을 워크플로우가 지키게). CLAUDE.md 의 마일스톤 줄도 같이 고친다.
+  - workflow.md 전이 13행의 근거는 사용자가 정한 기본 안에서 나왔으므로 "원칙"으로 둔다.
+  - 프로토타입 HTML 은 고치지 않는다 (CLAUDE.md: 모형이 단순화한 곳은 문서를 따른다).
+  - 에픽 #12 에는 고친 날과 이유를 머리말 아래에 적고, #13·#14 는 해당 줄에 날짜를 붙인다.
+- 카테고리: DOCS (코드 변경 없음).
+- 과거 기록: 이 내용과 겹치는 기록 없음.
+- 플랜:
+  1. REQUIREMENTS 2·3·4·6·7장 → 확인: "AI 가 전략/숫자" 문장 grep 0건
+  2. TRD 1·3·5·11·12장, workflow.md, GLOSSARY, README, 워크플로우 README, CLAUDE.md → 확인: 같은 grep, 마일스톤 표 아홉 줄
+  3. 마일스톤 M3.5 만들기, M3·M4·M7 설명 고치기 → 확인: gh api 목록
+  4. 에픽 #11(M3 고친 초안), #12, #13, #14 본문 → 확인: gh issue edit 결과
