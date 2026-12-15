@@ -7,12 +7,13 @@
 | 이슈 카테고리 | DOCS |
 | 시작 시간 | 2026-12-15 11:18 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/99 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
+| 2026-12-15 11:25 | after 3. PR 확인 대기 | |
 
 ## 이력
 
@@ -55,3 +56,7 @@
   2. TRD 1·3·5·11·12장, workflow.md, GLOSSARY, README, 워크플로우 README, CLAUDE.md → 확인: 같은 grep, 마일스톤 표 아홉 줄
   3. 마일스톤 M3.5 만들기, M3·M4·M7 설명 고치기 → 확인: gh api 목록
   4. 에픽 #11(M3 고친 초안), #12, #13, #14 본문 → 확인: gh issue edit 결과
+
+### 2026-12-15 11:25 after 2. 커밋 · 푸시 · PR
+
+커밋 803054e(문서), b30df94(기록 바로잡기). PR https://github.com/timonPark/krx-trade-scenario/pull/99
