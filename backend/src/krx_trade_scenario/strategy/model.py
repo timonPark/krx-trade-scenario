@@ -144,7 +144,7 @@ class DaysSinceApproval(Frozen):
 
 
 class DaysSinceRule(Frozen):
-    """규칙 rule 이 실행된 날을 1일째로 days 거래일째."""
+    """규칙 rule 이 실행된 뒤 days 거래일이 지남 (실행일 다음 날부터 오늘까지 센 거래일 ≥ days)."""
 
     kind: Literal["days_since_rule"] = "days_since_rule"
     rule: str
