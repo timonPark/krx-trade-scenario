@@ -8,7 +8,7 @@
 from fractions import Fraction
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 # 판정 시점: 장중(1분마다 현재가), 장 마감(15:19 현재가를 그날 종가로),
 # 장 시작(그날 처음 확인할 때), 하루 한 번.
@@ -53,6 +53,12 @@ class PriceRange(Frozen):
     kind: Literal["price_range"] = "price_range"
     low: Positive
     high: Positive
+
+    @model_validator(mode="after")
+    def low_not_above_high(self) -> "PriceRange":
+        if self.low > self.high:
+            raise ValueError(f"가격 범위가 뒤집혔다: {self.low}~{self.high}")
+        return self
 
 
 class Price(Frozen):

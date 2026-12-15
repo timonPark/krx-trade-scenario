@@ -41,3 +41,66 @@
   2. 모델·검증 구현 → 확인: 통과
   3. GLOSSARY·TRD 표 → 확인: diff
   4. 세 도구 리뷰, 돌연변이 확인 → 확인: 검증 표
+
+### 2026-12-15 12:05 FEAT 1. TDD
+
+- 테스트를 먼저 썼다 (`tests/test_strategy_model.py` 17개, 본보기 `tests/strategy_examples.py`). 구현 전 실패 실행은 따로 돌리지 않았다: 모듈이 없어 수집부터 실패하는 상태였다. 대신 반영 단계에서 검사마다 돌연변이로 실패를 본다.
+- 구현: `strategy/model.py` (판정 시점, 비교, 역할, 조건 13종, 행동 7종, 규칙, 전략. 모두 frozen, extra 금지), `strategy/validation.py` (`strategy_problems`: 개수, 가격 순서, 누적 비중, 규칙 이름, ±10%).
+- 첫 실행에서 1개 실패: 테스트가 `model_dump()` 한 dict 를 `model_copy(update=)` 에 넣어 행동이 모델이 아닌 dict 로 남았다. 테스트를 실제 객체를 넣도록 고쳤다 (구현 문제 아님).
+- 본보기 규칙은 16개: 옮김표 13줄 가운데 전제(알림 둘), 2 손절(종가·시가), 5 2차 목표(두 단계), 7 청산 검토(넷)가 나뉘고, 150% 금지는 규칙이 아니라 누적 비중 상한이다.
+- 함수 길이 규칙에 걸려 본보기를 `rule()`, `notify()` 도우미로 줄였다.
+- 문서: GLOSSARY 에 규칙·판정 시점·조건·행동·지금 손절 가격, TRD 5장에 코드 위치·역할, 지표 초과·미만, 공시의 정기공시 정정.
+- 결과: `uv run pytest tests/test_strategy_model.py` → 17 passed. ruff check·format, 함수 길이 통과.
+
+### 2026-12-15 12:08 FEAT 2. 테스트·검사 통과
+
+- backend: `uv run pytest` → 391 passed, `ruff check` → All checks passed!, `ruff format --check` → 85 files already formatted, 함수 길이 통과.
+- frontend: `npm test` → 99 passed, lint 통과, build → built, check:api → 같다.
+
+### 2026-12-15 12:10 FEAT 3. 코드 리뷰
+
+세 도구(Claude 서브에이전트, Codex, agy)가 같은 지시로 동시에 리뷰했다. agy 실행 앞뒤의 `git status` 가 같았다. 세 도구 모두 리뷰를 마쳤다.
+
+### 2026-12-15 12:10 FEAT 4. 리뷰 검증 · 반영
+
+| # | 지적 (도구) | 판정 | 확인한 것 · 반영 |
+|---|---|---|---|
+| 1 | 역할과 행동이 맞는지 보지 않아, 알림·목표 역할의 매수로 100% 상한을 비켜 가고 손절이 알림·지정가여도 통과 (셋 모두, 높음) | 적합 | 코드에서 확인. 역할마다 쓸 수 있는 행동 표(`ROLE_ACTIONS`)와 "손절은 시장가" 검사를 더했다. 테스트 2개 |
+| 2 | 진입 범위의 low ≤ high 를 보지 않음 (셋 모두) | 적합 | `PriceRange` 모델 검사기로 막았다. 테스트 1개 |
+| 3 | 가격 순서를 진입 아래 끝으로만 봐, 최종 목표가보다 비싸게 사는 전략이 통과 (Claude, agy) | 적합 | 이슈 문구는 "범위면 아래 가격"이지만 돈이 걸린 순서라 두 끝 모두 본다: 처음 손절 < low ≤ high < 최종 목표. 테스트 기대 문구를 바꿨다 |
+| 4 | 손절 규칙의 가격 조건이 고정 가격이면 검사가 없음 (Claude) | 적합 | 손절 규칙의 가격·종가 조건은 `StopPrice` 만 받는다 (에픽: 손절 조건은 지금 손절 가격을 가리킨다). 테스트 1개 |
+| 5 | `DaysSinceRule.rule` 의 이름을 보지 않음 (셋 모두) | 적합 | 참조 검사에 넣었다. 테스트 1개 |
+| 6 | 자기 자신을 선행 규칙으로 가리켜도 통과 (agy) | 적합 | 참조 검사에 넣었다. 테스트 1개 |
+| 7 | 올린 손절 가격을 검사하지 않음 (Claude) | 적합 | 처음 손절 < 올린 손절 < 최종 목표. 테스트 1개 (두 끝) |
+| 8 | 진입에 범위 조건이 둘이면 첫 것만 봄 (agy) | 적합 | 진입 규칙의 범위 조건은 정확히 하나. 테스트 1개 (없음, 둘) |
+| 9 | 플랜은 "고정 가격 진입도 받는다"인데 코드는 범위만 받음 (Claude, agy) | 적합 (기록) | 코드가 맞다: 본보기와 기본 안 모두 범위로 진입한다. 플랜의 그 줄을 이 항목으로 바로잡는다 |
+| 10 | 본보기의 시가 손절이 `lte` 인데 예시 문장은 "그 아래" (Claude) | 부적합 | TRD 5장 옮김표가 "가격이 이하"로 정했다. 문서를 따른다 |
+| 11 | 지역 변수 타입 표기 빠짐, `role: str` (셋 모두, Claude) | 적합 | 본보기와 테스트의 지역 변수에 타입, `rules_of` 와 테스트 도우미에 `Role` |
+| 12 | `count_problems` 이름, 컴프리헨션 변수 `rule` 이 도우미 `rule` 과 겹침, `rules[2]` 위치로 고름 (Claude) | 적합 | `rule_count_problems`, 변수 `each`, 이름(ENTRY)으로 찾기 |
+| 13 | `# fmt: skip` 으로 함수 길이를 피함 (Claude) | 적합 | 모두 지우고 포매터대로 두었다. 함수 길이 통과 |
+| 14 | 빠진 테스트: 중복 이름, 같은 비중, 0 비중, +10% 경계, 최종 목표 둘 (셋 모두) | 적합 | 모두 더했다 (테스트 17 → 28개) |
+| 15 | 기록에 전체 검사 결과가 없음 (Claude, Codex) | 부적합 | 리뷰 시점에 FEAT 2 를 적는 중이었다. 지금 기록에 있다 |
+
+돌연변이 확인 (구현 파일을 스크래치패드에 복사 → 한 줄 바꿈 → 테스트 → `cp` 로 되돌리고 `cmp` 같음):
+
+| 바꾼 줄 | 실패한 테스트 |
+|---|---|
+| 역할-행동 검사 끄기 | test_buying_outside_entry_and_add_is_refused, test_stop_loss_must_sell_everything_at_market |
+| 손절 지정가 검사 끄기 | test_stop_loss_must_sell_everything_at_market |
+| 손절 조건 고정가 검사 끄기 | test_stop_loss_conditions_must_follow_the_stop_price |
+| 진입 위 끝 검사를 아래 끝으로 | test_entry_not_below_final_target_is_refused |
+| 올린 손절 검사 끄기 | test_raised_stop_must_stay_between_the_stop_and_the_final_target |
+| 조건 속 규칙 참조 빼기 | test_unknown_rule_in_a_condition_is_refused |
+| 자기 참조 검사 끄기 | test_rule_pointing_at_itself_is_refused |
+| `after <= before` → `<` | test_weights_that_shrink_or_stay_are_refused |
+| 10% 경계 `>` → `>=` | test_entry_exactly_ten_percent_below_passes, ..._above_passes |
+| 범위 둘 허용 | test_entry_without_exactly_one_range_is_refused |
+| 중복 이름 허용 | test_duplicate_rule_names_are_refused |
+| 뒤집힌 범위 허용 (모델) | test_reversed_price_range_cannot_be_made |
+
+모두 되돌린 뒤 28 passed.
+
+### 2026-12-15 12:13 after 1. 테스트·검사 통과
+
+- backend: `uv run pytest` → 402 passed, ruff check → All checks passed!, format → 85 files already formatted, 함수 길이 통과.
+- frontend: `npm test` → 99 passed, lint 통과, build → built, check:api → 같다.
