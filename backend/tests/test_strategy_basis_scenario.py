@@ -10,7 +10,7 @@ from datetime import date, timedelta
 from krx_trade_scenario.broker.toss import TossCandle
 from krx_trade_scenario.collect.financials import Amount
 from krx_trade_scenario.collect.naver import Flow
-from krx_trade_scenario.collect.stock_dart import DisclosureRecord, QuarterReport
+from krx_trade_scenario.collect.stock_dart import DisclosureRecord, Period, QuarterReport
 from krx_trade_scenario.strategy.basis import BasisResult, BasisValues, build_strategy
 from krx_trade_scenario.strategy.conditions import JudgingData
 from krx_trade_scenario.strategy.judge import CheckResult, Order, Progress, judge_rules
@@ -171,7 +171,73 @@ def test_기본안_청산_검토_알림은_주문_없이_알리기만_한다() -
 
 
 def test_기본안_진입과_장중_급락이_함께_맞으면_손절만() -> None:
-    """지금 손절 가격 210,000 이면 장중 급락선 207,000 이 진입 범위 안에 든다."""
+    """기본 안의 규칙만으로는 생기지 않는 조합이다 (처음 손절선 202,000 − 3,000 = 199,000 은
+    진입 하단 아래이고, 올린 손절선은 진입 뒤에만 생긴다). 판정 순서를 확인하려고 지금 손절 가격을
+    210,000 으로 두어 장중 급락선 207,000 이 진입 범위 안에 들게 했다."""
     high_stop: Progress = replace(START, holding=2, stop_price=210_000)
     result: CheckResult = judge_basis(data_at("intraday", price=206_000), high_stop)
     assert result.orders == [Order("손절 장중 급락", "sell", 2, "market", None)]
+    assert {r.name: r.note for r in result.rules}["진입"] == "sell_first"
+
+
+def test_기본안_2차_목표는_남은_수량의_절반을_버림() -> None:
+    """1차 목표 뒤 5주가 남았으면 5 × 50% = 2.5 → 2주."""
+    first_ran: dict[str, date] = {**ADDED.executed, "1차 목표": TODAY}
+    five_left: Progress = replace(ADDED, executed=first_ran, holding=5, added=0)
+    assert judge_basis(data_at("intraday", price=227_000), five_left).orders == [
+        Order("2차 목표", "sell", 2, "limit", 227_000)
+    ]
+
+
+def test_기본안_실적_알림_감소는_흑자여도_전년보다_적으면() -> None:
+    def quarter(period: Period, income: int) -> QuarterReport:
+        values: dict[str, Amount] = {"operating_income": Amount(income, income)}
+        return QuarterReport("2026Q3", period, values, (None, None))
+
+    smaller: list[QuarterReport] = [quarter("latest", 99), quarter("year_ago", 100)]
+    shrink: CheckResult = judge_basis(data_at("daily", reports=smaller), ADDED)
+    assert "최근 분기 영업이익이 전년 같은 분기보다 적다" in shrink.notices
+    assert "최근 분기 영업이익이 0 이하다" not in shrink.notices
+    equal: list[QuarterReport] = [quarter("latest", 100), quarter("year_ago", 100)]
+    same: CheckResult = judge_basis(data_at("daily", reports=equal), ADDED)
+    assert same.notices == []
+    assert shrink.orders == []
+
+
+def test_기본안_청산_검토_조건이_아니면_알리지_않는다() -> None:
+    """영업이익 1원, 최대주주 아닌 공시, 순매도 2일, 고점과 같은 마감, 증액 전 216,000 아래 마감."""
+    one: dict[str, Amount] = {"operating_income": Amount(1, 1)}
+    one_won: QuarterReport = QuarterReport("2026Q3", "latest", one, (None, None))
+    other: DisclosureRecord = DisclosureRecord(
+        TODAY, "임원ㆍ주요주주특정증권등소유상황보고서", "지분공시", False
+    )
+    first: date = TODAY - timedelta(days=3)
+    nets: tuple[int, int, int] = (5, -1, -1)
+    two_days: list[Flow] = [Flow(first + timedelta(days=i), n, 0) for i, n in enumerate(nets)]
+    data: JudgingData = data_at("daily", reports=[one_won], disclosures=[other], flows=two_days)
+    daily: CheckResult = judge_basis(data, ADDED)
+    assert daily.notices == []
+    assert judge_basis(data_at("close", close=216_000), ADDED).notices == []
+    assert judge_basis(data_at("close", close=215_999), ENTERED).notices == []
+
+
+def test_기본안_증액_100퍼센트도_상한과_1차_목표_뒤_막힘을_지킨다() -> None:
+    settled: list[TossCandle] = candles_with_closes([210_000] * 20 + [216_500, 216_500])
+    over_cap: JudgingData = replace(breakout(217_501, 500_000), candles=settled)
+    assert judge_basis(over_cap, ENTERED).orders == []
+    touching: list[TossCandle] = candles_with_closes([210_000] * 20 + [216_000, 216_500])
+    assert judge_basis(replace(breakout(216_500, 500_000), candles=touching), ENTERED).orders == []
+    sold: Progress = replace(ENTERED, executed={"진입": APPROVED, "1차 목표": TODAY})
+    result: CheckResult = judge_basis(replace(breakout(216_500, 500_000), candles=settled), sold)
+    assert result.orders == []
+    assert {r.name: r.note for r in result.rules}["증액 100%"] == "blocked"
+
+
+def test_기본안_손절선을_올리면_장중_급락선도_210000으로_오른다() -> None:
+    """올린 손절가는 보유 전체에 적용된다: 213,000 − 3,000 = 210,000."""
+    raise_ran: dict[str, date] = {**ADDED.executed, "손절선 상향": TODAY}
+    raised: Progress = replace(ADDED, executed=raise_ran, stop_price=213_000)
+    sell_all: list[Order] = [Order("손절 장중 급락", "sell", 10, "market", None)]
+    assert judge_basis(data_at("intraday", price=210_000), raised).orders == sell_all
+    assert judge_basis(data_at("intraday", price=210_001), raised).orders == []
+    assert judge_basis(data_at("intraday", price=216_000), ENTERED).new_stop_price is None
