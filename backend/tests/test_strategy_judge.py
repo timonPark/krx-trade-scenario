@@ -1,9 +1,10 @@
 """규칙 판정과 낼 주문 (#105). 예시 전략 본보기에 값을 넣어 본다."""
 
 from dataclasses import replace
-from datetime import date
+from datetime import date, timedelta
 
 from krx_trade_scenario.broker.toss import TossCandle
+from krx_trade_scenario.collect.naver import Flow
 from krx_trade_scenario.strategy.conditions import JudgingData, Verdict
 from krx_trade_scenario.strategy.judge import CheckResult, Order, Progress, judge_rules
 from krx_trade_scenario.strategy.model import (
@@ -289,3 +290,12 @@ def test_stop_is_judged_before_targets_listed_earlier() -> None:
     data: JudgingData = at("open", "intraday", price=224_500)
     result: CheckResult = judge_rules(reordered, data, raised, COMMITTED_AMOUNT)
     assert result.orders == [Order("손절 시가", "sell", 10, "market", None)]
+
+
+def test_example_foreign_selling_review_gives_a_notice() -> None:
+    """예시 7번: 외국인 3거래일 연속 순매도면 청산 검토 알림 (주문 없음)."""
+    first: date = TODAY - timedelta(days=3)
+    selling: list[Flow] = [Flow(first + timedelta(days=i), -1_000, 0) for i in range(3)]
+    result: CheckResult = check(at("daily", flows=selling), HOLDING)
+    assert "청산 검토 외국인 순매도" in result.notices
+    assert result.orders == []

@@ -296,9 +296,35 @@ def judge_days_since_rule(condition: DaysSinceRule, data: JudgingData) -> Verdic
     return verdict_of(passed >= condition.days)
 
 
+def judging_days(data: JudgingData, count: int) -> list[date] | None:
+    """순매도 연속을 볼 거래일: 끝난 일봉의 마지막 count 일. 오늘은 들어가지 않는다
+    (오늘 수급 줄은 장중 잠정치일 수 있다). 모자라면 None.
+
+    이 기준은 #101 (네이버 수급 최근 줄이 확정되는 때)의 결과로 확정한다. 바꿀 곳은 여기 하나다.
+    """
+    past: list[TossCandle] = past_candles(data)
+    return [c.day for c in past[-count:]] if len(past) >= count else None
+
+
+def net_of(flow: Flow, investor: Literal["foreign", "institution"]) -> int:
+    """그 투자자의 순매수(주). 음수면 순매도."""
+    return flow.foreign_net if investor == "foreign" else flow.institution_net
+
+
 def judge_net_sell_streak(condition: NetSellStreak, data: JudgingData) -> Verdict:
-    """#104 에서 만든다. 그 전에는 확인 못 함이라 이 조건을 가진 규칙은 행동하지 않는다."""
-    return Verdict("unknown", "judged_in_104")
+    """최근 days 거래일(끝난 일봉의 날짜)의 순매수가 모두 음수(순매도). 0 은 순매도가 아니다.
+
+    그 거래일 가운데 하루라도 수급 줄이 없으면(최근 날이 오래됐거나 중간이 빠짐) 확인 못 함이다.
+    """
+    if any(m.item == "flows" or m.item.startswith("flows.") for m in data.missing):
+        return unknown_with_reason(data, "flows")
+    days: list[date] | None = judging_days(data, condition.days)
+    if days is None:
+        return too_few_candles_verdict(data)
+    by_day: dict[date, Flow] = {f.day: f for f in data.flows}
+    if any(day not in by_day for day in days):
+        return Verdict("unknown", "flows_missing_day")
+    return verdict_of(all(net_of(by_day[day], condition.investor) < 0 for day in days))
 
 
 def judge_condition(condition: Condition, data: JudgingData, siblings: list[Condition]) -> Verdict:

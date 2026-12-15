@@ -9,6 +9,7 @@ from krx_trade_scenario.broker.toss import TossCandle
 from krx_trade_scenario.collect.financials import Amount
 from krx_trade_scenario.collect.indicators import wilder_rsi
 from krx_trade_scenario.collect.missing import Missing
+from krx_trade_scenario.collect.naver import Flow
 from krx_trade_scenario.collect.stock_dart import DisclosureRecord, Period, QuarterReport
 from krx_trade_scenario.strategy.conditions import JudgingData, Verdict, judge_condition
 from krx_trade_scenario.strategy.model import (
@@ -366,10 +367,77 @@ def test_candles_on_or_after_today_are_ignored() -> None:
     assert judge(streak, close=216_000, candles=days + high_later) == UNMET
 
 
-def test_net_sell_streak_waits_for_issue_104() -> None:
-    sells: NetSellStreak = NetSellStreak(investor="foreign", days=3)
-    assert judge(sells) == Verdict("unknown", "judged_in_104")
+def flow_rows(*nets: tuple[int, int], last_day: date = TODAY - timedelta(days=1)) -> list[Flow]:
+    """(외국인, 기관) 순매수를 오래된 날부터. 마지막 줄이 last_day 다."""
+    first: date = last_day - timedelta(days=len(nets) - 1)
+    return [Flow(first + timedelta(days=i), f, n) for i, (f, n) in enumerate(nets)]
+
+
+FOREIGN_3: NetSellStreak = NetSellStreak(investor="foreign", days=3)
+INSTITUTION_3: NetSellStreak = NetSellStreak(investor="institution", days=3)
+
+
+def test_three_days_of_foreign_net_selling() -> None:
+    selling: list[Flow] = flow_rows((500, 1), (-1, 1), (-200, 1), (-3_000, 1))
+    assert judge(FOREIGN_3, flows=selling) == MET
+
+
+def test_a_zero_or_buying_day_breaks_the_streak() -> None:
+    with_zero: list[Flow] = flow_rows((-1, 0), (0, 0), (-1, 0))
+    with_buying: list[Flow] = flow_rows((-1, 0), (-1, 0), (5, 0))
+    assert judge(FOREIGN_3, flows=with_zero) == UNMET
+    assert judge(FOREIGN_3, flows=with_buying) == UNMET
+
+
+def test_todays_row_is_not_counted() -> None:
+    """오늘 날짜 줄은 장중 잠정치일 수 있어 세지 않는다 (#101 에서 확정할 기준)."""
+    two_days_and_today: list[Flow] = flow_rows((5, 0), (-1, 0), (-1, 0), (-1, 0), last_day=TODAY)
+    assert judge(FOREIGN_3, flows=two_days_and_today) == UNMET
+    buying_today: list[Flow] = flow_rows((-1, 0), (-1, 0), (-1, 0), (9, 0), last_day=TODAY)
+    assert judge(FOREIGN_3, flows=buying_today) == MET
+
+
+def test_institutions_are_judged_the_same_way() -> None:
+    assert judge(INSTITUTION_3, flows=flow_rows((9, -1), (9, -2), (9, -3))) == MET
+    assert judge(INSTITUTION_3, flows=flow_rows((-9, -1), (-9, 0), (-9, -3))) == UNMET
+
+
+def test_missing_or_too_few_flows_give_unknown() -> None:
+    no_flows: list[Missing] = [Missing("flows", "naver_unreachable")]
+    expected: Verdict = Verdict("unknown", "flows:naver_unreachable")
+    assert judge(FOREIGN_3, flows=[], missing=no_flows) == expected
+    two_days: list[Flow] = flow_rows((-1, 0), (-1, 0))
+    assert judge(FOREIGN_3, flows=two_days) == Verdict("unknown", "flows_missing_day")
+    selling: list[Flow] = flow_rows((-1, 0), (-1, 0), (-1, 0))
+    assert judge(FOREIGN_3, flows=selling, missing=no_flows) == expected
+
+
+def test_flows_out_of_order_are_sorted_by_day() -> None:
+    newest_first: list[Flow] = list(reversed(flow_rows((5, 0), (-1, 0), (-1, 0), (-1, 0))))
+    assert judge(FOREIGN_3, flows=newest_first) == MET
 
 
 def test_unknown_without_a_recorded_reason_says_no_value() -> None:
     assert judge(PriceRange(low=1, high=2), price=None) == Verdict("unknown", "no_value")
+
+
+def test_flows_that_stop_early_or_skip_a_day_are_unknown() -> None:
+    """일봉에는 어제까지 있는데 수급이 그제에서 멈췄거나, 중간 하루가 빠졌다."""
+    stale: list[Flow] = flow_rows((-1, 0), (-1, 0), (-1, 0), last_day=TODAY - timedelta(days=2))
+    gap: list[Flow] = [row for i, row in enumerate(flow_rows((-1, 0), (-1, 0), (-1, 0))) if i != 1]
+    assert judge(FOREIGN_3, flows=stale) == Verdict("unknown", "flows_missing_day")
+    assert judge(FOREIGN_3, flows=gap) == Verdict("unknown", "flows_missing_day")
+
+
+def test_rows_from_today_on_are_ignored() -> None:
+    """오늘 줄을 빼면 이틀만 남는 경우, 그리고 놓친 날을 다시 판정할 때 그 뒤 줄이 섞인 경우."""
+    two_and_today: list[Flow] = flow_rows((-1, 0), (-1, 0), (-1, 0), last_day=TODAY)
+    assert judge(FOREIGN_3, flows=two_and_today) == Verdict("unknown", "flows_missing_day")
+    later: list[Flow] = [Flow(TODAY + timedelta(days=1), 9, 9)]
+    assert judge(FOREIGN_3, flows=flow_rows((-1, 0), (-1, 0), (-1, 0)) + later) == MET
+
+
+def test_one_day_streak() -> None:
+    one_day: NetSellStreak = NetSellStreak(investor="foreign", days=1)
+    assert judge(one_day, flows=flow_rows((5, 0), (-1, 0))) == MET
+    assert judge(one_day, flows=flow_rows((-5, 0), (1, 0))) == UNMET
