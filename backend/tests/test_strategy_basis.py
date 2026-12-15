@@ -5,6 +5,8 @@ from fractions import Fraction
 
 from krx_trade_scenario.broker.toss import TossCandle
 from krx_trade_scenario.strategy.basis import (
+    TOO_FEW_CANDLES,
+    BasisPrices,
     BasisResult,
     BasisValues,
     basis_values,
@@ -48,7 +50,7 @@ def result_of(values: BasisValues = CELLTRION, current_price: int = NOW) -> Basi
 
 
 def test_prices_of_the_celltrion_example() -> None:
-    prices = result_of().prices
+    prices: BasisPrices = result_of().prices
     assert (prices.entry_low, prices.entry_high) == (205_000, 208_000)
     assert (prices.stop, prices.emergency_gap) == (202_000, 3_000)
     assert (prices.add_cap, prices.raised_stop, prices.add_volume) == (217_500, 213_000, 1_050_000)
@@ -75,13 +77,15 @@ def test_prices_are_floored_to_the_tick() -> None:
 
 def test_high_inside_the_entry_range_is_refused() -> None:
     low_high: BasisValues = BasisValues(ma20=206_500, atr=3_000, high=208_000, avg_volume=700_000)
-    assert "고점(208000)이 진입 상단(208000) 이하다" in result_of(low_high).refusals
+    result: BasisResult = result_of(low_high)
+    assert "고점(208000)이 진입 상단(208000) 이하다" in result.refusals
+    assert result.strategy is None
 
 
 def test_reward_below_two_is_refused() -> None:
     near_high: BasisValues = BasisValues(ma20=206_500, atr=3_000, high=212_000, avg_volume=700_000)
     result: BasisResult = result_of(near_high)
-    assert any(r.startswith("손익비가 2 미만이다") for r in result.refusals)
+    assert "손익비가 2 미만이다: 1.50" in result.refusals
     assert result.strategy is None
 
 
@@ -90,13 +94,13 @@ def test_planned_loss_over_three_percent_is_refused() -> None:
     wild: BasisValues = BasisValues(ma20=100_000, atr=5_000, high=120_000, avg_volume=1_000_000)
     result: BasisResult = result_of(wild, current_price=100_000)
     assert "첫 매수만의 계획 손실이 3% 를 넘는다: 3.25%" in result.refusals
+    assert result.strategy is None
 
 
 def test_entry_far_from_the_current_price_is_refused() -> None:
-    assert (
-        "진입 가격 205000~208000 이 현재가 180000 의 ±10% 밖이다"
-        in result_of(current_price=180_000).refusals
-    )
+    refusals: list[str] = result_of(current_price=180_000).refusals
+    assert "진입 가격 205000~208000 이 현재가 180000 의 ±10% 밖이다" in refusals
+    assert result_of(current_price=180_000).strategy is None
 
 
 STOP: StopPrice = StopPrice()
@@ -158,7 +162,7 @@ ALERTS: list[tuple[str, Timing, Condition, str]] = [
         "기간 알림",
         "daily",
         DaysSinceRule(rule="진입", days=20),
-        "보유 이유를 다시 볼 때다 (첫 매수 뒤 20거래일)",
+        "첫 매수 뒤 20거래일이 지났다. 보유 이유를 다시 보라",
     ),
     (
         "실적 알림 적자",
@@ -235,7 +239,7 @@ def candles_from(closes: list[int], volumes: list[int]) -> list[TossCandle]:
 def test_values_from_twenty_finished_candles() -> None:
     closes: list[int] = [200_000 + 500 * i for i in range(19)] + [205_000]
     volumes: list[int] = [600_000] * 10 + [800_000] * 10
-    values = basis_values(candles_from(closes, volumes))
+    values: BasisValues | str = basis_values(candles_from(closes, volumes))
     assert isinstance(values, BasisValues)
     assert values.high == 209_000
     assert values.avg_volume == 700_000
@@ -243,4 +247,67 @@ def test_values_from_twenty_finished_candles() -> None:
 
 
 def test_nineteen_candles_are_too_few() -> None:
-    assert basis_values(candles_from([200_000] * 19, [1] * 19)) == "too_few_candles"
+    assert basis_values(candles_from([200_000] * 19, [1] * 19)) == TOO_FEW_CANDLES
+
+
+def test_formulas_use_the_unrounded_entry_low() -> None:
+    """진입 하단 205,300원(내리기 전)으로: 1차 목표 214,500 + 0.75 × 9,200 = 221,400 → 221,000원.
+
+    내린 205,000원으로 오른 폭을 재면 221,500원이 되어 손익비가 1.92 에서 2.00 으로 부푼다.
+    """
+    values: BasisValues = BasisValues(ma20=206_900, atr=3_200, high=214_500, avg_volume=700_000)
+    result: BasisResult = result_of(values)
+    assert result.prices.targets[0] == 221_000
+    assert result.prices.stop == 202_000
+    assert "손익비가 2 미만이다: 1.92" in result.refusals
+
+
+def test_stop_comes_from_the_unrounded_entry_low() -> None:
+    """내리기 전 진입 하단 204,900원 − 3,200 = 201,700 → 201,500원. 진입 하단 자체는
+    204,500원으로 내려 보인다 (20만 원 위는 500원 단위)."""
+    values: BasisValues = BasisValues(ma20=206_500, atr=3_200, high=216_000, avg_volume=700_000)
+    prices: BasisPrices = result_of(values).prices
+    assert (prices.entry_low, prices.stop) == (204_500, 201_500)
+
+
+def test_add_volume_rounds_up() -> None:
+    """평균 700,001주의 1.5배는 1,050,001.5주라 1,050,002주 이상이어야 한다."""
+    values: BasisValues = BasisValues(ma20=206_500, atr=3_000, high=216_000, avg_volume=700_001)
+    assert result_of(values).prices.add_volume == 1_050_002
+
+
+def test_reward_exactly_two_passes() -> None:
+    """1차 목표 213,600 + 0.75 × 8,600 = 220,050 → 220,000원. (220,000 − 208,000) ÷ 6,000 = 2."""
+    values: BasisValues = BasisValues(ma20=206_500, atr=3_000, high=213_600, avg_volume=700_000)
+    result: BasisResult = result_of(values)
+    assert result.reward_risk == 2
+    assert result.refusals == []
+    assert result.strategy is not None
+
+
+def test_later_planned_losses_and_all_reasons_are_reported() -> None:
+    """변동 폭 4%, 고점이 진입 상단 바로 위: 첫 매수는 2.61% 로 통과, 증액 뒤가 넘는다."""
+    values: BasisValues = BasisValues(ma20=100_000, atr=4_000, high=102_100, avg_volume=500_000)
+    result: BasisResult = result_of(values, current_price=100_000)
+    assert "75% 까지의 계획 손실이 3% 를 넘는다: 3.68%" in result.refusals
+    assert "100% 까지의 계획 손실이 3% 를 넘는다: 5.12%" in result.refusals
+    assert any(r.startswith("손익비가 2 미만이다") for r in result.refusals)
+    assert not any(r.startswith("첫 매수만") for r in result.refusals)
+    assert result.strategy is None
+
+
+def test_unusable_values_are_refused_without_an_error() -> None:
+    no_trades: BasisValues = BasisValues(ma20=206_500, atr=3_000, high=216_000, avg_volume=0)
+    wild: BasisValues = BasisValues(ma20=10_000, atr=30_000, high=12_000, avg_volume=1_000)
+    assert result_of(no_trades).refusals == ["증액 거래량 기준이 0 이하다: 0"]
+    assert result_of(no_trades).strategy is None
+    assert "손절가이 0 이하다: -35000" in result_of(wild, current_price=10_000).refusals
+
+
+def test_values_use_the_last_twenty_candles() -> None:
+    """종가가 500원씩 오르고 고가·저가가 ±1,000원이라 날마다의 변동 폭은 2,000원이다."""
+    closes: list[int] = [195_000 + 500 * i for i in range(25)]
+    volumes: list[int] = [9_999_999] * 5 + [600_000] * 10 + [800_000] * 10
+    values: BasisValues | str = basis_values(candles_from(closes, volumes))
+    assert isinstance(values, BasisValues)
+    assert (values.atr, values.avg_volume, values.high) == (2_000, 700_000, 207_000)

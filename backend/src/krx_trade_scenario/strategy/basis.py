@@ -61,7 +61,7 @@ ENTRY: str = "진입"
 FIRST_TARGET: str = "1차 목표"
 ADDS: tuple[str, str] = ("증액 75%", "증액 100%")
 LOSS_CASES: tuple[str, str, str] = ("첫 매수만", "75% 까지", "100% 까지")
-BREAKOUT_FAILED: str = "돌파 실패 알림"
+TOO_FEW_CANDLES: str = "too_few_candles"
 
 
 @dataclass(frozen=True)
@@ -100,44 +100,50 @@ class BasisResult:
     refusals: list[str] = field(default_factory=list)
 
 
-def tick_size(price: float) -> int:
+def tick_size(price: Fraction | float) -> int:
     return next((tick for limit, tick in TICK_STEPS if price < limit), TOP_TICK)
 
 
-def floor_to_tick(price: float) -> int:
+def floor_to_tick(price: Fraction | float) -> int:
     """호가 단위로 내린다. 그 가격대의 단위로 내린 값이 아래 가격대로 넘어가도 그 값을 쓴다."""
     tick: int = tick_size(price)
     return math.floor(price / tick) * tick
 
 
 def basis_values(candles: Sequence[TossCandle]) -> BasisValues | str:
-    """끝난 일봉(오래된 날부터)으로 값을 계산한다. 20개보다 적으면 too_few_candles."""
+    """끝난 일봉(오래된 날부터)으로 값을 계산한다. 모자라면 TOO_FEW_CANDLES."""
     recent: Sequence[TossCandle] = candles[-LOOKBACK_DAYS:]
     ma20: float | None = moving_average(candles, LOOKBACK_DAYS)
     atr: float | None = wilder_atr(candles, ATR_DAYS)
     if len(recent) < LOOKBACK_DAYS or ma20 is None or atr is None:
-        return "too_few_candles"
+        return TOO_FEW_CANDLES
     average_volume: float = sum(c.volume for c in recent) / LOOKBACK_DAYS
     return BasisValues(ma20, atr, max(c.close for c in recent), average_volume)
 
 
 def basis_prices(values: BasisValues) -> BasisPrices:
-    raw_low: float = values.ma20 - values.atr / 2
-    low: int = floor_to_tick(raw_low)
-    rise: float = values.high - low
+    """공식은 내리기 전 값으로 계산하고, 마지막에 가격마다 한 번 호가 단위로 내린다.
+
+    float 오차로 한 호가 아래로 내려가지 않도록 문자열을 거쳐 Fraction 으로 계산한다.
+    증액 거래량 기준은 "평균의 1.5배 이상"이라 올림이다 (내리면 조건이 느슨해진다).
+    """
+    ma20, atr, high = Fraction(str(values.ma20)), Fraction(str(values.atr)), Fraction(values.high)
+    low: Fraction = ma20 - atr / 2
+    stop: Fraction = low - atr
+    rise: Fraction = high - low
     targets: tuple[int, int, int] = (
-        floor_to_tick(values.high + rise * 0.75),
-        floor_to_tick(values.high + rise),
-        floor_to_tick(values.high + rise * 1.5),
+        floor_to_tick(high + rise * Fraction(3, 4)),
+        floor_to_tick(high + rise),
+        floor_to_tick(high + rise * Fraction(3, 2)),
     )
     return BasisPrices(
-        entry_low=low,
-        entry_high=floor_to_tick(values.ma20 + values.atr / 2),
-        stop=floor_to_tick(raw_low - values.atr),
-        emergency_gap=math.floor(values.atr),
-        add_cap=floor_to_tick(values.high + values.atr / 2),
-        raised_stop=floor_to_tick(max(raw_low - values.atr, values.high - values.atr)),
-        add_volume=math.floor(Fraction(values.avg_volume) * ADD_VOLUME_TIMES),
+        entry_low=floor_to_tick(low),
+        entry_high=floor_to_tick(ma20 + atr / 2),
+        stop=floor_to_tick(stop),
+        emergency_gap=math.floor(atr),
+        add_cap=floor_to_tick(high + atr / 2),
+        raised_stop=floor_to_tick(max(stop, high - atr)),
+        add_volume=math.ceil(Fraction(str(values.avg_volume)) * ADD_VOLUME_TIMES),
         targets=targets,
     )
 
@@ -161,6 +167,21 @@ def planned_losses(prices: BasisPrices) -> tuple[Fraction, Fraction, Fraction]:
         first_after_raise + Fraction(5, 12) * per_add,
         first_after_raise + Fraction(2, 3) * per_add,
     )
+
+
+def unusable_prices(prices: BasisPrices) -> list[str]:
+    """전략을 만들 수 없는 값: 가격이나 증액 거래량 기준이 0 이하.
+
+    변동 폭이 너무 크거나 20일 동안 거래가 없으면 생긴다.
+    모델 검사의 예외 대신 작성 불가로 돌려준다.
+    """
+    numbers: dict[str, int] = {
+        "진입 하단": prices.entry_low,
+        "손절가": prices.stop,
+        "증액 거래량 기준": prices.add_volume,
+        "1차 목표": prices.targets[0],
+    }
+    return [f"{name}이 0 이하다: {value}" for name, value in numbers.items() if value <= 0]
 
 
 def refusals_of(values: BasisValues, prices: BasisPrices) -> list[str]:
@@ -229,10 +250,13 @@ def add_rules(values: BasisValues, prices: BasisPrices) -> list[Rule]:
     to_75: BuyUpTo = BuyUpTo(weight=Fraction(3, 4))
     to_100: BuyUpTo = BuyUpTo(weight=Fraction(1))
     raise_stop: RaiseStop = RaiseStop(price=prices.raised_stop)
-    gate: dict[str, tuple[str, ...]] = {"after": (ENTRY,), "blocked_by": (FIRST_TARGET,)}
+    after_entry: tuple[str, ...] = (ENTRY,)
+    until_target: tuple[str, ...] = (FIRST_TARGET,)
     return [
-        make_rule(ADDS[0], "add", "close", breakout, to_75, **gate),
-        make_rule(ADDS[1], "add", "close", [streak, under_cap], to_100, **gate),
+        make_rule(ADDS[0], "add", "close", breakout, to_75, True, after_entry, until_target),
+        make_rule(
+            ADDS[1], "add", "close", [streak, under_cap], to_100, True, after_entry, until_target
+        ),
         make_rule("손절선 상향", "raise_stop", "intraday", [], raise_stop, after=ADDS),
     ]
 
@@ -254,8 +278,9 @@ def reach(price: int) -> list[Condition]:
     return [Price(op="gte", target=price)]
 
 
-def alert(name: str, timing: Timing, condition: Condition, message: str) -> Rule:
-    after: tuple[str, ...] = ADDS if name == BREAKOUT_FAILED else ()
+def alert(
+    name: str, timing: Timing, condition: Condition, message: str, after: tuple[str, ...] = ()
+) -> Rule:
     return make_rule(name, "notify", timing, [condition], Notify(message=message), after=after)
 
 
@@ -268,11 +293,13 @@ def alert_rules(values: BasisValues) -> list[Rule]:
     below: Close = Close(op="lt", target=values.high)
     selling: NetSellStreak = NetSellStreak(investor="foreign", days=3)
     return [
-        alert("기간 알림", "daily", period, "보유 이유를 다시 볼 때다 (첫 매수 뒤 20거래일)"),
+        alert("기간 알림", "daily", period, "첫 매수 뒤 20거래일이 지났다. 보유 이유를 다시 보라"),
         alert("실적 알림 적자", "daily", loss, "최근 분기 영업이익이 0 이하다"),
         alert("실적 알림 감소", "daily", shrink, "최근 분기 영업이익이 전년 같은 분기보다 적다"),
         alert("최대주주 알림", "daily", holder, "최대주주 지분 변동 공시가 나왔다"),
-        alert(BREAKOUT_FAILED, "close", below, f"증액 뒤 고점 {values.high}원 아래로 마감했다"),
+        alert(
+            "돌파 실패 알림", "close", below, f"증액 뒤 고점 {values.high}원 아래로 마감했다", ADDS
+        ),
         alert("외국인 순매도 알림", "daily", selling, "외국인이 3거래일 연속 순매도했다"),
     ]
 
@@ -288,6 +315,9 @@ def basis_strategy(stock_code: str, values: BasisValues, prices: BasisPrices) ->
 def build_strategy(stock_code: str, values: BasisValues, current_price: int) -> BasisResult:
     """기본 안의 전략. 작성 불가 이유가 하나라도 있으면 strategy 는 None."""
     prices: BasisPrices = basis_prices(values)
+    unusable: list[str] = unusable_prices(prices)
+    if unusable:
+        return BasisResult(values, prices, 0.0, (0.0, 0.0, 0.0), None, unusable)
     strategy: Strategy = basis_strategy(stock_code, values, prices)
     refusals: list[str] = refusals_of(values, prices) + strategy_problems(strategy, current_price)
     losses: tuple[float, ...] = tuple(float(loss) for loss in planned_losses(prices))
