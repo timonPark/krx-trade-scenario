@@ -27,14 +27,16 @@ from krx_trade_scenario.strategy.model import (
     NetSellStreak,
 )
 
-Outcome = Literal["pass", "fail", "unknown"]
-# 1번 추세: 60·120일 평균과 20거래일 전의 60일 평균. 120 + 20 = 140개의 끝난 일봉이 필요하다.
-TREND_CANDLES: int = 140
+CriterionOutcome = Literal["pass", "fail", "unknown"]
+# 1번 추세에 필요한 끝난 일봉: 120일 평균에 120개, 20거래일 전의 60일 평균에 80개. 큰 쪽이 120.
+TREND_CANDLES: int = 120
 SLOPE_DAYS: int = 20
 # 5번 공시: 최근 20거래일 안에 제목에 이 낱말이 든 공시가 있으면 사지 않는다.
+# 유무상증자는 유상증자를 포함한다 (#106 리뷰에서 더함).
 NEW_SHARE_DAYS: int = 20
 NEW_SHARE_TITLES: tuple[str, ...] = (
     "유상증자결정",
+    "유무상증자결정",
     "전환사채권발행결정",
     "신주인수권부사채권발행결정",
 )
@@ -45,7 +47,7 @@ class Criterion:
     """기준 하나의 결과. 확인 못 함이면 reason 에 이유가 있다."""
 
     name: str
-    outcome: Outcome
+    outcome: CriterionOutcome
     reason: str | None = None
 
 
@@ -57,31 +59,39 @@ class Eligibility:
     eligible: bool
 
 
-def criterion_from(name: str, verdict: Verdict, met_means: Outcome) -> Criterion:
-    """조건 판정의 결과를 기준의 결과로. met_means 는 조건이 충족했을 때의 결과다."""
+def fail_when_met(name: str, verdict: Verdict) -> Criterion:
+    """조건이 충족하면 불통과, 불충족이면 통과, 확인 못 함이면 확인 못 함 (이유를 넘긴다)."""
     if verdict.outcome == "unknown":
         return Criterion(name, "unknown", verdict.reason)
-    met: bool = verdict.outcome == "met"
-    other: Outcome = "fail" if met_means == "pass" else "pass"
-    return Criterion(name, met_means if met else other)
+    return Criterion(name, "fail" if verdict.outcome == "met" else "pass")
 
 
-def trend(data: JudgingData) -> Criterion:
-    """어제 종가 > 60일 평균 > 120일 평균이고, 60일 평균이 20거래일 전보다 높다."""
+def candles_unknown(data: JudgingData, needed: int) -> str | None:
+    """일봉을 받지 못했거나 끝난 일봉이 needed 개보다 적으면 그 이유. 충분하면 None."""
     past: list[TossCandle] = past_candles(data)
-    if len(past) < TREND_CANDLES:
-        return Criterion("trend", "unknown", too_few_candles_verdict(data).reason)
-    ma60: float | None = moving_average(past, 60)
-    ma120: float | None = moving_average(past, 120)
-    ma60_before: float | None = moving_average(past[:-SLOPE_DAYS], 60)
-    if ma60 is None or ma120 is None or ma60_before is None:
-        return Criterion("trend", "unknown", "too_few_candles")
+    if any(m.item == "daily" for m in data.missing) or len(past) < needed:
+        return too_few_candles_verdict(data).reason
+    return None
+
+
+def judge_trend(data: JudgingData) -> Criterion:
+    """어제 종가 > 60일 평균 > 120일 평균이고, 60일 평균이 20거래일 전보다 높다."""
+    reason: str | None = candles_unknown(data, TREND_CANDLES)
+    if reason is not None:
+        return Criterion("trend", "unknown", reason)
+    past: list[TossCandle] = past_candles(data)
+    ma60: float = moving_average(past, 60) or 0
+    ma120: float = moving_average(past, 120) or 0
+    ma60_before: float = moving_average(past[:-SLOPE_DAYS], 60) or 0
     rising: bool = past[-1].close > ma60 > ma120 and ma60 > ma60_before
     return Criterion("trend", "pass" if rising else "fail")
 
 
-def earnings(data: JudgingData) -> Criterion:
-    """최근 분기 영업이익(단독)이 0 보다 크고 전년 같은 분기 이상."""
+def judge_earnings(data: JudgingData) -> Criterion:
+    """최근 분기 영업이익(단독)이 0 보다 크고 전년 같은 분기 이상.
+
+    "0 보다 크다"는 금액이 원 단위 정수라 "1원 이상"으로 적는다 (재무 조건의 비교가 이상·미만뿐).
+    """
     conditions: list[Condition] = [
         Financial(item="operating_income", op="gte", value=1),
         FinancialVsYearAgo(item="operating_income", op="gte"),
@@ -90,33 +100,31 @@ def earnings(data: JudgingData) -> Criterion:
     if any(v.outcome == "unmet" for v in verdicts):
         return Criterion("earnings", "fail")
     unknown: list[Verdict] = [v for v in verdicts if v.outcome == "unknown"]
-    return (
-        Criterion("earnings", "unknown", unknown[0].reason)
-        if unknown
-        else Criterion("earnings", "pass")
-    )
+    if unknown:
+        return Criterion("earnings", "unknown", unknown[0].reason)
+    return Criterion("earnings", "pass")
 
 
-def cash_conversion(data: JudgingData) -> Criterion:
+def judge_cash_conversion(data: JudgingData) -> Criterion:
     """이익의 현금 전환이 나빠졌으면 불통과."""
     worse: CashConversionWorse = CashConversionWorse()
-    return criterion_from("cash_conversion", judge_condition(worse, data, [worse]), "fail")
+    return fail_when_met("cash_conversion", judge_condition(worse, data, [worse]))
 
 
-def foreign_selling(data: JudgingData) -> Criterion:
+def judge_foreign_selling(data: JudgingData) -> Criterion:
     """외국인이 3거래일 연속 순매도했으면 불통과."""
     selling: NetSellStreak = NetSellStreak(investor="foreign", days=3)
-    return criterion_from("foreign_selling", judge_condition(selling, data, [selling]), "fail")
+    return fail_when_met("foreign_selling", judge_condition(selling, data, [selling]))
 
 
-def new_shares(data: JudgingData) -> Criterion:
+def judge_new_shares(data: JudgingData) -> Criterion:
     """최근 20거래일(끝난 일봉 20개의 첫날부터 오늘까지)에 신주가 나오는 공시가 있으면 불통과."""
     if any(m.item == "disclosures" for m in data.missing):
         return Criterion("new_shares", "unknown", unknown_with_reason(data, "disclosures").reason)
-    past: list[TossCandle] = past_candles(data)
-    if len(past) < NEW_SHARE_DAYS:
-        return Criterion("new_shares", "unknown", too_few_candles_verdict(data).reason)
-    since: date = past[-NEW_SHARE_DAYS].day
+    reason: str | None = candles_unknown(data, NEW_SHARE_DAYS)
+    if reason is not None:
+        return Criterion("new_shares", "unknown", reason)
+    since: date = past_candles(data)[-NEW_SHARE_DAYS].day
     found: bool = any(
         since <= r.date <= data.today and any(t in r.title for t in NEW_SHARE_TITLES)
         for r in data.disclosures
@@ -127,10 +135,10 @@ def new_shares(data: JudgingData) -> Criterion:
 def judge_eligibility(data: JudgingData) -> Eligibility:
     """기본 안 2.1 의 1~5번. 하나라도 통과가 아니면(확인 못 함 포함) 사면 안 되는 종목."""
     criteria: list[Criterion] = [
-        trend(data),
-        earnings(data),
-        cash_conversion(data),
-        foreign_selling(data),
-        new_shares(data),
+        judge_trend(data),
+        judge_earnings(data),
+        judge_cash_conversion(data),
+        judge_foreign_selling(data),
+        judge_new_shares(data),
     ]
     return Eligibility(criteria, all(c.outcome == "pass" for c in criteria))
