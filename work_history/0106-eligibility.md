@@ -7,12 +7,13 @@
 | 이슈 카테고리 | FEAT |
 | 시작 시간 | 2026-12-15 16:15 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/119 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
+| 2026-12-15 16:24 | after 3. PR 확인 대기 | |
 
 ## 이력
 
@@ -64,3 +65,7 @@
 
 - backend: `uv run pytest` → 500 passed, ruff check·format(93 files), 함수 길이 통과.
 - frontend: `npm test` → 99 passed, lint 통과, build → built, check:api → 같다.
+
+### 2026-12-15 16:24 after 2. 커밋 · 푸시 · PR
+
+PR https://github.com/timonPark/krx-trade-scenario/pull/119
