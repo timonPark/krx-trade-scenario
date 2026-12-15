@@ -11,6 +11,7 @@ from operator import ge, gt, le, lt
 from typing import Literal
 
 from krx_trade_scenario.broker.toss import TossCandle
+from krx_trade_scenario.collect.financials import Amount
 from krx_trade_scenario.collect.indicators import compute_indicators
 from krx_trade_scenario.collect.missing import Missing
 from krx_trade_scenario.collect.naver import Flow
@@ -79,12 +80,17 @@ def verdict_of(ok: bool) -> Verdict:
     return MET if ok else UNMET
 
 
-def unknown(data: JudgingData, *items: str) -> Verdict:
+def unknown_with_reason(data: JudgingData, *items: str) -> Verdict:
     """받지 못한 항목 가운데 items(또는 그 아래 항목)의 이유. 없으면 no_value."""
     for missing in data.missing:
         if any(missing.item == i or missing.item.startswith(f"{i}.") for i in items):
             return Verdict("unknown", f"{missing.item}:{missing.reason}")
     return Verdict("unknown", "no_value")
+
+
+def past_candles(data: JudgingData) -> list[TossCandle]:
+    """오늘 앞의 끝난 일봉. 놓친 날을 다시 판정할 때 그 뒤 일봉이 섞여 와도 거른다."""
+    return [c for c in data.candles if c.day < data.today]
 
 
 def price_of(target: PriceTarget, data: JudgingData) -> int:
@@ -93,71 +99,88 @@ def price_of(target: PriceTarget, data: JudgingData) -> int:
 
 def judge_price_range(condition: PriceRange, data: JudgingData) -> Verdict:
     if data.price is None:
-        return unknown(data, "price")
+        return unknown_with_reason(data, "price")
     return verdict_of(condition.low <= data.price <= condition.high)
 
 
 def judge_price(condition: Price, data: JudgingData) -> Verdict:
     if data.price is None:
-        return unknown(data, "price")
+        return unknown_with_reason(data, "price")
     return verdict_of(COMPARE[condition.op](data.price, price_of(condition.target, data)))
 
 
 def judge_close(condition: Close, data: JudgingData) -> Verdict:
     if data.close is None:
-        return unknown(data, "price", "daily")
+        return unknown_with_reason(data, "price", "daily")
     return verdict_of(COMPARE[condition.op](data.close, price_of(condition.target, data)))
 
 
 def judge_volume(condition: Volume, data: JudgingData) -> Verdict:
     if data.volume is None:
-        return unknown(data, "daily")
+        return unknown_with_reason(data, "daily")
     return verdict_of(data.volume >= condition.shares)
 
 
-def earlier_days(data: JudgingData, count: int) -> list[TossCandle] | None:
-    """오늘 앞의 끝난 일봉 count 개. 모자라면 None."""
-    if count == 0:
-        return []
-    return data.candles[-count:] if len(data.candles) >= count else None
-
-
-def candles_short(data: JudgingData) -> Verdict:
+def too_few_candles_verdict(data: JudgingData) -> Verdict:
     has_reason: bool = any(m.item == "daily" for m in data.missing)
-    return unknown(data, "daily") if has_reason else Verdict("unknown", "too_few_candles")
+    if has_reason:
+        return unknown_with_reason(data, "daily")
+    return Verdict("unknown", "too_few_candles")
 
 
 def judge_close_streak(condition: CloseStreak, data: JudgingData) -> Verdict:
     """오늘 종가와 그 앞 days − 1 일의 종가가 모두 price 이상(또는 초과)."""
     if data.close is None:
-        return unknown(data, "price", "daily")
-    before: list[TossCandle] | None = earlier_days(data, condition.days - 1)
-    if before is None:
-        return candles_short(data)
+        return unknown_with_reason(data, "price", "daily")
+    past: list[TossCandle] = past_candles(data)
+    if len(past) < condition.days - 1:
+        return too_few_candles_verdict(data)
+    before: list[TossCandle] = past[len(past) - (condition.days - 1) :]
     closes: list[int] = [c.close for c in before] + [data.close]
     return verdict_of(all(COMPARE[condition.op](close, condition.price) for close in closes))
 
 
-def candles_until_streak_start(siblings: list[Condition], data: JudgingData) -> list[TossCandle]:
-    """같은 규칙의 연속 종가 조건이 시작된 날(돌파일)까지의 일봉.
+def breakout_candles(streak: CloseStreak, data: JudgingData) -> list[TossCandle] | Verdict:
+    """돌파일(오늘까지 끊기지 않고 이어진 연속의 첫날)까지의 끝난 일봉.
 
-    돌파일이 오늘이거나 연속 종가 조건이 없으면 빈 목록 (계산할 끝난 일봉이 없다).
+    연속이 오늘 시작했거나(끝난 일봉이 없다) 가진 일봉의 처음까지 이어져 첫날을 모르면 확인 못 함.
     """
+    if data.close is None:
+        return unknown_with_reason(data, "price", "daily")
+    past: list[TossCandle] = past_candles(data)
+    if not COMPARE[streak.op](data.close, streak.price):
+        return Verdict("unknown", "no_streak_today")
+    start: int = len(past)
+    while start > 0 and COMPARE[streak.op](past[start - 1].close, streak.price):
+        start -= 1
+    if start == len(past):
+        return Verdict("unknown", "breakout_today")
+    return too_few_candles_verdict(data) if start == 0 else past[: start + 1]
+
+
+def indicator_candles(
+    condition: Indicator, data: JudgingData, siblings: list[Condition]
+) -> list[TossCandle] | Verdict:
+    """지표를 계산할 일봉.
+
+    오늘이면 끝난 일봉 전부, 돌파일이면 같은 규칙의 연속 종가 조건이 시작된 날까지.
+    """
+    if condition.on == "today":
+        return past_candles(data)
     streaks: list[CloseStreak] = [c for c in siblings if isinstance(c, CloseStreak)]
-    if not streaks or streaks[0].days < 2 or len(data.candles) < streaks[0].days - 1:
-        return []
-    return data.candles[: len(data.candles) - (streaks[0].days - 1) + 1]
+    if len(streaks) != 1:
+        return Verdict("unknown", "needs_one_streak_condition")
+    return breakout_candles(streaks[0], data)
 
 
 def judge_indicator(condition: Indicator, data: JudgingData, siblings: list[Condition]) -> Verdict:
     """그날까지의 끝난 일봉으로 계산한 지표. on=streak_start 면 돌파일의 값."""
-    today: bool = condition.on == "today"
-    candles: list[TossCandle] = (
-        data.candles if today else candles_until_streak_start(siblings, data)
-    )
+    candles: list[TossCandle] | Verdict = indicator_candles(condition, data, siblings)
+    if isinstance(candles, Verdict):
+        return candles
     value: float | None = vars(compute_indicators(candles)[0])[condition.name] if candles else None
     if value is None:
-        return candles_short(data)
+        return too_few_candles_verdict(data)
     return verdict_of(COMPARE[condition.op](value, condition.value))
 
 
@@ -165,30 +188,47 @@ def report_of(data: JudgingData, period: Period) -> QuarterReport | None:
     return next((r for r in data.reports if r.period == period), None)
 
 
-def figure(report: QuarterReport | None, item: str, standalone: bool = True) -> float | None:
+def quarter_value(report: QuarterReport | None, item: str, standalone: bool = True) -> float | None:
     """분기 값. 영업이익률은 margin, 그 밖은 values 의 단독 또는 누적."""
     if report is None:
         return None
     if item == "operating_margin":
         return report.margin[0 if standalone else 1]
-    amount: object = report.values.get(item)
-    value: int | None = getattr(amount, "standalone" if standalone else "cumulative", None)
-    return value
+    amount: Amount | None = report.values.get(item)
+    if amount is None:
+        return None
+    return amount.standalone if standalone else amount.cumulative
+
+
+def financial_unknown(data: JudgingData, report: QuarterReport | None, item: str) -> Verdict:
+    """그 분기·그 항목의 받지 못한 이유를 먼저, 없으면 그 분기, 없으면 재무 전체의 이유."""
+    label: str | None = report.quarter if report else None
+    keys: list[str] = [f"financials.{label}.{item}", f"financials.{label}"] if label else []
+    for key in [*keys, "financials"]:
+        found: Missing | None = next((m for m in data.missing if m.item == key), None)
+        if found is not None:
+            return Verdict("unknown", f"{found.item}:{found.reason}")
+    return unknown_with_reason(data, "financials")
 
 
 def judge_financial(condition: Financial, data: JudgingData) -> Verdict:
     standalone: bool = condition.basis == "standalone"
-    value: float | None = figure(report_of(data, "latest"), condition.item, standalone)
+    latest: QuarterReport | None = report_of(data, "latest")
+    value: float | None = quarter_value(latest, condition.item, standalone)
     if value is None:
-        return unknown(data, "financials")
+        return financial_unknown(data, latest, condition.item)
     return verdict_of(COMPARE[condition.op](value, condition.value))
 
 
 def judge_vs_year_ago(condition: FinancialVsYearAgo, data: JudgingData) -> Verdict:
-    latest: float | None = figure(report_of(data, "latest"), condition.item)
-    year_ago: float | None = figure(report_of(data, "year_ago"), condition.item)
-    if latest is None or year_ago is None:
-        return unknown(data, "financials")
+    latest_report: QuarterReport | None = report_of(data, "latest")
+    year_ago_report: QuarterReport | None = report_of(data, "year_ago")
+    latest: float | None = quarter_value(latest_report, condition.item)
+    year_ago: float | None = quarter_value(year_ago_report, condition.item)
+    if latest is None:
+        return financial_unknown(data, latest_report, condition.item)
+    if year_ago is None:
+        return financial_unknown(data, year_ago_report, condition.item)
     return verdict_of(COMPARE[condition.op](latest, year_ago))
 
 
@@ -196,7 +236,7 @@ CASH_ITEMS: tuple[str, ...] = ("revenue", "receivables", "operating_cash_flow", 
 
 
 def cash_figures(report: QuarterReport | None) -> dict[str, float] | None:
-    values: dict[str, float | None] = {item: figure(report, item) for item in CASH_ITEMS}
+    values: dict[str, float | None] = {item: quarter_value(report, item) for item in CASH_ITEMS}
     found: dict[str, float] = {k: v for k, v in values.items() if v is not None}
     return found if len(found) == len(CASH_ITEMS) else None
 
@@ -214,7 +254,7 @@ def judge_cash_conversion(condition: CashConversionWorse, data: JudgingData) -> 
     latest: dict[str, float] | None = cash_figures(report_of(data, "latest"))
     year_ago: dict[str, float] | None = cash_figures(report_of(data, "year_ago"))
     if latest is None or year_ago is None:
-        return unknown(data, "financials")
+        return unknown_with_reason(data, "financials")
     if latest["revenue"] == 0 or year_ago["revenue"] == 0:
         return Verdict("unknown", "zero_revenue")
     receivables_up: bool = (
@@ -223,7 +263,7 @@ def judge_cash_conversion(condition: CashConversionWorse, data: JudgingData) -> 
     return verdict_of(receivables_up and cash_falls(latest, year_ago))
 
 
-def is_kind(record: DisclosureRecord, condition: Disclosure) -> bool:
+def matches_disclosure_type(record: DisclosureRecord, condition: Disclosure) -> bool:
     if condition.type == "largest_holder_change":
         return record.largest_holder_change
     return record.kind == PERIODIC_KIND and CORRECTION_MARK in record.title
@@ -232,9 +272,10 @@ def is_kind(record: DisclosureRecord, condition: Disclosure) -> bool:
 def judge_disclosure(condition: Disclosure, data: JudgingData) -> Verdict:
     """승인일 이후(승인일 포함)에 나온 그 종류의 공시. 날짜만 있어 승인 당일 것도 센다."""
     if any(m.item == "disclosures" for m in data.missing):
-        return unknown(data, "disclosures")
+        return unknown_with_reason(data, "disclosures")
     found: bool = any(
-        r.date >= data.approved_on and is_kind(r, condition) for r in data.disclosures
+        r.date >= data.approved_on and matches_disclosure_type(r, condition)
+        for r in data.disclosures
     )
     return verdict_of(found)
 
@@ -248,7 +289,10 @@ def judge_days_since_rule(condition: DaysSinceRule, data: JudgingData) -> Verdic
     ran: date | None = data.executed.get(condition.rule)
     if ran is None or ran >= data.today:
         return UNMET
-    passed: int = len([c for c in data.candles if c.day > ran]) + 1
+    past: list[TossCandle] = past_candles(data)
+    if any(m.item == "daily" for m in data.missing) or not past or past[0].day > ran:
+        return too_few_candles_verdict(data)
+    passed: int = len([c for c in past if c.day > ran]) + 1
     return verdict_of(passed >= condition.days)
 
 

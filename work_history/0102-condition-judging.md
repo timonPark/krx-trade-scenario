@@ -47,3 +47,51 @@
 - 테스트 자료: 돌파일 RSI 는 오르내리는 일봉 15개 + 돌파일 + 크게 오른 어제로 만들어, 돌파일 값과 어제 값이 다르게 했다 (어제 값으로 판정하면 실패한다).
 - 문서: TRD 5장 거래량 줄(장 마감은 15:19 까지의 오늘 봉 거래량), "규칙이 실행된 날부터 N거래일" 줄의 세는 법. 모델 docstring 도 같은 뜻으로.
 - 결과: 17 passed (모델 테스트와 함께 45 passed). ruff·format·함수 길이 통과.
+
+### 2026-12-15 12:56 FEAT 2. 테스트·검사 통과
+
+- backend: `uv run pytest` → 419 passed, ruff check·format(87 files), 함수 길이 통과.
+- frontend: `npm test` → 99 passed, lint 통과, build → built, check:api → 같다.
+
+### 2026-12-15 12:59 FEAT 3. 코드 리뷰
+
+세 도구(Claude 서브에이전트, Codex, agy)가 같은 지시로 동시에 리뷰했다. agy 앞뒤 `git status` 차이는 내가 그사이 기록 파일에 FEAT 2 를 덧붙인 것 하나뿐이었다 (agy 의 변경 없음). 세 도구 모두 마쳤다.
+
+### 2026-12-15 12:59 FEAT 4. 리뷰 검증 · 반영
+
+| # | 지적 (도구) | 판정 | 확인한 것 · 반영 |
+|---|---|---|---|
+| 1 | 돌파일을 "오늘 − (N−1)"로 고정해, 연속이 N일보다 길면 돌파일이 날마다 밀리고 다른 날 RSI 로 매수가 나갈 수 있음 (Claude 높음, agy 중간) | 적합 | 사실 확인. 오늘부터 거꾸로 걸어 연속이 끊기기 직전 날을 돌파일로 잡는다. 연속이 오늘 시작이면 "breakout_today", 가진 일봉의 처음까지 이어지면 too_few_candles. TRD 지표 줄에 적었다. 테스트 3개 |
+| 2 | 연속 종가 조건이 둘 이상이면 첫 것만 봄 (Codex 높음) | 적합 | 정확히 하나가 아니면 확인 못 함 "needs_one_streak_condition". 테스트 1개 |
+| 3 | 일봉을 못 받았거나 실행일까지 거슬러 가지 않아도 경과일을 불충족으로 판정 (셋 모두) | 적합 | daily 누락이거나 첫 일봉이 실행일보다 뒤면 확인 못 함. 테스트 1개 |
+| 4 | 판정 자료의 일봉이 "오늘 앞"이라는 약속만 믿음 (Claude) | 적합 | `past_candles` 로 오늘 이후 일봉을 한 곳에서 거른다. 테스트 1개 |
+| 5 | 승인 당일 공시를 센다고 정했지만 TRD 에 없고 경계 테스트도 없음 (Claude) | 적합 | 판단은 그대로 두고(날짜만 있어 알리는 쪽이 안전) TRD 공시 줄에 적고 당일 테스트를 더했다 |
+| 6 | 재무가 없을 때 다른 분기·항목의 이유가 붙음 (셋 모두) | 적합 | 그 분기·그 항목 → 그 분기 → 재무 전체 순으로 이유를 찾는다 (`financial_unknown`). 테스트 1개 |
+| 7 | `figure` 의 `object`·`getattr` 타입 (Claude, agy) | 적합 | `Amount \| None` 으로 직접 읽는다 |
+| 8 | 이름이 하는 일을 드러내지 않음 (Claude) | 적합 | `unknown_with_reason`, `quarter_value`, `matches_disclosure_type`, `too_few_candles_verdict` |
+| 9 | 소스 검사가 broker.toss 의 함수 import 와 상대 import 를 놓침 (Claude, agy) | 적합 | toss 에서는 TossCandle·TossPrice 만, 상대 import 금지 |
+| 10 | 완료 기준의 "RSI 76.7" 숫자가 테스트에 없음 (Claude) | 적합 | 돌파일까지 변화가 −233, +767 뿐인 일봉으로 RSI 가 정확히 76.7 이 되게 만들어, 76.7 이면 불충족·76.8 이면 충족 |
+| 11 | 테스트 도우미 이름(rising_then_flat)과 자료가 다름 (agy) | 적합 | 10번으로 바꾸며 지웠다 |
+| 12 | 빠진 테스트: 종가·거래량 None, 공시 Missing, 현금 ②만·최근 영업이익 0, 누적 경로, 오늘 지표, 순매도 judged_in_104, 정기공시 아닌 정정, no_value (셋 모두) | 적합 | 모두 더했다 (17 → 29개) |
+| 13 | `JUDGES: dict[str, Callable[..., Verdict]]` 인자 타입 없음 (Claude) | 부적합 | 조건 종류마다 인자 타입이 달라 하나의 Callable 타입으로 좁히면 오히려 틀린 표기가 된다. 판별은 `kind` 로 하고 각 함수는 타입을 명시했다 |
+
+돌연변이 확인 (복사 → 한 줄 바꿈 → 테스트 → `cp` 되돌림 → `cmp` 같음):
+
+| 바꾼 것 | 실패한 테스트 |
+|---|---|
+| 돌파일을 하루 전으로 고정 | test_breakout_rsi_above_76_7, test_breakout_day_stays_when_the_streak_runs_longer, test_breakout_rsi_needs_a_finished_breakout_day |
+| 오늘 돌파 허용 | test_breakout_rsi_needs_a_finished_breakout_day |
+| 경과일의 일봉 부족 허용 | test_days_since_a_rule_without_enough_candles_is_unknown |
+| 오늘 이후 일봉 섞기 | test_candles_on_or_after_today_are_ignored |
+| 승인 당일 공시 빼기 / 정기공시 아닌 정정 허용 | test_disclosure_edges |
+| 누적 무시 | test_cumulative_basis_reads_the_cumulative_value |
+| 재무 이유를 전체로만 | test_financial_unknown_names_the_missing_item_of_that_quarter |
+| 최근 영업이익 0 허용 | test_cash_conversion_edges |
+| broker.toss 의 fetch_price import / 상대 import 더하기 | test_strategy_package_stays_pure |
+
+모두 되돌린 뒤 29 passed.
+
+### 2026-12-15 13:02 after 1. 테스트·검사 통과
+
+- backend: `uv run pytest` → 431 passed, ruff check·format(87 files), 함수 길이 통과.
+- frontend: `npm test` → 99 passed, lint 통과, build → built, check:api → 같다.

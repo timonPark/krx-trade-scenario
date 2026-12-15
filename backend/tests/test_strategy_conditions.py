@@ -22,6 +22,7 @@ from krx_trade_scenario.strategy.model import (
     Financial,
     FinancialVsYearAgo,
     Indicator,
+    NetSellStreak,
     Price,
     PriceRange,
     StopPrice,
@@ -108,37 +109,50 @@ def test_close_streak_strictly_above() -> None:
     assert judge(streak, close=216_500, candles=touching) == UNMET
 
 
-def rising_then_flat() -> list[TossCandle]:
-    """돌파일까지 오르고 그 뒤 하루 내린 일봉: 돌파일 RSI 와 어제 RSI 가 다르다."""
-    zigzag: list[int] = [
-        210_000,
-        208_000,
-        211_000,
-        209_000,
-        212_000,
-        210_000,
-        213_000,
-        211_000,
-        214_000,
-        212_000,
-        215_000,
-        213_000,
-        214_500,
-        213_500,
-        215_500,
-    ]
-    return candles_with_closes([*zigzag, 216_000, 220_000])
+def breakout_candles(gain: int, loss: int, days_after: int) -> list[TossCandle]:
+    """돌파일 RSI14 가 정확히 100 × gain ÷ (gain + loss) 가 되는 일봉.
+
+    돌파일까지 14번의 종가 변화가 한 번 내림(loss)과 한 번 오름(gain)뿐이라 Wilder 평활 없이
+    첫 평균이 곧 RSI 다. 돌파일 뒤로 216,500원 마감이 days_after 일 이어진다.
+    """
+    start: int = 216_000 - gain + loss
+    closes: list[int] = [start] + [start - loss] * 13 + [216_000] + [216_500] * days_after
+    return candles_with_closes(closes)
 
 
-def test_indicator_on_the_streak_start_day() -> None:
-    days: list[TossCandle] = rising_then_flat()
-    start_rsi: float | None = wilder_rsi(days[:-1], 14)
-    assert start_rsi is not None and start_rsi != wilder_rsi(days, 14)
-    streak: CloseStreak = CloseStreak(op="gte", price=216_000, days=3)
-    for threshold, expected in ((start_rsi - 0.01, MET), (start_rsi, UNMET)):
-        rsi: Indicator = Indicator(name="rsi14", op="gt", value=threshold, on="streak_start")
-        verdict: Verdict = judge_condition(rsi, replace(BASE, candles=days), [streak, rsi])
-        assert verdict == expected
+def judge_breakout_rsi(days: list[TossCandle], streak_days: int = 3) -> Verdict:
+    streak: CloseStreak = CloseStreak(op="gte", price=216_000, days=streak_days)
+    rsi: Indicator = Indicator(name="rsi14", op="gt", value=76.7, on="streak_start")
+    return judge_condition(rsi, replace(BASE, close=216_500, candles=days), [streak, rsi])
+
+
+def test_breakout_rsi_above_76_7() -> None:
+    """예시 3번 증액: 216,000원 위 3거래일 안착 + 돌파일 RSI 76.7 초과."""
+    assert wilder_rsi(breakout_candles(767, 233, 1)[:-1], 14) == 76.7
+    assert judge_breakout_rsi(breakout_candles(768, 232, 1)) == MET
+    assert judge_breakout_rsi(breakout_candles(767, 233, 1)) == UNMET
+
+
+def test_breakout_day_stays_when_the_streak_runs_longer() -> None:
+    """연속이 5일째여도 돌파일은 연속의 첫날이다. 3일 전 날로 밀리지 않는다."""
+    long_run: list[TossCandle] = breakout_candles(767, 233, 3)
+    assert judge_breakout_rsi(long_run) == UNMET
+    assert wilder_rsi(long_run[:-2], 14) != 76.7
+
+
+def test_breakout_rsi_needs_a_finished_breakout_day() -> None:
+    today_only: list[TossCandle] = candles_with_closes([215_000] * 20)
+    assert judge_breakout_rsi(today_only) == Verdict("unknown", "breakout_today")
+    no_streak: Indicator = Indicator(name="rsi14", op="gt", value=76.7, on="streak_start")
+    verdict: Verdict = judge_condition(no_streak, BASE, [no_streak])
+    assert verdict == Verdict("unknown", "needs_one_streak_condition")
+
+
+def test_indicator_today_uses_finished_candles() -> None:
+    above_ma5: Indicator = Indicator(name="ma5", op="gte", value=206_000)
+    assert judge(above_ma5) == MET
+    assert judge(Indicator(name="ma5", op="gt", value=206_000)) == UNMET
+    assert judge(above_ma5, candles=candles_with_closes([206_000] * 4)).outcome == "unknown"
 
 
 def test_volume_at_least() -> None:
@@ -246,29 +260,116 @@ def test_too_few_candles_give_unknown() -> None:
     assert verdict == Verdict("unknown", "too_few_candles")
 
 
-def imported_modules(path: Path) -> list[str]:
+def imported_modules(path: Path) -> list[tuple[str, list[str]]]:
+    """(모듈, 가져온 이름들). 상대 import 는 모듈 이름 앞에 "." 을 붙인다."""
     tree: ast.Module = ast.parse(path.read_text())
-    found: list[str] = []
+    found: list[tuple[str, list[str]]] = []
     for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and node.module:
-            found.append(node.module)
+        if isinstance(node, ast.ImportFrom):
+            module: str = "." * node.level + (node.module or "")
+            found.append((module, [alias.name for alias in node.names]))
         elif isinstance(node, ast.Import):
-            found += [alias.name for alias in node.names]
+            found += [(alias.name, []) for alias in node.names]
     return found
 
 
 def test_strategy_package_stays_pure() -> None:
-    """strategy/ 는 collect/·broker.toss(값 타입)·자기 자신만 가져오고 바깥과 시각을 모른다."""
-    allowed: tuple[str, ...] = (
-        "krx_trade_scenario.strategy",
-        "krx_trade_scenario.collect",
-        "krx_trade_scenario.broker.toss",
-    )
+    """strategy/ 는 collect/·broker.toss 의 값 타입·자기 자신만 가져오고 바깥과 시각을 모른다."""
+    allowed: tuple[str, ...] = ("krx_trade_scenario.strategy", "krx_trade_scenario.collect")
+    toss_values: set[str] = {"TossCandle", "TossPrice"}
     for path in STRATEGY_DIR.glob("*.py"):
-        project: list[str] = [
-            m for m in imported_modules(path) if m.startswith("krx_trade_scenario")
-        ]
-        assert all(m.startswith(allowed) for m in project), path.name
+        for module, names in imported_modules(path):
+            assert not module.startswith("."), f"{path.name}: 상대 import {module}"
+            if module == "krx_trade_scenario.broker.toss":
+                assert set(names) <= toss_values, f"{path.name}: {names}"
+            elif module.startswith("krx_trade_scenario"):
+                assert module.startswith(allowed), f"{path.name}: {module}"
         text: str = path.read_text()
         for banned in ("httpx", "sqlalchemy", "datetime.now", "date.today", ".now("):
             assert banned not in text, f"{path.name}: {banned}"
+
+
+def test_missing_close_or_volume_give_unknown() -> None:
+    no_daily: list[Missing] = [Missing("daily", "unreachable")]
+    below_stop: Close = Close(op="lt", target=StopPrice())
+    assert judge(below_stop, close=None, missing=no_daily) == Verdict(
+        "unknown", "daily:unreachable"
+    )
+    assert judge(Volume(shares=1), volume=None, missing=no_daily).outcome == "unknown"
+
+
+def test_cumulative_basis_reads_the_cumulative_value() -> None:
+    split: QuarterReport = QuarterReport(
+        "2026Q3", "latest", {"revenue": Amount(10, 30)}, (None, None)
+    )
+    assert (
+        judge(Financial(item="revenue", op="gte", value=30, basis="cumulative"), reports=[split])
+        == MET
+    )
+    assert judge(Financial(item="revenue", op="gte", value=30), reports=[split]) == UNMET
+
+
+def test_financial_unknown_names_the_missing_item_of_that_quarter() -> None:
+    reasons: list[Missing] = [
+        Missing("financials.2026Q2.receivables", "not_in_report"),
+        Missing("financials.2026Q3.operating_income", "no_previous_report"),
+    ]
+    latest: QuarterReport = report("latest", {})
+    grew: FinancialVsYearAgo = FinancialVsYearAgo(item="operating_income", op="gte")
+    verdict: Verdict = judge(grew, reports=[latest], missing=reasons)
+    assert verdict == Verdict("unknown", "financials.2026Q3.operating_income:no_previous_report")
+
+
+def test_cash_conversion_edges() -> None:
+    worse: CashConversionWorse = CashConversionWorse()
+    base: dict[str, int] = {
+        "revenue": 1000,
+        "receivables": 100,
+        "operating_cash_flow": 80,
+        "operating_income": 100,
+    }
+    only_cash: dict[str, int] = {**base, "operating_cash_flow": 50}
+    loss_now: dict[str, int] = {**base, "receivables": 150, "operating_income": 0}
+    assert judge(worse, reports=cash_reports(only_cash, base)) == UNMET
+    assert judge(worse, reports=cash_reports(loss_now, base)) == UNMET
+    no_financials: list[Missing] = [Missing("financials", "no_dart_key")]
+    assert judge(worse, reports=[], missing=no_financials).outcome == "unknown"
+
+
+def test_disclosure_edges() -> None:
+    holder: Disclosure = Disclosure(type="largest_holder_change")
+    correction: Disclosure = Disclosure(type="periodic_correction")
+    same_day: DisclosureRecord = disclosure(APPROVED_ON, "대량보유", "지분공시", True)
+    not_periodic: DisclosureRecord = disclosure(TODAY, "[정정]주요사항보고서", "주요사항보고")
+    assert judge(holder, disclosures=[same_day]) == MET
+    assert judge(correction, disclosures=[not_periodic]) == UNMET
+    no_list: list[Missing] = [Missing("disclosures", "dart_unreachable")]
+    assert judge(holder, missing=no_list) == Verdict("unknown", "disclosures:dart_unreachable")
+
+
+def test_days_since_a_rule_without_enough_candles_is_unknown() -> None:
+    since_entry: DaysSinceRule = DaysSinceRule(rule="진입", days=20)
+    no_daily: list[Missing] = [Missing("daily", "unreachable")]
+    ran: dict[str, date] = {"진입": TODAY - timedelta(days=40)}
+    assert judge(since_entry, candles=[], executed=ran, missing=no_daily).outcome == "unknown"
+    assert judge(since_entry, executed=ran) == Verdict("unknown", "too_few_candles")
+
+
+def test_candles_on_or_after_today_are_ignored() -> None:
+    since_entry: DaysSinceRule = DaysSinceRule(rule="진입", days=20)
+    days: list[TossCandle] = candles_with_closes([206_000] * 30)
+    later: list[TossCandle] = [candle(TODAY + timedelta(days=i), 206_000) for i in range(3)]
+    executed_18_before: dict[str, date] = {"진입": days[-19].day}
+    assert judge(since_entry, candles=days + later, executed=executed_18_before) == UNMET
+    streak: CloseStreak = CloseStreak(op="gte", price=216_000, days=2)
+    high_later: list[TossCandle] = [candle(TODAY, 220_000)]
+    assert judge(streak, close=216_000, candles=days + high_later) == UNMET
+
+
+def test_net_sell_streak_waits_for_issue_104() -> None:
+    sells: NetSellStreak = NetSellStreak(investor="foreign", days=3)
+    assert judge(sells) == Verdict("unknown", "judged_in_104")
+
+
+def test_unknown_without_a_recorded_reason_says_no_value() -> None:
+    assert judge(PriceRange(low=1, high=2), price=None) == Verdict("unknown", "no_value")
