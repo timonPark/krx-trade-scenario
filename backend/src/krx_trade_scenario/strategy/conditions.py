@@ -296,9 +296,27 @@ def judge_days_since_rule(condition: DaysSinceRule, data: JudgingData) -> Verdic
     return verdict_of(passed >= condition.days)
 
 
+def flows_for_judging(data: JudgingData) -> list[Flow]:
+    """판정에 쓸 수급 줄, 오래된 날부터. 오늘 날짜 줄은 장중 잠정치일 수 있어 뺀다.
+
+    이 기준은 #101 (네이버 수급 최근 줄이 확정되는 때)의 결과로 확정한다. 바꿀 곳은 여기 하나다.
+    """
+    return sorted((f for f in data.flows if f.day < data.today), key=lambda f: f.day)
+
+
+def net_of(flow: Flow, investor: str) -> int:
+    return flow.foreign_net if investor == "foreign" else flow.institution_net
+
+
 def judge_net_sell_streak(condition: NetSellStreak, data: JudgingData) -> Verdict:
-    """#104 에서 만든다. 그 전에는 확인 못 함이라 이 조건을 가진 규칙은 행동하지 않는다."""
-    return Verdict("unknown", "judged_in_104")
+    """판정에 쓸 최근 days 줄의 순매수가 모두 음수(순매도). 0 은 순매도가 아니다."""
+    if any(m.item == "flows" for m in data.missing):
+        return unknown_with_reason(data, "flows")
+    usable: list[Flow] = flows_for_judging(data)
+    if len(usable) < condition.days:
+        return Verdict("unknown", "too_few_flows")
+    recent: list[Flow] = usable[-condition.days :]
+    return verdict_of(all(net_of(f, condition.investor) < 0 for f in recent))
 
 
 def judge_condition(condition: Condition, data: JudgingData, siblings: list[Condition]) -> Verdict:
