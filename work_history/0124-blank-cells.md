@@ -6,7 +6,7 @@
 | 브랜치 | issue/124-blank-cells |
 | 이슈 카테고리 | CHORE |
 | 시작 시간 | 2026-12-16 10:10 |
-| 완료 시간 | |
+| 완료 시간 | 2026-12-16 10:20 |
 | PR | https://github.com/timonPark/krx-trade-scenario/pull/125 |
 
 ## 중단
@@ -49,3 +49,13 @@ PR https://github.com/timonPark/krx-trade-scenario/pull/125
 ### 2026-12-16 10:20 after 4. 추가 작업 또는 머지
 
 사용자가 "네 머지하세요"라고 했다. 추가 의견 없음.
+
+### 2026-12-16 10:20 after 5. 회고
+
+1. 도구: 머지 직전에 기록 커밋을 푸시하면 `gh pr merge` 가 "Base branch was modified" 로 한 번 실패한다
+   - 겪은 일: #114, #124 모두 after 4 의 기록 커밋을 푸시한 바로 뒤 머지가 이 오류로 실패했고, 몇 초 뒤 다시 하자 됐다 (PR 상태는 MERGEABLE CLEAN).
+   - 고칠 곳: `docs/issue-workflow/README.md` after 4 의 "하는 일"에 "이 오류면 몇 초 뒤 다시 머지한다"를 더한다.
+
+### 2026-12-16 10:20 after 6. 최종 기록
+
+결과: PR #125 를 squash 머지했다. 작업 기록 도구가 공백만 있는 칸을 빈 칸으로 본다.
