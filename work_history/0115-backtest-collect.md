@@ -84,3 +84,89 @@ FEAT (이슈 라벨과 같다).
 5. `backtest/cli.py` `krx-backtest collect` (아이디·비밀번호로 키 풀기) → 확인: 명령 테스트 (가짜 서버, 테스트 저장소)
 6. `.gitignore`, backend/README.md 실행법(caffeinate, 며칠에 나눠 돌림), dart-api.md 이유 표 → 확인: 문서 읽기
 7. 검사 모두 통과 → 리뷰 세 도구 → 반영
+
+### 2026-12-16 14:31 FEAT 1. TDD
+
+플랜의 동작마다 테스트를 쓰고 통과시켰다.
+
+| 동작 | 테스트 | 먼저 실패를 봤는가 |
+|---|---|---|
+| 주소마다 호출 간격 (`outbound.keep_gap`) | test_outbound: 간격 지킴, 다른 주소는 안 기다림 | 봄 (import 실패) |
+| 토스 일봉 한 쪽 `fetch_daily_candle_page(before)` | test_backtest_sources 2개 | 같은 명령에서 구현까지 써서 따로 보지 못함 |
+| 네이버 `fetch_flows(bizdate, page_size)`, `fetch_listed_stocks` | test_backtest_sources 2개 | 봄 (import 실패) |
+| DART 020 → `dart_limit`, 공시 시작일 `since` | test_backtest_sources 2개 | 봄 (2 failed) |
+| 캐시 쓰기·읽기 `backtest/store.py` | test_backtest_store 5개 | 구현을 먼저 써서 보지 못함 |
+| 모으기 `backtest/collect.py` | test_backtest_collect 11개 (완료 기준 1~6, DART 한도, 키 거부·목록 실패 중단) | 처음 돌렸을 때 2개 실패 (테스트 쪽 거름 조건) |
+| 명령 `krx-backtest collect` | test_backtest_cli 2개 (키·토큰·DART 키가 캐시·출력·로그에 없음, 틀린 비밀번호) | 보지 못함 |
+
+- 가짜 서버를 늘렸다: 토스 `histories`(종목별 일봉, before·nextBefore), 네이버 `bizdate`·시가총액 목록, DART 보고서 줄에 `rcept_no`.
+- 바꾼 기존 테스트: test_stock_dart 의 020 기대값 `dart_failed` → `dart_limit` (이번에 이유를 나눴다). 공시만 실패하는 경우는 다른 상태(800)로 바꿔 그 테스트의 뜻을 지켰다.
+- 화면: `frontend/src/stock.ts` 에 `dart_limit` 문구 (종목 자료에서도 이 이유가 나올 수 있다).
+- 문서: backend/README.md 실행법(caffeinate, 며칠에 나눠 돎, 끊기면 다시 실행), TRD 패키지 표에 backtest/, dart-api.md 이유 표, naver-api.md 리츠·인프라 결정, .gitignore.
+
+### 2026-12-16 14:31 FEAT 2. 테스트·검사 통과
+
+- backend: `uv run pytest` → 559 passed (176초), `ruff check` → All checks passed, `ruff format --check` → 103 files already formatted, `check_function_length.py` → 통과(출력 없음).
+- frontend: `npm test` → 99 passed, `npm run lint` → 통과, `npm run build` → built, `npm run check:api` → api-types.gen.ts 가 지금의 백엔드와 같다.
+
+### 2026-12-16 14:40 FEAT 3. 코드 리뷰
+
+세 도구에 같은 지시(docs/issue-workflow/code-review.md 본보기, 특히 볼 것: 미래 자료, 이어 받기의 겹침·빠짐, 반쯤 받은 자료, 키 노출, 주문 API)를 동시에 주었다.
+
+- Codex (model: gpt-6-astra): 지적 7개.
+- agy: 지적 12개. 실행 앞뒤 `git status` 같음.
+- Claude Code (새 서브에이전트): 버그 10개, 코드 규칙, 빠진 테스트. 주문 API 호출 없음, 키 노출 없음 확인.
+
+### 2026-12-16 14:40 FEAT 4. 리뷰 검증
+
+같은 지적은 합쳤다.
+
+| 지적한 도구 | 파일:줄 | 내용 | 판정 | 확인한 것 / 부적합 이유 |
+|---|---|---|---|---|
+| Codex·agy·Claude | stock_dart.py holder_or_none | 대량보유 조회 실패(020 포함)를 삼켜 덜 된 공시가 완성본으로 남음 | 적합 | `read_disclosures` 가 `holder_or_none` 으로 모든 DartRefused 를 None 으로 바꾼다. 모으기는 `strict_holder=True` 로 올려 보내게 함 |
+| Codex·Claude | collect.py filed_reports | 최근 분기의 연결/별도 구분을 5년 내내 써 다른 구분의 분기가 빠짐 | 적합 | 구분에 보고서가 없는 분기는 다른 구분 ReportBook 으로 받음 |
+| Codex | collect.py filed_report | 앞 분기 보고서가 나중에 정정되면 그 값이 이 분기 접수일부터 쓰임 | 적합 | 접수일 = 계산에 쓴 두 보고서 가운데 늦은 날 |
+| Codex | collect.py collect_history | 날을 넘겨 이어 받으면 판정 첫날이 바뀌어 자료마다 기간이 다름 | 적합 | 판정 첫날을 period.json 에 고정 |
+| agy | collect.py Period.first_quarter | 1~5월에 돌리면 판정 첫날의 전년 같은 분기가 빠짐 | 적합 | 2028-02-29 → 첫날 2023-02-28 의 최근 분기 2022Q3, 필요한 2021Q3·Q2 가 빠졌다. 첫날 기준 두 분기 전의 전년 같은 분기의 앞 분기부터로 바꿈 |
+| Claude | collect.py collect_flows | 오늘 줄(잠정치)이 캐시에 영구히 남음 | 적합 | 오늘 줄을 빼고 씀 (naver-api.md 5절) |
+| Codex | collect.py older_flows | 같은 쪽을 되풀이하면 덜 받은 수급을 완성본으로 씀 | 적합 | 더 옛날이 없는데 빈 응답도 아니면 naver_changed 실패 |
+| agy·Claude | collect.py older_candles | 더 옛날이 안 오는데 nextBefore 가 남으면 끝없이 돎 | 적합 | 그때 TossRefused("unreachable") |
+| agy | collect.py collect_all_dart | 한도로 멈출 때 이미 다른 이유로 실패한 항목을 한 번 더 적음 | 적합 | 이미 남은 (종목, 항목)은 두지 않음 |
+| agy | naver.py fetch_listed_stocks | 목록 쪽 사이 순위가 바뀌면 같은 종목이 두 번 | 적합 | 종목코드로 한 번만 |
+| Claude | collect.py collect_history | 끊기면 지난 실행의 failures.json 이 남음 | 적합 | finally 로 이번 실행의 실패를 씀 |
+| Claude | outbound.py wait_for_gap | 잠금을 쥔 채 기다려 다른 주소도 막음 | 적합 | 보낼 때를 잡고 잠금 밖에서 기다림 |
+| Claude | collect.py collect_dart corp_of | 회사 목록 실패가 모든 종목의 DART 를 멈춤 | 부적합 | 회사 목록 없이는 어느 종목도 받을 수 없어 멈추는 것이 맞다 (로그에 이유가 남고 다음 실행에 잇는다) |
+| Claude | dart-api.md 4절 | 정정 보고서의 rcept_no 가 원본인지 확인 안 됨 | 적합 | 가짜 서버로는 확인할 수 없어 문서에 "확인하지 못함"과 위험을 적음 |
+| Claude | stock_dart.py | 과거 공시를 지금의 최대주주로 판별하는 한계가 문서에 없음 | 적합 | dart-api.md 에 적음 |
+| Claude | collect.py 거래대금 미달 | 다시 실행마다 첫 쪽을 다시 부름 | 적합 (문서) | 의도한 동작. README 에 적음 |
+| 셋 모두 | collect.py·cli.py·outbound.py·테스트 | 지역 변수 타입 표기 빠짐 | 적합 | settings, figures, found, missing, parser, sub, parts, period, reports 에 붙임 |
+| Claude | collect.py older_*·filed_on, naver.py listed_page, cli.py collect | 이름이 하는 일을 드러내지 않거나 함수와 겹침 | 적합 | fetch_older_candles, fetch_older_flows, read_filing_day, fetch_listed_page, collect_parser |
+| Codex·agy·Claude | 테스트 | 원자적 쓰기 중단, 진행 중 오늘 봉, 이어 받는 도중 실패, 짧은 상장 수급, 겹치는 쪽, pace 호출, stderr·키 없는 계정 | 적합 | 테스트 추가 (반영 이력) |
+
+### 2026-12-16 14:41 FEAT 5. 반영
+
+적합 판정을 모두 반영했다 (리뷰 검증 표). 더한 테스트는 지키는 줄을 바꿔 실패를 본 뒤 저장소 밖에 복사해 둔 파일로 되돌렸다 (`cmp` 같음: collect.py, store.py).
+
+| 테스트 | 바꾼 줄 | 본 실패 |
+|---|---|---|
+| test_holder_limit_leaves_no_disclosures | strict_holder=False | 1 failed |
+| test_a_later_corrected_previous_report_delays_the_filing_day | 접수일 = 이 분기 보고서만 | 1 failed |
+| test_a_quarter_only_in_separate_statements_is_kept | 다른 구분 안 봄 | 1 failed |
+| test_the_first_day_stays_when_collection_resumes_later | period.json 대신 매번 계산 | 1 failed |
+| test_flows_reach_back_and_do_not_repeat_days | 오늘 줄 거르기 지움 | 1 failed |
+| test_overlapping_candle_pages_keep_each_day_once | 겹친 날 거르기 지움 | 1 failed |
+| test_an_aborted_run_leaves_its_own_failures | finally 지움 | 1 failed |
+| test_a_stock_listed_twice_is_collected_once | 종목코드 중복 거르기 지움 | 1 failed |
+| test_a_repeated_flow_page_is_a_failure | naver_changed 대신 받은 데까지 | 1 failed |
+| test_todays_unfinished_candle_is_left_out | closed_candles 지움 | 1 failed |
+| test_a_failure_midway_leaves_no_half_file | 도중 실패를 삼키고 받은 데까지 | 1 failed |
+| test_a_write_cut_off_before_the_rename_leaves_no_file | 임시 파일 없이 바로 씀 | 1 failed |
+
+- 나머지 더한 테스트(test_a_young_stock_keeps_the_flows_it_has, test_collect_paces_the_services, test_an_account_without_a_toss_key_is_told_so, stderr 확인)는 이번 수정이 아니라 있던 동작을 지키는 것이라 실패를 따로 보지 않았다.
+- 가짜 서버: 토스 `history_fail_after`·`overlapping_pages`, 네이버 `ignores_bizdate`, DART `receipts`.
+- 문서: dart-api.md 4절(정정 보고서 확인하지 못함과 위험, 접수일 규칙, 지금의 최대주주로 판별하는 한계), README(뺀 종목의 첫 쪽 재호출, period.json).
+
+### 2026-12-16 14:44 after 1. 테스트·검사 통과
+
+- backend: `uv run pytest` → 573 passed (202초), `ruff check` → All checks passed, `ruff format --check` → 103 files already formatted, `check_function_length.py` → 통과.
+- frontend: `npm test` → 99 passed, `npm run lint` → 통과, `npm run build` → built, `npm run check:api` → 같다.

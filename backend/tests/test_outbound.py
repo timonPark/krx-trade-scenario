@@ -1,8 +1,9 @@
 import logging
+import time
 
 import pytest
 
-from krx_trade_scenario.outbound import Unreachable, call
+from krx_trade_scenario.outbound import Unreachable, call, keep_gap
 from tests.fake_server import closed_port_url
 from tests.fake_toss import FAKE_PUBLIC_IP, FakeToss
 
@@ -38,3 +39,24 @@ def test_invalid_url_is_unreachable_without_the_url() -> None:
 
     assert raised.value.__context__ is None
     assert "secret-in-the-path" not in str(raised.value)
+
+
+def test_calls_to_a_paced_address_keep_the_gap(fake_toss: FakeToss) -> None:
+    keep_gap(fake_toss.base_url, 0.2)
+    started: float = time.monotonic()
+
+    call("GET", f"{fake_toss.base_url}/ip")
+    call("GET", f"{fake_toss.base_url}/ip")
+    call("GET", f"{fake_toss.base_url}/ip")
+
+    assert time.monotonic() - started >= 0.4
+
+
+def test_other_addresses_are_not_paced(fake_toss: FakeToss) -> None:
+    keep_gap("http://127.0.0.1:1", 5.0)
+    started: float = time.monotonic()
+
+    call("GET", f"{fake_toss.base_url}/ip")
+    call("GET", f"{fake_toss.base_url}/ip")
+
+    assert time.monotonic() - started < 1.0

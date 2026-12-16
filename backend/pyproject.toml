@@ -18,6 +18,7 @@ dependencies = [
 
 [project.scripts]
 krx-trade-scenario = "krx_trade_scenario.cli:main"
+krx-backtest = "krx_trade_scenario.backtest.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.11.21,<0.12.0"]

@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from ipaddress import ip_address
 from typing import Literal
+from urllib.parse import urlencode
 
 import httpx
 from pydantic import BaseModel, Field, ValidationError
@@ -100,6 +101,7 @@ class CandleItem(BaseModel):
 
 class CandlePage(BaseModel):
     candles: list[CandleItem]
+    next_before: str | None = Field(default=None, alias="nextBefore")
 
 
 class CandlesAnswer(BaseModel):
@@ -114,6 +116,14 @@ class BuyingPowerResult(BaseModel):
 
 class BuyingPowerAnswer(BaseModel):
     result: BuyingPowerResult
+
+
+@dataclass(frozen=True)
+class TossCandlePage:
+    """일봉 한 쪽 (오래된 것부터)과, 더 옛날을 이어 받을 때 before 로 넘길 값 (없으면 None)."""
+
+    candles: list["TossCandle"]
+    next_before: str | None
 
 
 @dataclass(frozen=True)
@@ -322,20 +332,37 @@ def to_candle(item: CandleItem) -> TossCandle:
     )
 
 
-def fetch_daily_candles(key: TossKey, stock_code: str) -> list[TossCandle]:
-    """최근 일봉 200개를 오래된 것부터. 진행 중인 오늘 봉이 들어 있을 수 있다.
+def candles_path(stock_code: str, before: str | None) -> str:
+    query: dict[str, str] = {
+        "symbol": stock_code,
+        "interval": "1d",
+        "count": str(DAILY_CANDLE_COUNT),
+    }
+    return f"/api/v1/candles?{urlencode(query | ({'before': before} if before else {}))}"
 
-    받지 못하면 TossRefused. 주문 API 는 부르지 않는다.
+
+def fetch_daily_candle_page(
+    key: TossKey, stock_code: str, before: str | None = None
+) -> TossCandlePage:
+    """일봉 200개를 오래된 것부터. before 를 주면 그 날을 포함해 그 앞을 받는다.
+
+    before 가 없으면 진행 중인 오늘 봉이 들어 있을 수 있다. 받지 못하면 TossRefused.
+    주문 API 는 부르지 않는다.
     """
-    path: str = f"/api/v1/candles?symbol={stock_code}&interval=1d&count={DAILY_CANDLE_COUNT}"
-    response: httpx.Response = get_with_shared_token(key, path)
+    response: httpx.Response = get_with_shared_token(key, candles_path(stock_code, before))
     if response.status_code != 200:
         raise TossRefused(reason_for_read_failure(response))
     try:
-        items: list[CandleItem] = CandlesAnswer.model_validate_json(response.content).result.candles
+        page: CandlePage = CandlesAnswer.model_validate_json(response.content).result
     except ValidationError:
         raise TossRefused("unreachable") from None
-    return sorted((to_candle(item) for item in items), key=lambda candle: candle.day)
+    candles: list[TossCandle] = sorted((to_candle(i) for i in page.candles), key=lambda c: c.day)
+    return TossCandlePage(candles, page.next_before)
+
+
+def fetch_daily_candles(key: TossKey, stock_code: str) -> list[TossCandle]:
+    """최근 일봉 200개를 오래된 것부터. 진행 중인 오늘 봉이 들어 있을 수 있다."""
+    return fetch_daily_candle_page(key, stock_code).candles
 
 
 def fetch_buying_power(key: TossKey, account_seq: int) -> int:
