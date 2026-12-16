@@ -70,3 +70,17 @@ mkcert -CAROOT              # 이 폴더의 rootCA.pem 이 CA 파일이다. root
 - **다른 Mac**: `rootCA.pem` 을 열어 키체인에 추가하고, 그 인증서의 "신뢰"를 "항상 신뢰"로 바꾼다.
 
 등록한 기기의 브라우저에서 `https://<이 PC 의 내부 IP>:8200` 을 열면 경고 없이 화면이 보인다.
+
+## 5년치 과거 자료 모으기 (과거 자료 검증)
+
+```bash
+cd ~/Project/krx-trade-scenario && docker compose up -d
+cd ~/Project/krx-trade-scenario/backend && caffeinate -i uv run krx-backtest collect
+```
+
+- 아이디와 비밀번호를 묻는다. 그 계정에 넣은 토스 키를 풀어 일봉을 받는다 (주문 API 는 부르지 않는다). DART 키는 `.env` 의 `KRX_DART_KEY`.
+- 받는 것: 지금 상장된 보통주·우선주(스팩 제외) 가운데 최근 20거래일 평균 거래대금 10억 원 이상인 종목의 일봉(토스, 수정주가), 분기 재무와 접수일·공시(DART), 외국인·기관 순매수(네이버). 판정 첫날(오늘의 5년 전)에도 판정할 수 있게 그 앞 자료까지 받는다.
+- 쌓이는 곳: `backend/.cache/backtest/` (git 에 넣지 않는다). 종목마다 `<종목코드>/{candles,financials,disclosures,flows}.json`, 맨 위에 `stocks.json`(고른 종목)과 `failures.json`(받지 못한 것과 이유).
+- **오래 걸린다.** 토스 약 10~20분, 네이버 약 3~4시간. 맥이 잠들면 멈추므로 `caffeinate -i` 로 돌린다.
+- **며칠에 나눠 돈다.** DART 는 요청 제한(약 2만 건, docs/dart-api.md 7절)에 걸리면 그 실행의 DART 받기만 멈추고 나머지는 계속한다. 다음 날 같은 명령을 다시 돌리면 이어 받는다.
+- **끊겨도 다시 실행하면 된다.** 종목 × 자료 종류마다 끝까지 받은 파일만 남고, 있는 파일은 다시 부르지 않는다. 거래대금 미달로 뺀 종목은 파일이 없어 다시 실행할 때마다 첫 일봉 한 번(종목당 1회, 약 2분)만 다시 부른다. 판정 첫날은 처음 실행한 날로 `period.json` 에 고정된다. 처음부터 다시 받으려면 그 폴더를 지운다.

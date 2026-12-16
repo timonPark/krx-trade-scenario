@@ -20,9 +20,9 @@ def signed(value: int) -> str:
     return f"{value:+,}" if value else "0"
 
 
-def flow_row(day: date, foreign: int, institution: int) -> dict[str, object]:
+def flow_row(day: date, foreign: int, institution: int, code: str = CELLTRION) -> dict[str, object]:
     return {
-        "itemCode": CELLTRION,
+        "itemCode": code,
         "bizdate": day.strftime("%Y%m%d"),
         "foreignerPureBuyQuant": signed(foreign),
         "foreignerHoldRatio": "26.35%",
@@ -33,10 +33,10 @@ def flow_row(day: date, foreign: int, institution: int) -> dict[str, object]:
     }
 
 
-def trading_days(count: int) -> list[date]:
-    """FIRST_DAY 부터 거꾸로 평일 count 개, 최근 날부터."""
+def trading_days(count: int, first: date = FIRST_DAY) -> list[date]:
+    """first 부터 거꾸로 평일 count 개, 최근 날부터."""
     days: list[date] = []
-    day: date = FIRST_DAY
+    day: date = first
     while len(days) < count:
         if day.weekday() < 5:
             days.append(day)
@@ -58,6 +58,11 @@ class FakeNaver:
     # 줄 목록이 아닌 값을 넣으면 모양이 바뀐 응답으로 그대로 돌려준다.
     # bytes 는 JSON 이 아닌 본문(HTML 오류 쪽 등)이다.
     stocks: dict[str, object] = field(default_factory=lambda: {CELLTRION: celltrion_flows()})
+    # 시가총액 목록: 시장 → 항목 (itemCode, stockName, stockEndType). 한 쪽은 list_page_size 개.
+    listed: dict[str, list[dict[str, str]]] = field(default_factory=dict)
+    list_page_size: int = 100
+    # 켜면 bizdate 를 무시하고 늘 최근 쪽을 준다 (같은 쪽을 되풀이하는 응답).
+    ignores_bizdate: bool = False
     # 설정하면 이 상태 코드에 빈 본문을 돌려준다.
     status: int | None = None
     requests: list[FakeRequest] = field(default_factory=list)
@@ -67,10 +72,29 @@ class FakeNaver:
         if self.status is not None:
             return FakeReply(self.status, b"", "application/json")
         parts: SplitResult = urlsplit(request.path)
+        params: dict[str, str] = dict(parse_qsl(parts.query))
+        if parts.path.startswith("/api/stocks/marketValue/"):
+            return self.answer_listed(parts.path.rsplit("/", 1)[1], params)
         stock_code: str = parts.path.removeprefix("/api/stock/").removesuffix("/trend")
-        size: int = int(dict(parse_qsl(parts.query)).get("pageSize", "10"))
         rows: object = self.stocks.get(stock_code, [])
         if isinstance(rows, bytes):
             return FakeReply(200, rows, "text/html")
-        body: object = rows[:size] if isinstance(rows, list) else rows
+        body: object = rows if not isinstance(rows, list) else self.flow_page(rows, params)
+        return FakeReply(200, json.dumps(body).encode(), "application/json;charset=UTF-8")
+
+    def flow_page(self, rows: list[object], params: dict[str, str]) -> list[object]:
+        """실제처럼 bizdate 가 있으면 그날 앞의 줄부터 pageSize 개 (최근 날부터)."""
+        bizdate: str | None = None if self.ignores_bizdate else params.get("bizdate")
+        older: list[object] = [
+            r
+            for r in rows
+            if bizdate is None or (isinstance(r, dict) and str(r.get("bizdate")) < bizdate)
+        ]
+        return older[: int(params.get("pageSize", "10"))]
+
+    def answer_listed(self, market: str, params: dict[str, str]) -> FakeReply:
+        items: list[dict[str, str]] = self.listed.get(market, [])
+        size: int = min(int(params.get("pageSize", "20")), self.list_page_size)
+        start: int = (int(params.get("page", "1")) - 1) * size
+        body: dict[str, object] = {"stocks": items[start : start + size], "totalCount": len(items)}
         return FakeReply(200, json.dumps(body).encode(), "application/json;charset=UTF-8")

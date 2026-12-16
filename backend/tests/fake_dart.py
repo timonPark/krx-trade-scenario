@@ -143,6 +143,14 @@ def celltrion_disclosures() -> dict[str, list[dict[str, object]]]:
     }
 
 
+def receipt_number(quarter: Quarter) -> str:
+    """보고서의 접수번호. 앞 8자리가 접수일: 분기말 다음 달 14일 (사업보고서는 석 달 뒤 14일)."""
+    year, month = (
+        (quarter.year + 1, 3) if quarter.number == 4 else (quarter.year, quarter.number * 3 + 2)
+    )
+    return f"{year}{month:02d}14000001"
+
+
 def corp_code_zip(corps: list[tuple[str, str, str]]) -> bytes:
     """CORPCODE.xml 하나가 든 ZIP. 비상장사는 stock_code 가 공백이다."""
     items: str = "".join(
@@ -182,6 +190,8 @@ class FakeDart:
     # forced_path 를 정하면 그 경로에만.
     forced_status: str | None = None
     forced_path: str | None = None
+    # 분기 → 접수번호. 정해 두지 않은 분기는 receipt_number 로 만든다.
+    receipts: dict[Quarter, str] = field(default_factory=dict)
     # 공시검색 한 쪽의 항목 수 (쪽 넘김을 만든다).
     page_size: int = 100
     requests: list[tuple[str, dict[str, str]]] = field(default_factory=list)
@@ -230,9 +240,12 @@ class FakeDart:
         rows: list[dict[str, object]] | None = self.reports.get(
             (Quarter(int(params["bsns_year"]), number), params["fs_div"])
         )
-        return json_reply(
-            200, {"status": "000", "message": "정상", "list": rows} if rows else NOT_FOUND
-        )
+        if not rows:
+            return json_reply(200, NOT_FOUND)
+        quarter: Quarter = Quarter(int(params["bsns_year"]), number)
+        receipt: str = self.receipts.get(quarter) or receipt_number(quarter)
+        filed: list[dict[str, object]] = [{"rcept_no": receipt, **r} for r in rows]
+        return json_reply(200, {"status": "000", "message": "정상", "list": filed})
 
     def answer_list(self, params: dict[str, str]) -> FakeReply:
         items: list[dict[str, object]] = self.disclosures.get(params.get("pblntf_ty", ""), [])

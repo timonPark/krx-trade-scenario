@@ -149,8 +149,8 @@ def test_a_refused_key_and_a_limit_are_told_apart(
     fake_dart.forced_status = "020"
     data: Data = read_stock(client).json()
     assert data["missing"] == [
-        {"item": "financials", "reason": "dart_failed"},
-        {"item": "disclosures", "reason": "dart_failed"},
+        {"item": "financials", "reason": "dart_limit"},
+        {"item": "disclosures", "reason": "dart_limit"},
     ]
 
 
@@ -291,7 +291,7 @@ def test_without_bulk_holding_reports_only_titles_mark_the_largest_holder(
 def test_failing_disclosures_leave_the_financials(
     toss_connected: Callable[..., TestClient], fake_toss: FakeToss, fake_dart: FakeDart
 ) -> None:
-    fake_dart.forced_status, fake_dart.forced_path = "020", "/api/list.json"
+    fake_dart.forced_status, fake_dart.forced_path = "800", "/api/list.json"
 
     data: Data = read_stock(toss_connected()).json()
 

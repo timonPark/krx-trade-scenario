@@ -49,7 +49,8 @@ backend/                       Python 프로젝트 (pyproject.toml, uv.lock)
     history/       실행 기록 쓰기와 조회
     notify/        텔레그램, 화면 알림
     api/           HTTP API, SSE
-    outbound.py    바깥 서비스로 가는 요청 하나 (시간 제한, 로그 끄기, 닿지 못함). 모든 바깥 호출이 지난다
+    backtest/      과거 자료 검증 (M3.5): 5년치 자료 모으기(`krx-backtest collect`, 캐시 backend/.cache/backtest/), 하루씩 다시 돌리기, 보고서
+    outbound.py    바깥 서비스로 가는 요청 하나 (시간 제한, 로그 끄기, 닿지 못함, 주소마다 호출 간격). 모든 바깥 호출이 지난다
   migrations/      Alembic
   tests/
 frontend/                      화면 프로젝트 (package.json, Vite)

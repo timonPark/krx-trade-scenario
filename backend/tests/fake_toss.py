@@ -74,9 +74,9 @@ def toss_candle(day: date, close: int, volume: int) -> dict[str, str]:
     }
 
 
-def closed_fake_candles(count: int) -> list[dict[str, str]]:
-    """끝난 가짜 일봉 count 개. 오래된 것부터."""
-    days: list[date] = trading_days_back(LAST_CLOSED_DAY, count)
+def closed_fake_candles(count: int, last: date = LAST_CLOSED_DAY) -> list[dict[str, str]]:
+    """끝난 가짜 일봉 count 개 (last 까지). 오래된 것부터."""
+    days: list[date] = trading_days_back(last, count)
     return [toss_candle(day, fake_close(i), 10000 + i) for i, day in enumerate(days)]
 
 
@@ -118,6 +118,16 @@ class FakeToss:
     buying_power_failure: tuple[int, str] | None = None
     # 매수 가능 금액을 부른 (토큰의 주인 client_id, X-Tossinvest-Account) 를 차례로 쌓는다.
     buying_power_callers: list[tuple[str, str]] = field(default_factory=list)
+    # 정해 두면 일봉을 종목마다 이것으로 답한다 (오래된 것부터). 실제처럼 before 이하에서 count 개를
+    # 최신부터 주고, 남은 앞 봉이 있으면 nextBefore 에 그 날을 싣는다.
+    # 없는 종목은 404 stock-not-found.
+    histories: dict[str, list[dict[str, str]]] | None = None
+    # 종목 → 이 수만큼 일봉을 답한 뒤로는 500 (이어 받는 도중의 실패).
+    history_fail_after: dict[str, int] = field(default_factory=dict)
+    # 켜면 nextBefore 에 받은 것 가운데 가장 오래된 날을 싣는다 (다음 쪽과 하루 겹친다).
+    overlapping_pages: bool = False
+    # 일봉 요청의 매개변수를 차례로 쌓는다.
+    candle_queries: list[dict[str, str]] = field(default_factory=list)
     # 받은 요청의 경로별 마지막 매개변수.
     queries: dict[str, str] = field(default_factory=dict)
     paths: list[str] = field(default_factory=list)
@@ -204,6 +214,34 @@ class FakeToss:
             candles = [{**candles[0], "closePrice": "-"}, *candles[1:]]
         return 200, {"result": {"candles": candles, "nextBefore": "2026-01-01T00:00:00.000+09:00"}}
 
+    def answer_history(self, query: str, authorization: str) -> TossAnswer:
+        """histories 의 일봉 한 쪽. before 의 날을 포함해 그 앞 count 개를 최신부터."""
+        refused: TossAnswer | None = self.refuse_token(authorization)
+        if refused is not None:
+            return refused
+        params: dict[str, str] = {k: v[0] for k, v in parse_qs(query).items()}
+        self.candle_queries.append(params)
+        symbol: str = params.get("symbol", "")
+        asked: int = sum(1 for q in self.candle_queries if q.get("symbol") == symbol)
+        if asked > self.history_fail_after.get(symbol, asked):
+            return 500, toss_error("internal-error", "정해 둔 실패")
+        candles: list[dict[str, str]] | None = (self.histories or {}).get(symbol)
+        if candles is None:
+            return 404, toss_error("stock-not-found", "종목을 찾을 수 없습니다.")
+        return 200, {"result": self.history_page(candles, params)}
+
+    def history_page(
+        self, candles: list[dict[str, str]], params: dict[str, str]
+    ) -> dict[str, object]:
+        before: str = params.get("before", "9999")[:10]
+        upto: list[dict[str, str]] = [c for c in candles if c["timestamp"][:10] <= before]
+        page: list[dict[str, str]] = upto[-int(params.get("count", "100")) :]
+        rest: list[dict[str, str]] = upto[: len(upto) - len(page)]
+        next_before: str | None = rest[-1]["timestamp"] if rest else None
+        if self.overlapping_pages and rest:
+            next_before = page[0]["timestamp"]
+        return {"candles": page[::-1], "nextBefore": next_before}
+
     def answer_buying_power(self, authorization: str, account: str) -> TossAnswer:
         refused: TossAnswer | None = self.refuse_token(authorization)
         if refused is not None:
@@ -257,6 +295,8 @@ class FakeToss:
             return self.answer_accounts(authorization)
         if route == "GET /api/v1/prices":
             return self.answer_prices(query, authorization)
+        if route == "GET /api/v1/candles" and self.histories is not None:
+            return self.answer_history(query, authorization)
         if route == "GET /api/v1/candles":
             return self.answer_candles(authorization)
         if route == "GET /api/v1/buying-power":

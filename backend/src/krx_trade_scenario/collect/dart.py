@@ -23,9 +23,13 @@ from krx_trade_scenario.collect.financials import REPORT_CODES, Quarter, Row
 from krx_trade_scenario.config import get_settings
 from krx_trade_scenario.outbound import Unreachable, call
 
-DartFailure = Literal["no_dart_key", "dart_unreachable", "dart_key_refused", "dart_failed"]
+DartFailure = Literal[
+    "no_dart_key", "dart_unreachable", "dart_key_refused", "dart_limit", "dart_failed"
+]
 NO_DATA_STATUSES: frozenset[str] = frozenset({"013", "014"})
 KEY_REFUSED_STATUSES: frozenset[str] = frozenset({"010", "011", "012", "901"})
+# 요청 제한을 넘었다 (docs/dart-api.md 7절).
+LIMIT_STATUS: str = "020"
 # 공시 유형 (list.json 의 pblntf_ty). 응답이 종류를 주지 않아 유형마다 따로 부른다.
 DISCLOSURE_KINDS: dict[str, str] = {
     "A": "정기공시",
@@ -51,6 +55,8 @@ class DartRefused(Exception):
 
 
 def reason_for_status(status: str) -> DartFailure:
+    if status == LIMIT_STATUS:
+        return "dart_limit"
     return "dart_key_refused" if status in KEY_REFUSED_STATUSES else "dart_failed"
 
 

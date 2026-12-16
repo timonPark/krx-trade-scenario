@@ -19,3 +19,6 @@ dist/
 # 다이어그램 생성 부산물
 docs/.archify/
 .archify/
+
+# 과거 자료 캐시 (#115)
+backend/.cache/
