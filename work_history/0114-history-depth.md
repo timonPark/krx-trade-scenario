@@ -7,7 +7,7 @@
 | 이슈 카테고리 | RESEARCH |
 | 시작 시간 | 2026-12-16 09:44 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/122 |
 
 ## 중단
 
@@ -15,6 +15,7 @@
 |---|---|---|
 | 2026-12-16 09:46 | RESEARCH 1. 사용자가 토스 조회 스크립트를 돌려 주기를 기다림 (그동안 네이버·DART·종목 목록·수수료율을 조회) | 2026-12-16 09:57 |
 | 2026-12-16 09:57 | RESEARCH 2. 사용자의 완료 확인을 기다림 | 2026-12-16 09:59 |
+| 2026-12-16 10:03 | after 3. 사용자의 PR 확인을 기다림 | |
 
 ## 이력
 
@@ -112,3 +113,7 @@ RESEARCH. 실제 조회로 사실을 확인해 문서에 적는 일이고 코드
 
 - backend: `uv run pytest` → 531 passed, ruff check 통과, ruff format 95 files 그대로, 함수 길이 통과 (종료 코드 0).
 - frontend: `npm test` → 99 passed, lint 통과 (종료 코드 0), build → built, check:api → 같다.
+
+### 2026-12-16 10:03 after 2. 커밋 · 푸시 · PR
+
+PR https://github.com/timonPark/krx-trade-scenario/pull/122
