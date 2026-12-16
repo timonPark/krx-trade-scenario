@@ -6,7 +6,7 @@
 | 브랜치 | issue/114-history-depth |
 | 이슈 카테고리 | RESEARCH |
 | 시작 시간 | 2026-12-16 09:44 |
-| 완료 시간 | |
+| 완료 시간 | 2026-12-16 10:07 |
 | PR | https://github.com/timonPark/krx-trade-scenario/pull/122 |
 
 ## 중단
@@ -121,3 +121,16 @@ PR https://github.com/timonPark/krx-trade-scenario/pull/122
 ### 2026-12-16 10:07 after 4. 추가 작업 또는 머지
 
 사용자가 "머지해주세요"라고 했다. 추가 의견 없음.
+
+### 2026-12-16 10:07 after 5. 회고
+
+1. 도구: `scripts/work_history.py` 에 기록 파일을 양식대로 만드는 `new` 명령을 더한다
+   - 겪은 일: before 5 에서 기록 파일을 손으로 만들며 빈 칸을 `|  |`(공백 둘)로 써서, before 7 의 `set` 이 "이미 채워져 있다"로 실패했다. sed 로 칸을 고친 뒤 다시 했다.
+   - 고칠 곳: `scripts/work_history.py` 에 `new <번호> <영문 이름> "<제목>"` 을 더하고, `docs/issue-workflow/README.md` before 5 의 "하는 일"에 그 명령을 적는다.
+2. 이슈: RESEARCH 이슈가 방법을 정해 적었는데(종목 목록을 DART 고유번호 파일에서 뽑기) 그 방법이 안 됐다
+   - 겪은 일: 고유번호 파일에 상장폐지 회사가 남아 있고 우선주가 없어, 네이버 시가총액 목록으로 바꿨다.
+   - 고칠 곳: `docs/issue-workflow/registration.md` 의 하위 이슈 양식에 "RESEARCH 의 '만들 것'은 확인할 질문으로 적고, 방법은 후보로 적는다"를 더한다.
+
+### 2026-12-16 10:07 after 6. 최종 기록
+
+결과: PR #122 를 squash 머지했다. 토스 일봉(5년 종목당 7번, 상장폐지 불가), 네이버 수급(21번), DART(2015~, 접수일은 rcept_no 앞 8자리, 3~4일), 종목 목록(네이버 시가총액 목록), 수수료율(0.015%)을 문서에 적었다. DART 한도의 기간은 #115 에서 확인한다.
