@@ -88,6 +88,23 @@ def test_set_fills_an_empty_header_cell() -> None:
     assert "| 완료 시간 | |" in result
 
 
+def test_set_fills_a_cell_that_holds_only_spaces() -> None:
+    spaced: str = RECORD.replace("| PR | |", "| PR |  |")
+
+    result: str = wh.set_header(spaced, "PR", "https://example.invalid/pull/9")
+
+    assert "| PR | https://example.invalid/pull/9 |" in result
+
+
+def test_resume_fills_a_resume_cell_that_holds_only_spaces() -> None:
+    paused: str = wh.add_pause(RECORD, "after 3. PR 확인 대기", "2026-12-09 18:00")
+    spaced: str = paused.replace("| after 3. PR 확인 대기 | |", "| after 3. PR 확인 대기 |  |")
+
+    result: str = wh.fill_resume(spaced, NOW)
+
+    assert "| 2026-12-09 18:00 | after 3. PR 확인 대기 | 2026-12-09 18:30 |" in result
+
+
 def test_set_refuses_to_change_a_filled_cell() -> None:
     filled: str = wh.set_header(RECORD, "이슈 카테고리", "FEAT")
 
