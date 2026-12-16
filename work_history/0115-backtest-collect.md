@@ -7,12 +7,13 @@
 | 이슈 카테고리 | FEAT |
 | 시작 시간 | 2026-12-16 14:14 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/126 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
+| 2026-12-16 14:45 | after 3. PR 확인 대기 | |
 
 ## 이력
 
@@ -170,3 +171,11 @@ FEAT (이슈 라벨과 같다).
 
 - backend: `uv run pytest` → 573 passed (202초), `ruff check` → All checks passed, `ruff format --check` → 103 files already formatted, `check_function_length.py` → 통과.
 - frontend: `npm test` → 99 passed, `npm run lint` → 통과, `npm run build` → built, `npm run check:api` → 같다.
+
+### 2026-12-16 14:45 after 2. 커밋 · 푸시 · PR
+
+커밋 66759aa, PR https://github.com/timonPark/krx-trade-scenario/pull/126
+
+### 2026-12-16 14:45 after 3. PR 확인
+
+PR 주소를 알리고 멈춘다. 화면 변경: 종목 자료의 "받지 못함" 이유에 DART 호출 한도 문구 하나 (dart_limit 일 때만 보임). 그 밖에 화면 변경 없음.
