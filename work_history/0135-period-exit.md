@@ -7,12 +7,13 @@
 | 이슈 카테고리 | FEAT |
 | 시작 시간 | 2026-12-17 14:57 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/136 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
+| 2026-12-17 15:15 | after 3. PR 확인 대기 | |
 
 ## 이력
 
@@ -64,3 +65,7 @@
 | Claude | test_strategy_judge.py:325 | 완료 기준의 "21일째 장 시작에 증액과 함께"를 장중 규칙 둘로 확인했다 | 적합 (알림) | 기본 안에서는 생기지 않는 조합이라 그렇게 했다 (before 6~9 이력). PR 본문에 밝힌다 |
 
 반영 뒤 검사: pytest 606 passed, ruff check·format·함수 길이 통과, 프론트 99 passed·lint·build·check:api 통과.
+
+### 2026-12-17 15:15 after 1~2. 테스트·검사 통과 · 커밋 · 푸시 · PR
+
+검사는 반영 뒤 결과와 같다 (pytest 606 passed, 나머지 통과). PR https://github.com/timonPark/krx-trade-scenario/pull/136 . 화면 변경 없음.
