@@ -6,7 +6,7 @@
 | 브랜치 | issue/130-quarter-reports |
 | 이슈 카테고리 | REFACTOR |
 | 시작 시간 | 2026-12-17 13:35 |
-| 완료 시간 | |
+| 완료 시간 | 2026-12-17 13:51 |
 | PR | https://github.com/timonPark/krx-trade-scenario/pull/133 |
 
 ## 중단
@@ -70,3 +70,13 @@
 ### 2026-12-17 13:51 after 3~4. PR 확인 · 머지
 
 사용자가 머지하라고 했다. 추가 의견 없음.
+
+### 2026-12-17 13:51 after 5. 회고
+
+1. 도구: 리뷰 지시 본보기를 이슈마다 sed 로 바꿔 만들었다
+   - 겪은 일: #129 의 리뷰 지시 파일에서 브랜치·번호·제목·기록 파일·"특히 볼 것" 다섯 곳을 sed 로 바꿨다. 한 곳이라도 빠지면 다른 이슈를 리뷰하게 된다.
+   - 고칠 곳: scripts/ 에 `review-prompt.sh <번호> "<특히 볼 것>"` 을 두어 gh 로 제목·브랜치를 채우게 한다 (docs/issue-workflow/code-review.md 에 명령을 적는다).
+
+### 2026-12-17 13:51 after 6. 최종 기록
+
+결과: PR #133 을 squash 머지했다. 분기 고르기는 순수 함수 quarter_reports 하나로 모였고, FiledReport 는 QuarterFigures 를 담는다. 캐시 파일 모양과 실시간 수집 결과는 그대로다.
