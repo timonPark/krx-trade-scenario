@@ -17,6 +17,7 @@ from krx_trade_scenario.backtest.replay import (
     Trade,
     closed_at_data_end,
     costs_of,
+    eligible_flags,
     entry_distance,
     load_history,
     market_on,
@@ -24,6 +25,7 @@ from krx_trade_scenario.backtest.replay import (
     replay_stock,
     reports_on,
     run_day,
+    screen_stock,
     step,
     trade_of,
 )
@@ -138,12 +140,21 @@ def test_진행_중인_전략이_있으면_새_전략을_쓰지_않는다() -> N
     """사도 되는 종목인 날에도 진행 중인 전략이 있으면 그 전략으로 그날을 돌린다."""
     history: StockHistory = rising_then_flat_history()
     today: int = len(RISING)
-    fresh: Running | None = step(history, today, None, ReplaySettings())
+    flags: list[bool] = eligible_flags(screen_stock(history, None))
+    fresh: Running | None = step(history, today, None, ReplaySettings(), flags)
     assert fresh is not None and fresh.approved_index == today
     going: Running = replace(running_with(), approved_index=today - 3)
-    after: Running | None = step(history, today, going, ReplaySettings())
+    after: Running | None = step(history, today, going, ReplaySettings(), flags)
     assert after is not None and after.strategy == going.strategy
     assert after.approved_index == today - 3
+
+
+def test_넘겨받은_판정이_사면_안_되는_날이면_새_전략을_쓰지_않는다() -> None:
+    """여러 설정이 판정을 한 번만 계산해 나눠 쓴다: 넘긴 판정을 그대로 따른다."""
+    history: StockHistory = rising_then_flat_history()
+    flags: list[bool] = eligible_flags(screen_stock(history, None))
+    assert any(flags) and replay_stock(history, ReplaySettings(), flags)
+    assert replay_stock(history, ReplaySettings(), [False] * len(flags)) == []
 
 
 def test_일봉이_끊기면_마지막_종가로_정리하고_자료_끝을_붙인다() -> None:

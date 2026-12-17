@@ -11,9 +11,12 @@ from krx_trade_scenario.backtest.report import (
     CANDIDATES,
     Periods,
     ResultSummary,
+    Screening,
     Validation,
     adds_verdict,
     choose_setting,
+    count_screening,
+    merged,
     periods_of,
     rank_halves,
     render_report,
@@ -22,6 +25,7 @@ from krx_trade_scenario.backtest.report import (
     verdict,
 )
 from krx_trade_scenario.strategy.basis import BasisSettings
+from krx_trade_scenario.strategy.eligibility import Criterion, CriterionOutcome, Eligibility
 
 COMMITTED: int = 10_000_000
 DAY: date = date(2023, 3, 2)
@@ -116,8 +120,9 @@ def test_증액_없음을_고르면_뒤_구간의_반대쪽은_증액_있음이�
     result: Validation = validate(recording_run(runs, lambda b: not b.adds), PERIODS)
     assert result.chosen == "증액 없음"
     assert [s.basis for s in runs[12:]] == [BasisSettings(adds=False), BasisSettings()]
-    page: str = render_report(result, PERIODS)
+    page: str = render_report(result, PERIODS, Screening())
     assert "증액 빼기 (앞 구간에서 정함)" in page and "증액 있음 (참고)" in page
+    assert "<td>증액 없음 (고름)</td>" in page and "<th></th>" not in page
 
 
 def test_고를_설정이_없으면_뒤_구간을_돌지_않고_불통과다() -> None:
@@ -129,7 +134,7 @@ def test_고를_설정이_없으면_뒤_구간을_돌지_않고_불통과다() -
 
     result: Validation = validate(few, PERIODS)
     assert result.chosen is None and len(runs) == 12
-    assert "과거 자료 검증: 불통과 (고를 설정 없음)" in render_report(result, PERIODS)
+    assert "과거 자료 검증: 불통과 (고를 설정 없음)" in render_report(result, PERIODS, Screening())
 
 
 def test_요약_지표() -> None:
@@ -180,7 +185,7 @@ REPORT_WORDS: tuple[str, ...] = (
 
 def test_보고서에_판정과_지표와_재지_못하는_것이_있다() -> None:
     result: Validation = validate(lambda batch: [[trade(10)] * 300 for _ in batch], PERIODS)
-    page: str = render_report(result, PERIODS)
+    page: str = render_report(result, PERIODS, Screening())
     assert "과거 자료 검증: 통과" in page
     assert [w for w in REPORT_WORDS if w not in page] == []
 
@@ -188,3 +193,37 @@ def test_보고서에_판정과_지표와_재지_못하는_것이_있다() -> No
 @pytest.mark.parametrize("profits", [[], [0]])
 def test_거래가_없거나_하나여도_요약한다(profits: list[int]) -> None:
     assert summarize([trade(p) for p in profits]).count == len(profits)
+
+
+def judged(cash: CriterionOutcome, reason: str | None = None) -> Eligibility:
+    """이익의 현금 전환만 바꾼 하루의 판정. 나머지 넷은 통과."""
+    names: list[str] = ["trend", "earnings", "foreign_selling", "new_shares"]
+    criteria: list[Criterion] = [Criterion(n, "pass") for n in names]
+    criteria.append(Criterion("cash_conversion", cash, reason))
+    return Eligibility(criteria, cash == "pass")
+
+
+def test_사도_되는_종목_판정을_기준마다_세고_가장_흔한_확인_못_한_이유를_싣는다() -> None:
+    a: Screening = count_screening(
+        [judged("pass"), judged("unknown", "financials.2023Q3.receivables:not_in_report")]
+    )
+    b: Screening = count_screening(
+        [
+            judged("unknown", "financials.2024Q1.receivables:not_in_report"),
+            judged("unknown", "too_few_candles"),
+        ]
+    )
+    total: Screening = merged(a, b)
+    assert (total.days, total.eligible) == (4, 1)
+    assert total.outcomes[("cash_conversion", "unknown")] == 3
+    page: str = render_report(validate(lambda batch: [[] for _ in batch], PERIODS), PERIODS, total)
+    assert "판정 4건 가운데 다섯 기준을 모두 통과한 것 1건 (25%)" in page
+    assert "<td>이익의 현금 전환</td><td>1 (25%)</td><td>0 (0%)</td><td>3 (75%)</td>" in page
+    assert "<td>재무 매출채권: 보고서에 없음 (2건)</td>" in page
+
+
+def test_모든_설정이_0건이면_설정_표_대신_한_줄로_쓴다() -> None:
+    page: str = render_report(
+        validate(lambda batch: [[] for _ in batch], PERIODS), PERIODS, Screening()
+    )
+    assert "12개 설정 모두 거래 0건이다." in page and "<td>기본 안 2판</td>" not in page

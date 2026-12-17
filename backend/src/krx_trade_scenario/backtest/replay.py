@@ -33,7 +33,7 @@ from krx_trade_scenario.strategy.basis import (
     build_strategy,
 )
 from krx_trade_scenario.strategy.conditions import MarketData, Progress
-from krx_trade_scenario.strategy.eligibility import judge_eligibility
+from krx_trade_scenario.strategy.eligibility import Eligibility, judge_eligibility
 from krx_trade_scenario.strategy.judge import CheckResult, Order, judge_rules
 from krx_trade_scenario.strategy.model import Action, PriceRange, SellAdded, Strategy, Timing
 from krx_trade_scenario.strategy.validation import entry_range, rules_of
@@ -198,9 +198,10 @@ def entry_distance(strategy: Strategy, close: int, atr: float) -> float:
 def start_strategy(
     history: StockHistory, index: int, market: MarketData, settings: ReplaySettings
 ) -> Running | None:
-    """사도 되는 종목이면 그날 끝난 일봉으로 기본 안 전략을 쓴다. 쓸 수 없으면 None."""
-    if not judge_eligibility(market).eligible:
-        return None
+    """사도 되는 종목인 날(step 이 거른다), 그날 끝난 일봉으로 기본 안 전략을 쓴다.
+
+    쓸 수 없으면 None.
+    """
     values: BasisValues | str = basis_values(market.candles, settings.basis.high_days)
     if isinstance(values, str):
         return None
@@ -363,13 +364,33 @@ def day_indexes(history: StockHistory, first_day: date | None) -> range:
     return range(start, len(days))
 
 
+def screen_stock(history: StockHistory, first_day: date | None) -> list[Eligibility | None]:
+    """날마다의 사도 되는 종목 판정 (판정 첫날 앞은 None). 설정과 상관없어 종목마다 한 번만 한다."""
+    judged: list[Eligibility | None] = [None] * len(history.candles)
+    for index in day_indexes(history, first_day):
+        judged[index] = judge_eligibility(market_on(history, index))
+    return judged
+
+
+def eligible_flags(judged: list[Eligibility | None]) -> list[bool]:
+    return [j is not None and j.eligible for j in judged]
+
+
 def step(
-    history: StockHistory, index: int, running: Running | None, settings: ReplaySettings
+    history: StockHistory,
+    index: int,
+    running: Running | None,
+    settings: ReplaySettings,
+    eligible: list[bool],
 ) -> Running | None:
-    """하루. 진행 중인 전략이 없으면 새로 쓰고, 있으면(새로 쓴 것도) 그날을 돌린다."""
+    """하루. 진행 중인 전략이 없으면 사도 되는 종목인 날 새로 쓰고,
+    있으면(새로 쓴 것도) 그날을 돌린다.
+    """
     day: date = history.candles[index].day
     stopped: bool = settings.last_start_day is not None and day >= settings.last_start_day
     if stopped and (running is None or not running.fills):
+        return None
+    if running is None and not eligible[index]:
         return None
     market: MarketData = market_on(history, index)
     running = running or start_strategy(history, index, market, settings)
@@ -380,12 +401,20 @@ def step(
     return run_day(running, market, history.candles[index])
 
 
-def replay_stock(history: StockHistory, settings: ReplaySettings = ReplaySettings()) -> list[Trade]:
-    """종목 하나를 하루씩 다시 돌려 거래 목록을 돌려준다. 한 번에 전략은 하나다."""
+def replay_stock(
+    history: StockHistory,
+    settings: ReplaySettings = ReplaySettings(),
+    eligible: list[bool] | None = None,
+) -> list[Trade]:
+    """종목 하나를 하루씩 다시 돌려 거래 목록을 돌려준다. 한 번에 전략은 하나다.
+
+    eligible 은 screen_stock 의 날마다 판정이다. 여러 설정을 돌릴 때 한 번만 계산해 넘긴다.
+    """
+    flags: list[bool] = eligible or eligible_flags(screen_stock(history, settings.first_day))
     trades: list[Trade] = []
     running: Running | None = None
     for index in day_indexes(history, settings.first_day):
-        running = step(history, index, running, settings)
+        running = step(history, index, running, settings, flags)
         if running is not None and running.ended:
             if running.fills:
                 trades.append(

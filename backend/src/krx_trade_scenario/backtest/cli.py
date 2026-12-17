@@ -23,13 +23,18 @@ from krx_trade_scenario.backtest.replay import (
     ReplaySettings,
     StockHistory,
     Trade,
+    eligible_flags,
     load_history,
     replay_stock,
+    screen_stock,
 )
 from krx_trade_scenario.backtest.report import (
     Periods,
     Runner,
+    Screening,
     Validation,
+    count_screening,
+    merged,
     periods_of,
     render_report,
     validate,
@@ -102,25 +107,63 @@ def collect(cache_dir: Path) -> None:
         print("받지 못한 것은 failures.json 에 있습니다. 다시 실행하면 그것만 다시 받습니다.")
 
 
-def run_stock(job: tuple[Path, str, list[ReplaySettings]]) -> list[list[Trade]] | None:
+BROKEN_DATA: tuple[type[Exception], ...] = (ValueError, KeyError, IndexError, TypeError)
+
+
+def screen_job(job: tuple[Path, str, Periods]) -> tuple[list[bool], Screening] | None:
+    """종목 하나의 날마다 사도 되는 종목 판정과, 앞 구간에서 센 것. 자료가 깨졌으면 None."""
+    root, code, periods = job
+    try:
+        history: StockHistory = load_history(root, code)
+        judged = screen_stock(history, periods.first_day)
+    except BROKEN_DATA:
+        return None
+    front = [
+        j
+        for c, j in zip(history.candles, judged, strict=True)
+        if j is not None and c.day < periods.split_day
+    ]
+    return eligible_flags(judged), count_screening(front)
+
+
+def screen_all(
+    root: Path, codes: list[str], periods: Periods, say: Callable[[str], None]
+) -> tuple[dict[str, list[bool]], Screening]:
+    """판정은 설정과 상관없어 종목마다 한 번만 하고, 설정마다의 다시 돌리기가 나눠 쓴다."""
+    flags: dict[str, list[bool]] = {}
+    total: Screening = Screening()
+    with ProcessPoolExecutor() as pool:
+        jobs: list[tuple[Path, str, Periods]] = [(root, c, periods) for c in codes]
+        for code, found in zip(codes, pool.map(screen_job, jobs, chunksize=8), strict=True):
+            if found is not None:
+                flags[code], counted = found
+                total = merged(total, counted)
+    say(f"사도 되는 종목 판정: {len(flags)}/{len(codes)} 종목")
+    return flags, total
+
+
+def run_stock(job: tuple[Path, str, list[ReplaySettings], list[bool]]) -> list[list[Trade]] | None:
     """종목 하나를 설정마다 다시 돌린다. 프로세스마다 따로 돈다.
 
     자료가 깨져 돌리지 못하면 None 이다 (그 종목만 빼고 이어 간다).
     """
-    root, code, batch = job
+    root, code, batch, flags = job
     try:
         history: StockHistory = load_history(root, code)
-        return [replay_stock(history, settings) for settings in batch]
-    except (ValueError, KeyError, IndexError, TypeError):
+        return [replay_stock(history, settings, flags) for settings in batch]
+    except BROKEN_DATA:
         return None
 
 
-def parallel_runner(root: Path, codes: list[str], say: Callable[[str], None]) -> Runner:
+def parallel_runner(root: Path, flags: dict[str, list[bool]], say: Callable[[str], None]) -> Runner:
     """설정 묶음을 받아 전 종목을 여러 프로세스로 돌리고 설정마다 거래를 모은다."""
+    codes: list[str] = list(flags)
 
     def run(batch: list[ReplaySettings]) -> list[list[Trade]]:
         totals: list[list[Trade]] = [[] for _ in batch]
-        jobs: list[tuple[Path, str, list[ReplaySettings]]] = [(root, c, batch) for c in codes]
+        jobs: list[tuple[Path, str, list[ReplaySettings], list[bool]]] = [
+            (root, c, batch, flags[c]) for c in codes
+        ]
         failed: list[str] = []
         with ProcessPoolExecutor() as pool:
             results = pool.map(run_stock, jobs, chunksize=8)
@@ -157,9 +200,10 @@ def report(cache_dir: Path) -> None:
         s.code for s in store.read_stocks(cache_dir) if store.has_data(cache_dir, s.code, "candles")
     ]
     periods: Periods = report_periods(cache_dir, codes)
-    result: Validation = validate(parallel_runner(cache_dir, codes, say_now), periods)
+    flags, screening = screen_all(cache_dir, codes, periods, say_now)
+    result: Validation = validate(parallel_runner(cache_dir, flags, say_now), periods)
     path: Path = cache_dir / "report.html"
-    path.write_text(render_report(result, periods), encoding="utf-8")
+    path.write_text(render_report(result, periods, screening), encoding="utf-8")
     say_now(f"판정: {verdict_text(result)}. 보고서: {path}")
 
 

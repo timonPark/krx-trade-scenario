@@ -6,14 +6,17 @@
 """
 
 import html
+import re
 import statistics
+from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from fractions import Fraction
 
 from krx_trade_scenario.backtest.replay import ReplaySettings, Trade, amount_of
 from krx_trade_scenario.strategy.basis import BasisSettings
+from krx_trade_scenario.strategy.eligibility import Eligibility
 
 FRONT_SHARE: Fraction = Fraction(3, 5)
 MIN_DAYS: int = 3 * 365
@@ -47,6 +50,35 @@ UNMEASURED: tuple[str, ...] = (
     "앞·뒤 구간을 따로 돌려, 나누는 날 보유가 남은 종목에도 뒤 구간이 새 전략을 쓸 수 있다.",
 )
 
+# 사도 되는 종목의 다섯 기준 (GLOSSARY "사도 되는 종목").
+CRITERIA: dict[str, str] = {
+    "trend": "추세",
+    "earnings": "실적",
+    "cash_conversion": "이익의 현금 전환",
+    "foreign_selling": "외국인 3거래일 연속 순매도 아님",
+    "new_shares": "최근 20거래일 신주 공시 없음",
+}
+# 확인 못 한 이유 "<항목>:<이유>" 를 읽는 말로 (화면의 frontend/src/stock.ts 와 같은 말).
+ITEM_NAMES: dict[str, str] = {
+    "financials": "재무",
+    "revenue": "매출액",
+    "operating_income": "영업이익",
+    "net_income": "당기순이익",
+    "receivables": "매출채권",
+    "operating_cash_flow": "영업활동 현금흐름",
+    "disclosures": "공시",
+    "flows": "수급",
+    "daily": "일봉",
+}
+REASON_NAMES: dict[str, str] = {
+    "no_report": "보고서가 아직 없음",
+    "not_in_report": "보고서에 없음",
+    "no_previous_report": "앞 분기 보고서가 없어 분기 단독값을 구할 수 없음",
+    "not_collected": "모으지 못함",
+    "too_few_candles": "일봉이 모자람",
+}
+QUARTER: re.Pattern[str] = re.compile(r"\d{4}Q\d")
+
 Runner = Callable[[list[ReplaySettings]], list[list[Trade]]]
 
 
@@ -72,6 +104,48 @@ class ResultSummary:
     worst: list[Trade]
     over_planned_loss: float
     by_year: dict[int, tuple[int, int]]
+
+
+@dataclass(frozen=True)
+class Screening:
+    """앞 구간에서 종목마다 날마다 한 사도 되는 종목 판정을 센 것. 거래가 왜 적은지 보인다."""
+
+    days: int = 0
+    eligible: int = 0
+    outcomes: Counter[tuple[str, str]] = field(default_factory=Counter)
+    reasons: Counter[tuple[str, str]] = field(default_factory=Counter)
+
+
+def readable_reason(raw: str) -> str:
+    """확인 못 한 이유를 읽는 말로. 분기는 빼서 분기가 달라도 같은 이유로 센다.
+
+    예: financials.2023Q3.receivables:not_in_report → 재무 매출채권: 보고서에 없음
+    """
+    item, _, reason = raw.rpartition(":")
+    words: list[str] = [
+        ITEM_NAMES.get(w, w) for w in item.split(".") if w and not QUARTER.fullmatch(w)
+    ]
+    said: str = REASON_NAMES.get(reason, reason)
+    return f"{' '.join(words)}: {said}" if words else said
+
+
+def count_screening(judged: list[Eligibility]) -> Screening:
+    outcomes: Counter[tuple[str, str]] = Counter(
+        (c.name, c.outcome) for j in judged for c in j.criteria
+    )
+    reasons: Counter[tuple[str, str]] = Counter(
+        (c.name, readable_reason(c.reason or ""))
+        for j in judged
+        for c in j.criteria
+        if c.outcome == "unknown"
+    )
+    return Screening(len(judged), sum(j.eligible for j in judged), outcomes, reasons)
+
+
+def merged(a: Screening, b: Screening) -> Screening:
+    return Screening(
+        a.days + b.days, a.eligible + b.eligible, a.outcomes + b.outcomes, a.reasons + b.reasons
+    )
 
 
 @dataclass(frozen=True)
@@ -252,18 +326,57 @@ def ranking_section(trades: list[Trade]) -> str:
     return "<h2>추천 순위 (기본 안 5.1)</h2>" + render_table(rows, ("순위", "거래", "평균 손익"))
 
 
+def percent(count: int, total: int) -> str:
+    return f"{count / total:.0%}" if total else "-"
+
+
+def top_reason(screening: Screening, name: str) -> str:
+    found: list[tuple[str, int]] = [
+        (reason, n) for (c, reason), n in screening.reasons.most_common() if c == name
+    ]
+    return f"{found[0][0]} ({found[0][1]:,}건)" if found else "-"
+
+
+def screening_row(screening: Screening, name: str, label: str) -> tuple[str, ...]:
+    counts: list[int] = [screening.outcomes[(name, o)] for o in ("pass", "fail", "unknown")]
+    cells: list[str] = [f"{n:,} ({percent(n, screening.days)})" for n in counts]
+    return (label, *cells, top_reason(screening, name))
+
+
+def screening_section(screening: Screening) -> str:
+    """기준마다 통과·불통과·확인 못 함. 하나라도 통과가 아니면 그날 전략을 쓰지 않는다."""
+    rows: list[tuple[str, ...]] = [
+        screening_row(screening, n, label) for n, label in CRITERIA.items()
+    ]
+    share: str = percent(screening.eligible, screening.days)
+    head: str = (
+        "<h2>사도 되는 종목 판정 (앞 구간)</h2>"
+        f"<p>종목마다 날마다 한 판정 {screening.days:,}건 가운데 다섯 기준을 모두 통과한 것 "
+        f"{screening.eligible:,}건 ({share}). 하나라도 통과가 아니면 그날은 전략을 쓰지 않는다.</p>"
+    )
+    head_row: tuple[str, ...] = (
+        "기준",
+        "통과",
+        "불통과",
+        "확인 못 함",
+        "확인 못 한 가장 흔한 이유",
+    )
+    return head + render_table(rows, head_row)
+
+
 def front_section(result: Validation) -> str:
+    head: str = f"<h2>앞 구간: 시도한 설정 {result.settings_tried}개</h2>"
+    if not any(result.front.values()):
+        return head + f"<p>{result.settings_tried}개 설정 모두 거래 0건이다.</p>"
     rows: list[tuple[str, ...]] = [
         (
-            name,
+            f"{name} (고름)" if name == result.chosen else name,
             f"{len(trades):,}건",
             format_won(mean_profit(trades)),
-            "고름" if name == result.chosen else "",
         )
         for name, trades in result.front.items()
     ]
-    head: str = f"<h2>앞 구간: 시도한 설정 {result.settings_tried}개</h2>"
-    return head + render_table(rows, ("설정", "거래", "평균 손익", ""))
+    return head + render_table(rows, ("설정", "거래", "평균 손익"))
 
 
 def trade_row(label: str, trades: list[Trade]) -> tuple[str, ...]:
@@ -280,7 +393,7 @@ def adds_section(result: Validation, chosen: BasisSettings) -> str:
         trade_row("고른 설정 (판정)", result.back),
         trade_row(f"{side} (참고)", result.back_flipped),
     ]
-    head: tuple[str, ...] = ("", "거래", "평균 손익")
+    head: tuple[str, ...] = ("설정", "거래", "평균 손익")
     return (
         f"<h2>증액 있음·없음: {adds_verdict(chosen)} (앞 구간에서 정함)</h2>"
         + render_table(front_rows, head)
@@ -296,13 +409,14 @@ def criteria_line(periods: Periods) -> str:
     return f"판정 기준: {rule}. 기간: {front} / {back}"
 
 
-def render_report(result: Validation, periods: Periods) -> str:
+def render_report(result: Validation, periods: Periods, screening: Screening) -> str:
     """보고서 HTML. 사용자가 브라우저로 연다."""
     judged: str = verdict_text(result)
     parts: list[str] = [
         f"<h1>과거 자료 검증: {html.escape(judged)}</h1>",
         f"<p>{html.escape(criteria_line(periods))}</p>",
         f"<p>고른 설정: {html.escape(result.chosen or '없음')}</p>",
+        screening_section(screening),
         front_section(result),
     ]
     if result.chosen:
