@@ -150,15 +150,72 @@ def test_기본안_2차_227000_에서_절반_3차_232500_에서_전부() -> None
     assert judge_basis(data_at("intraday", price=232_499), sold_half).orders == []
 
 
-def test_기본안_기간_첫_매수_뒤_20거래일이_지나면_알림() -> None:
+def test_기본안_기간_첫_매수_뒤_20거래일이_지나면_21일째_장_시작에_전부_판다() -> None:
     days: list[TossCandle] = candles_with_closes([206_000] * 30)
     day_21: Progress = replace(ADDED, executed={"진입": days[-20].day})
     day_20: Progress = replace(ADDED, executed={"진입": days[-19].day})
-    assert (
-        "첫 매수 뒤 20거래일이 지났다. 보유 이유를 다시 보라"
-        in judge_basis(data_at("daily", candles=days), day_21).notices
+    opening: MarketData = data_at("open", price=206_000, candles=days)
+    assert judge_basis(opening, day_21).orders == [Order("기간 매도", "sell", 10, "market", None)]
+    assert judge_basis(opening, day_20).orders == []
+
+
+def test_기본안_1차_목표로_판_뒤_21일째에는_남은_수량만_판다() -> None:
+    days: list[TossCandle] = candles_with_closes([206_000] * 30)
+    first_ran: dict[str, date] = {"진입": days[-20].day, "1차 목표": days[-5].day}
+    sold_first: Progress = replace(ADDED, executed=first_ran, holding=4, added=0)
+    opening: MarketData = data_at("open", price=206_000, candles=days)
+    assert judge_basis(opening, sold_first).orders == [
+        Order("기간 매도", "sell", 4, "market", None)
+    ]
+
+
+def day_21_progress(**changes: object) -> tuple[MarketData, Progress]:
+    """첫 매수 뒤 20거래일이 지난 날의 장 시작 확인 자료와 증액까지 한 진행 상태."""
+    days: list[TossCandle] = candles_with_closes([206_000] * 30)
+    return data_at("open", price=206_000, candles=days), replace(
+        ADDED, executed={"진입": days[-20].day}, **changes
     )
-    assert judge_basis(data_at("daily", candles=days), day_20).notices == []
+
+
+def test_기본안_21일째를_놓쳤으면_22일째_장_시작에_판다() -> None:
+    days: list[TossCandle] = candles_with_closes([206_000] * 30)
+    day_22: Progress = replace(ADDED, executed={"진입": days[-21].day})
+    opening: MarketData = data_at("open", price=206_000, candles=days)
+    assert judge_basis(opening, day_22).orders == [Order("기간 매도", "sell", 10, "market", None)]
+
+
+def test_기본안_기간_매도가_일부만_팔렸으면_다음_장_시작에_남은_수량을_판다() -> None:
+    opening, day_22 = day_21_progress(holding=3, added=0)
+    partly: Progress = replace(day_22, executed={**day_22.executed, "기간 매도": TODAY})
+    assert judge_basis(opening, partly).orders == [Order("기간 매도", "sell", 3, "market", None)]
+
+
+def test_기본안_보유가_없으면_21일째에_팔지_않는다() -> None:
+    opening, sold_out = day_21_progress(holding=0, added=0)
+    assert judge_basis(opening, sold_out).orders == []
+
+
+def test_기본안_21일째_시가가_손절가_이하면_손절만_나간다() -> None:
+    opening, day_21 = day_21_progress()
+    low_open: MarketData = replace(opening, price=202_000)
+    assert judge_basis(low_open, day_21).orders == [Order("손절 시가", "sell", 10, "market", None)]
+
+
+def test_기본안_21일째_시가가_목표가_위여도_기간_매도로_전부_판다() -> None:
+    opening, day_21 = day_21_progress()
+    gap_up: MarketData = replace(opening, timings=frozenset({"open", "intraday"}), price=233_000)
+    assert judge_basis(gap_up, day_21).orders == [Order("기간 매도", "sell", 10, "market", None)]
+
+
+def test_기본안_기간_매도_뒤에는_증액하지_않는다() -> None:
+    ran: dict[str, date] = {"진입": APPROVED, "기간 매도": TODAY}
+    sold: Progress = replace(ENTERED, executed=ran, holding=0)
+    assert judge_basis(breakout(216_500, 1_050_000), sold).orders == []
+    settled: list[TossCandle] = candles_with_closes([206_000] * 27 + [216_500] * 3)
+    added_ran: dict[str, date] = {**ran, "증액 75%": APPROVED}
+    after_75: Progress = replace(ADDED, executed=added_ran, holding=0)
+    streak: MarketData = replace(breakout(216_500, 500_000), candles=settled)
+    assert judge_basis(streak, after_75).orders == []
 
 
 def test_기본안_청산_검토_알림은_주문_없이_알리기만_한다() -> None:

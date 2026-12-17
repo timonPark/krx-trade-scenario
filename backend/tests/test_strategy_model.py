@@ -161,6 +161,34 @@ def test_stop_loss_must_sell_everything_at_market() -> None:
     assert f"'{STOP_CLOSE}' 손절은 시장가여야 한다" in problems_of(at_a_price)
 
 
+def period_exit(sell: SellAll | None = None, days: int = 20) -> Rule:
+    condition: DaysSinceRule = DaysSinceRule(rule="진입", days=days)
+    return rule("기간 매도", "time_exit", "open", [condition], sell or SellAll())
+
+
+def test_a_period_exit_sells_everything_at_market_after_the_period() -> None:
+    assert problems_of(with_extra(period_exit())) == []
+    at_a_price: list[str] = problems_of(with_extra(period_exit(SellAll(price=210_000))))
+    assert "'기간 매도' 기간 매도는 시장가여야 한다" in at_a_price
+    buying: Rule = rule("기간 매도", "time_exit", "open", [], BuyUpTo(weight=Fraction(1)))
+    assert "'기간 매도' 의 행동 buy_up_to 은 time_exit 에 맞지 않는다" in problems_of(
+        with_extra(buying)
+    )
+    assert "'기간 매도' 의 거래일 수 19 이 기간 20 과 다르다" in problems_of(
+        with_extra(period_exit(days=19))
+    )
+
+
+def test_a_period_exit_counts_from_the_entry() -> None:
+    no_count: Rule = rule("기간 매도", "time_exit", "open", [], SellAll())
+    from_target: Rule = rule(
+        "기간 매도", "time_exit", "open", [DaysSinceRule(rule="1차 목표", days=20)], SellAll()
+    )
+    missing: str = "'기간 매도' 에 진입 뒤 거래일 조건이 없다"
+    assert missing in problems_of(with_extra(no_count))
+    assert missing in problems_of(with_extra(from_target))
+
+
 def test_stop_loss_conditions_must_follow_the_stop_price() -> None:
     fixed: list[Condition] = [Close(op="lt", target=250_000)]
     strategy: Strategy = with_rule(example_strategy(), STOP_CLOSE, conditions=fixed)
