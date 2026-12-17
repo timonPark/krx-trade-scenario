@@ -7,12 +7,13 @@
 | 이슈 카테고리 | FEAT |
 | 시작 시간 | 2026-12-17 16:49 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/139 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
+| 2026-12-17 17:01 | after 3. PR 확인 대기 | |
 
 ## 이력
 
@@ -48,3 +49,7 @@
 | Claude, agy | test_strategy_basis_settings.py:134 | 완료 기준은 replay_stock 인데 step 을 부른다 | 부적합 | replay_stock 은 settings 를 그대로 step 에 넘긴다. step 으로 전략이 생기는 날을 직접 보는 편이 확인이 분명하다 |
 
 반영 뒤 검사: pytest 642 passed, ruff check·format·함수 길이 통과, 프론트 99 passed·lint·build·check:api 통과.
+
+### 2026-12-17 17:01 after 1~2. 테스트·검사 통과 · 커밋 · 푸시 · PR
+
+검사는 반영 뒤 결과와 같다 (pytest 642 passed). PR https://github.com/timonPark/krx-trade-scenario/pull/139 . 화면 변경 없음.
