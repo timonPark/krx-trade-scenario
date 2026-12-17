@@ -29,10 +29,15 @@ ROLE_ACTIONS: dict[Role, tuple[type, ...]] = {
     "stop_loss": (SellAll,),
     "target": (SellAdded, SellPart),
     "final_target": (SellAll,),
+    "time_exit": (SellAll,),
     "raise_stop": (RaiseStop,),
     "notify": (Notify,),
     "stop_strategy": (StopStrategy,),
 }
+
+
+# 가격 없이(시장가) 전량을 팔아야 하는 역할과, 어긋났을 때 문구에 쓰는 주어.
+MARKET_SELL_SUBJECTS: dict[Role, str] = {"stop_loss": "손절은", "time_exit": "기간 매도는"}
 
 
 def rules_of(strategy: Strategy, role: Role) -> list[Rule]:
@@ -60,8 +65,32 @@ def action_problems(strategy: Strategy) -> list[str]:
             problems.append(
                 f"'{each.name}' 의 행동 {each.action.kind} 은 {each.role} 에 맞지 않는다"
             )
-        elif each.role == "stop_loss" and isinstance(each.action, SellAll) and each.action.price:
-            problems.append(f"'{each.name}' 손절은 시장가여야 한다")
+        elif (
+            each.role in MARKET_SELL_SUBJECTS
+            and isinstance(each.action, SellAll)
+            and each.action.price
+        ):
+            problems.append(f"'{each.name}' {MARKET_SELL_SUBJECTS[each.role]} 시장가여야 한다")
+    return problems
+
+
+def period_exit_problems(strategy: Strategy) -> list[str]:
+    """기간 매도는 진입 규칙 뒤 거래일 조건을 갖고, 그 거래일 수는 전략의 기간과 같다."""
+    entries: list[str] = [each.name for each in rules_of(strategy, "entry")]
+    problems: list[str] = []
+    for each in rules_of(strategy, "time_exit"):
+        counts: list[DaysSinceRule] = [
+            condition
+            for condition in each.conditions
+            if isinstance(condition, DaysSinceRule) and condition.rule in entries
+        ]
+        if not counts:
+            problems.append(f"'{each.name}' 에 진입 뒤 거래일 조건이 없다")
+        problems += [
+            f"'{each.name}' 의 거래일 수 {count.days} 이 기간 {strategy.period_days} 과 다르다"
+            for count in counts
+            if count.days != strategy.period_days
+        ]
     return problems
 
 
@@ -179,6 +208,7 @@ def strategy_problems(strategy: Strategy, current_price: int) -> list[str]:
         rule_count_problems(strategy)
         + action_problems(strategy)
         + stop_condition_problems(strategy)
+        + period_exit_problems(strategy)
         + price_order_problems(strategy)
         + raise_stop_problems(strategy)
         + weight_problems(strategy)

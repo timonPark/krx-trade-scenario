@@ -17,7 +17,15 @@ Timing = Literal["intraday", "close", "open", "daily"]
 Comparison = Literal["gte", "lte", "gt", "lt"]
 # 규칙의 역할. 검증과 "같은 확인에서 매수와 매도가 맞으면 매도만" 판정이 쓴다.
 Role = Literal[
-    "entry", "add", "stop_loss", "target", "final_target", "raise_stop", "notify", "stop_strategy"
+    "entry",
+    "add",
+    "stop_loss",
+    "target",
+    "final_target",
+    "time_exit",
+    "raise_stop",
+    "notify",
+    "stop_strategy",
 ]
 IndicatorName = Literal["ma5", "ma20", "ma60", "ma120", "rsi14", "atr14"]
 # 재무 값: collect/financials.py ACCOUNTS 의 이름과 영업이익률(%).

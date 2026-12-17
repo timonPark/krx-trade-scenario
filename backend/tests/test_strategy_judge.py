@@ -2,12 +2,14 @@
 
 from dataclasses import replace
 from datetime import date, timedelta
+from fractions import Fraction
 
 from krx_trade_scenario.broker.toss import TossCandle
 from krx_trade_scenario.collect.naver import Flow
 from krx_trade_scenario.strategy.conditions import MarketData, Verdict
 from krx_trade_scenario.strategy.judge import CheckResult, Order, Progress, judge_rules
 from krx_trade_scenario.strategy.model import (
+    BuyUpTo,
     Condition,
     Price,
     PriceRange,
@@ -318,3 +320,17 @@ def test_the_stop_price_comes_from_the_progress() -> None:
     below_new_stop: list[str] = [o.rule for o in check(data, raised).orders]
     assert "손절 종가" not in below_old_stop
     assert "손절 종가" in below_new_stop
+
+
+def test_a_period_exit_holds_back_a_buy_in_the_same_check() -> None:
+    period: Rule = rule("기간 매도", "time_exit", "intraday", [], SellAll())
+    more: Rule = rule(
+        "장중 증액", "add", "intraday", [], BuyUpTo(weight=Fraction(1)), after=[ENTRY]
+    )
+    strategy: Strategy = example_strategy()
+    both: Strategy = strategy.model_copy(update={"rules": [*strategy.rules, period, more]})
+    result: CheckResult = judge_rules(
+        both, at("intraday", price=210_000), HOLDING, COMMITTED_AMOUNT
+    )
+    assert result.orders == [Order("기간 매도", "sell", 10, "market", None)]
+    assert outcome_of(result, "장중 증액") == "sell_first"
