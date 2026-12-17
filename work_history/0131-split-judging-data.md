@@ -6,7 +6,7 @@
 | 브랜치 | issue/131-split-judging-data |
 | 이슈 카테고리 | REFACTOR |
 | 시작 시간 | 2026-12-17 13:52 |
-| 완료 시간 | |
+| 완료 시간 | 2026-12-17 14:20 |
 | PR | https://github.com/timonPark/krx-trade-scenario/pull/134 |
 
 ## 중단
@@ -77,3 +77,13 @@
 ### 2026-12-17 14:19 after 3~4. PR 확인 · 머지
 
 사용자가 머지하라고 했다. 추가 의견 없음.
+
+### 2026-12-17 14:20 after 5. 회고
+
+1. 이슈: 이슈에 적은 인터페이스(매개변수 이름 포함)를 구현이 바꿀 때는 이슈와 다른 점을 기록에만 두지 말고 그 자리에서 맞춘다
+   - 겪은 일: 바뀌는 줄을 줄이려고 매개변수 이름 data 를 남겼다가, 이슈가 정한 market 과 달라 agy 리뷰에서 다시 고쳤다 (REFACTOR 3~5 이력).
+   - 고칠 곳: docs/issue-workflow/brainstorming.md 5번 "구현 방법을 정한다"에 "이슈의 '주고받는 것'에 적힌 이름과 타입은 그대로 따른다. 바꾸려면 이유와 함께 이슈 댓글로 남긴다"를 더한다.
+
+### 2026-12-17 14:20 after 6. 최종 기록
+
+결과: PR #134 를 squash 머지했다. 판정 자료는 MarketData 와 Progress(승인일, 승인 뒤 날 수 포함)로 나뉘었고, judge_eligibility(market), judge_rules(strategy, market, progress, committed_amount) 로 부른다. 판정 결과와 주문은 그대로다.
