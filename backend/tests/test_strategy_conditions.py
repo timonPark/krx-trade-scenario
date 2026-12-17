@@ -1,9 +1,11 @@
 """조건 하나의 판정 (#102). 경계 값에서 충족·불충족·확인 못 함."""
 
 import ast
-from dataclasses import replace
+from dataclasses import fields, replace
 from datetime import date, timedelta
 from pathlib import Path
+
+import pytest
 
 from krx_trade_scenario.broker.toss import TossCandle
 from krx_trade_scenario.collect.financials import Amount
@@ -11,7 +13,7 @@ from krx_trade_scenario.collect.indicators import wilder_rsi
 from krx_trade_scenario.collect.missing import Missing
 from krx_trade_scenario.collect.naver import Flow
 from krx_trade_scenario.collect.stock_dart import DisclosureRecord, Period, QuarterReport
-from krx_trade_scenario.strategy.conditions import JudgingData, Verdict, judge_condition
+from krx_trade_scenario.strategy.conditions import MarketData, Progress, Verdict, judge_condition
 from krx_trade_scenario.strategy.model import (
     CashConversionWorse,
     Close,
@@ -52,26 +54,39 @@ def report(period: Period, values: dict[str, int], margin: float | None = None) 
     return QuarterReport("2026Q3", period, amounts, (margin, margin))
 
 
-BASE: JudgingData = JudgingData(
+BASE: MarketData = MarketData(
     timings=frozenset({"intraday"}),
     today=TODAY,
     price=206_000,
     close=206_000,
     volume=500_000,
-    stop_price=201_500,
     candles=candles_with_closes([206_000] * 30),
     reports=[],
     disclosures=[],
     flows=[],
     missing=[],
+)
+PROGRESS: Progress = Progress(
+    executed={},
+    bought=0,
+    holding=0,
+    added=0,
+    stop_price=201_500,
     approved_on=APPROVED_ON,
     days_since_approval=10,
-    executed={},
 )
+PROGRESS_FIELDS: frozenset[str] = frozenset(f.name for f in fields(Progress))
 
 
 def judge(condition: Condition, **changes: object) -> Verdict:
-    return judge_condition(condition, replace(BASE, **changes), [condition])
+    """changes 가운데 진행 상태의 칸은 PROGRESS 에, 나머지는 종목 자료 BASE 에 넣는다."""
+    progress: Progress = replace(
+        PROGRESS, **{k: v for k, v in changes.items() if k in PROGRESS_FIELDS}
+    )
+    market: MarketData = replace(
+        BASE, **{k: v for k, v in changes.items() if k not in PROGRESS_FIELDS}
+    )
+    return judge_condition(condition, market, [condition], progress)
 
 
 def test_price_range_includes_both_ends() -> None:
@@ -253,6 +268,29 @@ def test_missing_values_give_unknown_with_the_reason() -> None:
     assert judge(streak, candles=[], missing=no_daily) == Verdict("unknown", "daily:unreachable")
     unknown_margin: Verdict = Verdict("unknown", "financials:no_dart_key")
     assert judge(margin, reports=[], missing=no_financials) == unknown_margin
+
+
+@pytest.mark.parametrize(
+    "condition",
+    [
+        Price(op="lte", target=StopPrice()),
+        Close(op="lt", target=StopPrice()),
+        Disclosure(type="largest_holder_change"),
+        DaysSinceApproval(days=20),
+        DaysSinceRule(rule="진입", days=20),
+    ],
+)
+def test_a_condition_on_the_progress_needs_the_progress(condition: Condition) -> None:
+    with pytest.raises(ValueError, match=condition.kind):
+        judge_condition(condition, BASE, [condition])
+
+
+def test_the_approval_day_comes_from_the_progress() -> None:
+    holder: Disclosure = Disclosure(type="largest_holder_change")
+    on_day: DisclosureRecord = disclosure(APPROVED_ON, "대량보유", "지분공시", True)
+    assert judge(holder, disclosures=[on_day]) == MET
+    later: date = APPROVED_ON + timedelta(days=1)
+    assert judge(holder, disclosures=[on_day], approved_on=later) == UNMET
 
 
 def test_too_few_candles_give_unknown() -> None:

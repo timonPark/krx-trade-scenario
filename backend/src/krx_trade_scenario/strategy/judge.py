@@ -5,11 +5,10 @@
 
 import math
 from dataclasses import dataclass, field, replace
-from datetime import date
 from fractions import Fraction
 from typing import Literal
 
-from krx_trade_scenario.strategy.conditions import JudgingData, Verdict, judge_condition
+from krx_trade_scenario.strategy.conditions import MarketData, Progress, Verdict, judge_condition
 from krx_trade_scenario.strategy.model import (
     Action,
     BuyUpTo,
@@ -22,18 +21,6 @@ from krx_trade_scenario.strategy.model import (
     StopStrategy,
     Strategy,
 )
-
-
-@dataclass(frozen=True)
-class Progress:
-    """진행 상태: 실행된 규칙과 그 날, 누적 매수액(원), 보유 수량,
-    진입 뒤 더 산 수량(증액분), 지금 손절 가격."""
-
-    executed: dict[str, date]
-    bought: int
-    holding: int
-    added: int
-    stop_price: int
 
 
 @dataclass(frozen=True)
@@ -68,7 +55,7 @@ class CheckResult:
     notices: list[str] = field(default_factory=list)
 
 
-def skip_reason(rule: Rule, data: JudgingData, progress: Progress) -> str | None:
+def skip_reason(rule: Rule, data: MarketData, progress: Progress) -> str | None:
     """판정 대상에서 빠지는 이유. 대상이면 None."""
     if rule.timing not in data.timings:
         return "other_timing"
@@ -81,9 +68,11 @@ def skip_reason(rule: Rule, data: JudgingData, progress: Progress) -> str | None
     return None
 
 
-def combined_verdict(rule: Rule, data: JudgingData) -> Verdict:
+def combined_verdict(rule: Rule, data: MarketData, progress: Progress) -> Verdict:
     """하나라도 불충족이면 불충족, 그 밖에 하나라도 확인 못 함이면 확인 못 함 (첫 이유)."""
-    verdicts: list[Verdict] = [judge_condition(c, data, rule.conditions) for c in rule.conditions]
+    verdicts: list[Verdict] = [
+        judge_condition(c, data, rule.conditions, progress) for c in rule.conditions
+    ]
     if any(v.outcome == "unmet" for v in verdicts):
         return Verdict("unmet")
     unknown: list[Verdict] = [v for v in verdicts if v.outcome == "unknown"]
@@ -113,7 +102,7 @@ class PendingCheck:
 
 
 def buy_order(
-    rule: Rule, action: BuyUpTo, data: JudgingData, bought: int, committed_amount: int
+    rule: Rule, action: BuyUpTo, data: MarketData, bought: int, committed_amount: int
 ) -> Order | str:
     """(투입 금액 × 누적 비중 − 누적 매수액) ÷ 현재가, 소수점 아래 버림. 못 내면 이유.
 
@@ -171,7 +160,7 @@ def record_non_order_action(
 def record_buy(
     rule: Rule,
     action: BuyUpTo,
-    data: JudgingData,
+    data: MarketData,
     progress: Progress,
     committed_amount: int,
     pending: PendingCheck,
@@ -197,7 +186,7 @@ def record_sell(
 
 
 def apply_action(
-    rule: Rule, data: JudgingData, progress: Progress, committed_amount: int, pending: PendingCheck
+    rule: Rule, data: MarketData, progress: Progress, committed_amount: int, pending: PendingCheck
 ) -> str | None:
     """충족한 규칙의 행동을 쌓는다. 하지 못했으면 그 이유."""
     action: Action = rule.action
@@ -211,12 +200,12 @@ def apply_action(
 
 
 def outcome_for(
-    rule: Rule, data: JudgingData, progress: Progress, committed_amount: int, pending: PendingCheck
+    rule: Rule, data: MarketData, progress: Progress, committed_amount: int, pending: PendingCheck
 ) -> RuleOutcome:
     reason: str | None = skip_reason(rule, data, progress)
     if reason is not None:
         return RuleOutcome(rule.name, None, reason)
-    verdict: Verdict = combined_verdict(rule, data)
+    verdict: Verdict = combined_verdict(rule, data, progress)
     if verdict.outcome != "met":
         return RuleOutcome(rule.name, verdict)
     note: str | None = apply_action(rule, data, progress, committed_amount, pending)
@@ -239,14 +228,10 @@ def build_check_result(strategy: Strategy, pending: PendingCheck) -> CheckResult
 
 
 def judge_rules(
-    strategy: Strategy, data: JudgingData, progress: Progress, committed_amount: int
+    strategy: Strategy, market: MarketData, progress: Progress, committed_amount: int
 ) -> CheckResult:
-    """이번 확인의 결과. 손절 규칙을 먼저 판정해, 손절이 나가면 다른 매도는 남은 보유가 없다.
-
-    실행된 규칙과 지금 손절 가격은 진행 상태의 값으로 판정한다 (판정 자료의 같은 칸을 덮는다).
-    """
-    data = replace(data, executed=progress.executed, stop_price=progress.stop_price)
+    """이번 확인의 결과. 손절 규칙을 먼저 판정해, 손절이 나가면 다른 매도는 남은 보유가 없다."""
     pending: PendingCheck = PendingCheck(remaining=progress.holding)
     for rule in sorted(strategy.rules, key=lambda r: r.role != "stop_loss"):
-        pending.outcomes.append(outcome_for(rule, data, progress, committed_amount, pending))
+        pending.outcomes.append(outcome_for(rule, market, progress, committed_amount, pending))
     return build_check_result(strategy, pending)

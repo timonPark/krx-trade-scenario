@@ -7,7 +7,7 @@ from krx_trade_scenario.broker.toss import TossCandle
 from krx_trade_scenario.collect.missing import Missing
 from krx_trade_scenario.collect.naver import Flow
 from krx_trade_scenario.collect.stock_dart import DisclosureRecord, Period, QuarterReport
-from krx_trade_scenario.strategy.conditions import JudgingData
+from krx_trade_scenario.strategy.conditions import MarketData
 from krx_trade_scenario.strategy.eligibility import Eligibility, judge_eligibility
 from tests.test_strategy_conditions import BASE, TODAY, candle, candles_with_closes, report
 
@@ -31,7 +31,7 @@ def buying_flows() -> list[Flow]:
     return [Flow(c.day, 1_000, 1_000) for c in RISING[-20:]]
 
 
-GOOD: JudgingData = replace(BASE, candles=RISING, reports=GOOD_REPORTS, flows=buying_flows())
+GOOD: MarketData = replace(BASE, candles=RISING, reports=GOOD_REPORTS, flows=buying_flows())
 
 
 def outcome(result: Eligibility, name: str) -> str:
@@ -58,7 +58,7 @@ def test_trend_needs_rising_averages() -> None:
 
 
 def test_trend_needs_120_finished_candles() -> None:
-    short: JudgingData = replace(GOOD, candles=RISING[-119:])
+    short: MarketData = replace(GOOD, candles=RISING[-119:])
     result: Eligibility = judge_eligibility(short)
     assert outcome(result, "trend") == "unknown"
     assert not result.eligible
@@ -130,9 +130,9 @@ def test_new_shares_within_twenty_trading_days_fail() -> None:
 
 
 def test_missing_financials_or_flows_are_unknown_and_not_eligible() -> None:
-    no_dart: JudgingData = replace(GOOD, reports=[], missing=[Missing("financials", "no_dart_key")])
-    no_flows: JudgingData = replace(GOOD, flows=[], missing=[Missing("flows", "naver_unreachable")])
-    no_list: JudgingData = replace(GOOD, missing=[Missing("disclosures", "dart_unreachable")])
+    no_dart: MarketData = replace(GOOD, reports=[], missing=[Missing("financials", "no_dart_key")])
+    no_flows: MarketData = replace(GOOD, flows=[], missing=[Missing("flows", "naver_unreachable")])
+    no_list: MarketData = replace(GOOD, missing=[Missing("disclosures", "dart_unreachable")])
     assert outcome(judge_eligibility(no_dart), "earnings") == "unknown"
     assert outcome(judge_eligibility(no_dart), "cash_conversion") == "unknown"
     assert outcome(judge_eligibility(no_flows), "foreign_selling") == "unknown"
@@ -141,7 +141,7 @@ def test_missing_financials_or_flows_are_unknown_and_not_eligible() -> None:
 
 
 def test_unknown_carries_the_reason() -> None:
-    no_flows: JudgingData = replace(GOOD, flows=[], missing=[Missing("flows", "naver_unreachable")])
+    no_flows: MarketData = replace(GOOD, flows=[], missing=[Missing("flows", "naver_unreachable")])
     reasons: dict[str, str | None] = {
         c.name: c.reason for c in judge_eligibility(no_flows).criteria
     }
@@ -162,7 +162,7 @@ def test_other_new_share_cases() -> None:
         assert (
             outcome(judge_eligibility(replace(GOOD, disclosures=[found])), "new_shares") == result
         )
-    few: JudgingData = replace(GOOD, candles=RISING[-19:])
+    few: MarketData = replace(GOOD, candles=RISING[-19:])
     assert outcome(judge_eligibility(few), "new_shares") == "unknown"
 
 
@@ -179,15 +179,15 @@ def test_each_failing_criterion_makes_the_stock_ineligible() -> None:
 
 
 def test_missing_daily_candles_are_unknown_even_with_old_candles() -> None:
-    stale: JudgingData = replace(GOOD, missing=[Missing("daily", "unreachable")])
+    stale: MarketData = replace(GOOD, missing=[Missing("daily", "unreachable")])
     result: Eligibility = judge_eligibility(stale)
     assert outcome(result, "trend") == "unknown"
     assert outcome(result, "new_shares") == "unknown"
 
 
 def test_unknown_reasons_for_financials_and_disclosures() -> None:
-    no_dart: JudgingData = replace(GOOD, reports=[], missing=[Missing("financials", "no_dart_key")])
-    no_list: JudgingData = replace(GOOD, missing=[Missing("disclosures", "dart_unreachable")])
+    no_dart: MarketData = replace(GOOD, reports=[], missing=[Missing("financials", "no_dart_key")])
+    no_list: MarketData = replace(GOOD, missing=[Missing("disclosures", "dart_unreachable")])
     dart_reasons: dict[str, str | None] = {
         c.name: c.reason for c in judge_eligibility(no_dart).criteria
     }

@@ -12,7 +12,7 @@ from fractions import Fraction
 from krx_trade_scenario.broker.toss import TossCandle
 from krx_trade_scenario.collect.naver import Flow
 from krx_trade_scenario.collect.stock_dart import DisclosureRecord, QuarterReport
-from krx_trade_scenario.strategy.conditions import JudgingData
+from krx_trade_scenario.strategy.conditions import MarketData
 from krx_trade_scenario.strategy.judge import CheckResult, Order, Progress, judge_rules
 from krx_trade_scenario.strategy.model import BuyUpTo, Rule, Strategy, Timing
 from krx_trade_scenario.strategy.validation import strategy_problems
@@ -29,7 +29,15 @@ from tests.test_strategy_conditions import BASE, breakout_candles, candles_with_
 TODAY: date = BASE.today
 COMMITTED_AMOUNT: int = 3_000_000
 APPROVED: date = date(2026, 12, 1)
-BEFORE_ENTRY: Progress = Progress(executed={}, bought=0, holding=0, added=0, stop_price=201_500)
+BEFORE_ENTRY: Progress = Progress(
+    executed={},
+    bought=0,
+    holding=0,
+    added=0,
+    stop_price=201_500,
+    approved_on=APPROVED,
+    days_since_approval=10,
+)
 # 진입 4주(206,000원 = 824,000원) 뒤.
 ENTERED: Progress = replace(BEFORE_ENTRY, executed={ENTRY: APPROVED}, bought=824_000, holding=4)
 # 증액 216,000원 돌파 6주(1,296,000원) 뒤.
@@ -39,14 +47,16 @@ ADDED: Progress = Progress(
     holding=10,
     added=6,
     stop_price=201_500,
+    approved_on=APPROVED,
+    days_since_approval=10,
 )
 
 
-def data_at(*timings: Timing, **changes: object) -> JudgingData:
-    return replace(BASE, timings=frozenset(timings), approved_on=APPROVED, **changes)
+def data_at(*timings: Timing, **changes: object) -> MarketData:
+    return replace(BASE, timings=frozenset(timings), **changes)
 
 
-def judge_example(data: JudgingData, progress: Progress) -> CheckResult:
+def judge_example(data: MarketData, progress: Progress) -> CheckResult:
     return judge_rules(example_strategy(), data, progress, COMMITTED_AMOUNT)
 
 
@@ -96,13 +106,13 @@ def test_예시_2_손절_시가가_그_아래에서_열리면() -> None:
 
 def test_예시_3_증액_216000_종가_돌파_거래량_100만주면_75퍼센트() -> None:
     """3,000,000 × 3/4 − 824,000 = 1,426,000원 ÷ 216,000원 = 6.6 → 6주."""
-    breakout: JudgingData = data_at("close", price=216_000, close=216_000, volume=1_000_000)
+    breakout: MarketData = data_at("close", price=216_000, close=216_000, volume=1_000_000)
     assert judge_example(breakout, ENTERED).orders == [
         Order(ADD_BREAKOUT, "buy", 6, "limit", 216_000)
     ]
-    thin: JudgingData = data_at("close", price=216_000, close=216_000, volume=999_999)
+    thin: MarketData = data_at("close", price=216_000, close=216_000, volume=999_999)
     assert judge_example(thin, ENTERED).orders == []
-    under: JudgingData = data_at("close", price=215_999, close=215_999, volume=1_000_000)
+    under: MarketData = data_at("close", price=215_999, close=215_999, volume=1_000_000)
     assert judge_example(under, ENTERED).orders == []
 
 
@@ -110,13 +120,13 @@ def test_예시_3_증액_3거래일_안착_돌파일_RSI_76_7_초과면_100퍼�
     """3,000,000 − 2,120,000 = 880,000원 ÷ 216,500원 = 4.06 → 4주.
 
     돌파일 RSI 가 정확히 76.7 이면 사지 않는다."""
-    above: JudgingData = data_at(
+    above: MarketData = data_at(
         "close", price=216_500, close=216_500, candles=breakout_candles(768, 232, 1)
     )
     assert judge_example(above, ADDED).orders == [Order(ADD_SETTLED, "buy", 4, "limit", 216_500)]
-    exactly: JudgingData = replace(above, candles=breakout_candles(767, 233, 1))
+    exactly: MarketData = replace(above, candles=breakout_candles(767, 233, 1))
     assert judge_example(exactly, ADDED).orders == []
-    two_days: JudgingData = replace(above, candles=breakout_candles(768, 232, 0))
+    two_days: MarketData = replace(above, candles=breakout_candles(768, 232, 0))
     assert judge_example(two_days, ADDED).orders == []
 
 
@@ -131,7 +141,7 @@ def test_예시_3_150퍼센트_이상_금지는_누적_비중_상한() -> None:
     assert "누적 비중이 100% 를 넘는다: 3/2" in strategy_problems(over, 206_000)
     assert strategy_problems(strategy, 206_000) == []
     target_sold: Progress = replace(ENTERED, executed={ENTRY: APPROVED, FIRST_TARGET: TODAY})
-    breakout: JudgingData = data_at("close", price=216_000, close=216_000, volume=1_000_000)
+    breakout: MarketData = data_at("close", price=216_000, close=216_000, volume=1_000_000)
     assert judge_example(breakout, target_sold).orders == []
 
 
