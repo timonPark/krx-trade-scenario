@@ -90,6 +90,17 @@ class BasisPrices:
 
 
 @dataclass(frozen=True)
+class BasisSettings:
+    """기본 안을 바꿔 볼 설정. 기본값이 기본 안 2판이다.
+
+    adds 를 끄면 증액 둘과 증액을 가리키는 규칙(손절선 상향, 돌파 실패 알림)을 뺀다.
+    작성 불가 기준은 그대로라 증액 있음·없음이 같은 종목·같은 날을 견준다.
+    """
+
+    adds: bool = True
+
+
+@dataclass(frozen=True)
 class BasisResult:
     """계산한 값과 가격, 손익비, 계획 손실(투입 금액에 대한 비율), 전략 또는 작성 불가 이유."""
 
@@ -294,46 +305,53 @@ def alert(
     return make_rule(name, "notify", timing, [condition], Notify(message=message), after=after)
 
 
-def alert_rules(values: BasisValues) -> list[Rule]:
+def alert_rules(values: BasisValues, adds: bool) -> list[Rule]:
     """청산을 검토하라는 알림. 주문은 없다."""
     loss: Financial = Financial(item="operating_income", op="lt", value=1)
     shrink: FinancialVsYearAgo = FinancialVsYearAgo(item="operating_income", op="lt")
     holder: Disclosure = Disclosure(type="largest_holder_change")
-    below: Close = Close(op="lt", target=values.high)
     selling: NetSellStreak = NetSellStreak(investor="foreign", days=3)
     return [
         alert("실적 알림 적자", "daily", loss, "최근 분기 영업이익이 0 이하다"),
         alert("실적 알림 감소", "daily", shrink, "최근 분기 영업이익이 전년 같은 분기보다 적다"),
         alert("최대주주 알림", "daily", holder, "최대주주 지분 변동 공시가 나왔다"),
-        alert(
-            "돌파 실패 알림", "close", below, f"증액 뒤 고점 {values.high}원 아래로 마감했다", ADDS
-        ),
+        *(breakout_failure_alerts(values) if adds else []),
         alert("외국인 순매도 알림", "daily", selling, "외국인이 3거래일 연속 순매도했다"),
     ]
 
 
-def basis_strategy(stock_code: str, values: BasisValues, prices: BasisPrices) -> Strategy:
-    rules: list[Rule] = entry_and_stop_rules(prices) + add_rules(values, prices)
-    rules += target_rules(prices) + [period_exit_rule()] + alert_rules(values)
+def breakout_failure_alerts(values: BasisValues) -> list[Rule]:
+    """증액 뒤 고점 아래로 마감하면 알린다. 증액을 끈 전략에는 없다."""
+    below: Close = Close(op="lt", target=values.high)
+    message: str = f"증액 뒤 고점 {values.high}원 아래로 마감했다"
+    return [alert("돌파 실패 알림", "close", below, message, ADDS)]
+
+
+def basis_strategy(
+    stock_code: str, values: BasisValues, prices: BasisPrices, settings: BasisSettings
+) -> Strategy:
+    adds: list[Rule] = add_rules(values, prices) if settings.adds else []
+    rules: list[Rule] = entry_and_stop_rules(prices) + adds
+    rules += target_rules(prices) + [period_exit_rule()] + alert_rules(values, settings.adds)
     return Strategy(
         stock_code=stock_code, period_days=PERIOD_DAYS, initial_stop=prices.stop, rules=rules
     )
 
 
-def build_strategy(stock_code: str, values: BasisValues, current_price: int) -> BasisResult:
+def build_strategy(
+    stock_code: str,
+    values: BasisValues,
+    current_price: int,
+    settings: BasisSettings = BasisSettings(),
+) -> BasisResult:
     """기본 안의 전략. 작성 불가 이유가 하나라도 있으면 strategy 는 None."""
     prices: BasisPrices = basis_prices(values)
     unusable: list[str] = unusable_prices(prices)
     if unusable:
         return BasisResult(values, prices, 0.0, (0.0, 0.0, 0.0), None, unusable)
-    strategy: Strategy = basis_strategy(stock_code, values, prices)
+    strategy: Strategy = basis_strategy(stock_code, values, prices, settings)
     refusals: list[str] = refusals_of(values, prices) + strategy_problems(strategy, current_price)
     losses: tuple[float, ...] = tuple(float(loss) for loss in planned_losses(prices))
-    return BasisResult(
-        values=values,
-        prices=prices,
-        reward_risk=float(reward_risk(prices)),
-        planned_losses=(losses[0], losses[1], losses[2]),
-        strategy=None if refusals else strategy,
-        refusals=refusals,
-    )
+    ratio: float = float(reward_risk(prices))
+    kept: Strategy | None = None if refusals else strategy
+    return BasisResult(values, prices, ratio, (losses[0], losses[1], losses[2]), kept, refusals)

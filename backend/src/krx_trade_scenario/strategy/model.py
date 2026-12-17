@@ -244,7 +244,8 @@ class Rule(Frozen):
 
 
 class Strategy(Frozen):
-    stock_code: Annotated[str, Field(pattern=r"^\d{6}$")]
+    # 한국거래소 종목코드는 6자리 숫자·영문 대문자다 (00680K 등, docs/naver-api.md 8절).
+    stock_code: Annotated[str, Field(pattern=r"^[0-9A-Z]{6}$")]
     # 기간(거래일 수). 첫 매수가 체결된 날을 1일째로 센다 (REQUIREMENTS 6장).
     period_days: Positive
     initial_stop: Positive
