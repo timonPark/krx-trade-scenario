@@ -41,6 +41,7 @@ const MISSING_REASONS: Record<string, string> = {
   no_dart_key: 'DART 키가 없습니다',
   dart_unreachable: 'DART 에 연결하지 못했습니다',
   dart_key_refused: 'DART 가 키를 받지 않습니다. KRX_DART_KEY 를 확인해 주세요',
+  dart_limit: 'DART 호출 한도를 넘었습니다. 나중에 다시 해 주세요',
   dart_failed: 'DART 가 자료를 주지 않았습니다. 잠시 뒤 다시 해 주세요',
   not_in_dart: 'DART 에 없는 종목입니다',
   no_report: '보고서가 아직 없습니다',

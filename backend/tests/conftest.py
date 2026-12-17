@@ -19,6 +19,7 @@ from krx_trade_scenario.broker.toss import forget_toss_tokens
 from krx_trade_scenario.collect.dart import forget_corp_codes
 from krx_trade_scenario.config import REAL_SERVICE_URLS, REPO_ROOT, Settings, get_settings
 from krx_trade_scenario.db import get_engine, open_db_session
+from krx_trade_scenario.outbound import forget_gaps
 from tests.fake_dart import FAKE_DART_KEY, FakeDart
 from tests.fake_naver import FakeNaver
 from tests.fake_server import FakeServer, closed_port_url, start_fake_server
@@ -76,7 +77,9 @@ def empty_memory_keys() -> Iterator[None]:
     """세션의 토스 키와 토스 토큰은 프로세스 메모리에 있다. 테스트마다 빈 채로 시작하고 끝낸다."""
     forget_all_session_toss()
     forget_toss_tokens()
+    forget_gaps()
     yield
+    forget_gaps()
     forget_all_session_toss()
     forget_toss_tokens()
 

@@ -11,6 +11,7 @@ import re
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Literal
+from urllib.parse import urlencode
 
 import httpx
 
@@ -19,6 +20,8 @@ from krx_trade_scenario.outbound import Unreachable, call
 
 NaverFailure = Literal["naver_unreachable", "naver_failed", "naver_changed", "naver_no_data"]
 FLOW_DAYS: int = 20
+# 시가총액 목록 한 쪽의 최대 항목 수 (docs/naver-api.md 8절).
+LIST_PAGE_SIZE: int = 100
 HEADERS: dict[str, str] = {"User-Agent": "Mozilla/5.0"}
 # "+44,749", "-6,159", "0" 처럼 부호와 세 자리마다 쉼표가 붙은 정수.
 QUANTITY_PATTERN: re.Pattern[str] = re.compile(r"[+-]?\d{1,3}(,\d{3})*")
@@ -70,8 +73,18 @@ def parse_flow(row: object, stock_code: str) -> Flow:
         raise ValueError(error) from None
 
 
-def request_flows(stock_code: str) -> httpx.Response:
-    url: str = f"{get_settings().naver_base_url}/api/stock/{stock_code}/trend?pageSize={FLOW_DAYS}"
+@dataclass(frozen=True)
+class ListedStock:
+    """시가총액 목록의 한 종목. end_type 은 stock, etf, etn."""
+
+    code: str
+    name: str
+    end_type: str
+
+
+def request_naver(path: str, params: dict[str, str]) -> httpx.Response:
+    """GET 하나. 닿지 못하거나 200 이 아니면 NaverRefused."""
+    url: str = f"{get_settings().naver_base_url}{path}?{urlencode(params)}"
     try:
         response: httpx.Response = call("GET", url, headers=HEADERS)
     except Unreachable:
@@ -81,14 +94,24 @@ def request_flows(stock_code: str) -> httpx.Response:
     return response
 
 
-def fetch_flows(stock_code: str) -> list[Flow]:
-    """최근 20거래일, 오래된 날부터. 빈 배열은 없는 종목이거나 경로가 바뀐 것이다.
+def request_flows(stock_code: str, bizdate: date | None, page_size: int) -> httpx.Response:
+    params: dict[str, str] = {"pageSize": str(page_size)}
+    if bizdate is not None:
+        params["bizdate"] = bizdate.strftime("%Y%m%d")
+    return request_naver(f"/api/stock/{stock_code}/trend", params)
 
-    20줄보다 적어도 받는다 (새로 상장한 종목). 날 사이가 비었는지, 최근 날이 오래됐는지는 값을 쓰는
-    M3 규칙 판정이 본다 (docs/naver-api.md).
+
+def fetch_flows(
+    stock_code: str, bizdate: date | None = None, page_size: int = FLOW_DAYS
+) -> list[Flow]:
+    """최근 page_size 거래일(60까지), 오래된 날부터. bizdate 를 주면 그날 앞의 날부터 받는다.
+
+    빈 배열은 없는 종목이거나 경로가 바뀐 것이다 (bizdate 가 상장 전이어도 비어 있다). 적게 와도
+    받는다 (새로 상장한 종목). 날 사이가 비었는지, 최근 날이 오래됐는지는 값을 쓰는 M3 규칙 판정이
+    본다 (docs/naver-api.md).
     """
     try:
-        body: object = request_flows(stock_code).json()
+        body: object = request_flows(stock_code, bizdate, page_size).json()
         if not isinstance(body, list):
             raise ValueError(body)
         flows: list[Flow] = [parse_flow(row, stock_code) for row in body]
@@ -99,3 +122,36 @@ def fetch_flows(stock_code: str) -> list[Flow]:
     if not flows:
         raise NaverRefused("naver_no_data")
     return sorted(flows, key=lambda flow: flow.day)
+
+
+def parse_listed(item: object) -> ListedStock:
+    if not isinstance(item, dict):
+        raise ValueError(item)
+    values: list[object] = [item.get(k) for k in ("itemCode", "stockName", "stockEndType")]
+    if not all(isinstance(value, str) and value for value in values):
+        raise ValueError(item)
+    return ListedStock(*(str(value) for value in values))
+
+
+def fetch_listed_page(market: str, page: int) -> tuple[list[ListedStock], int]:
+    """한 쪽의 종목과 전체 수. 모양이 다르면 NaverRefused("naver_changed")."""
+    params: dict[str, str] = {"page": str(page), "pageSize": str(LIST_PAGE_SIZE)}
+    try:
+        body: object = request_naver(f"/api/stocks/marketValue/{market}", params).json()
+        if not isinstance(body, dict) or not isinstance(body.get("stocks"), list):
+            raise ValueError(body)
+        return [parse_listed(item) for item in body["stocks"]], int(body["totalCount"])
+    except (ValueError, KeyError, TypeError):
+        raise NaverRefused("naver_changed") from None
+
+
+def fetch_listed_stocks(market: str) -> list[ListedStock]:
+    """시장(KOSPI, KOSDAQ)의 시가총액 목록 전부. ETF·ETN 도 들어 있다 (docs/naver-api.md 8절)."""
+    found: list[ListedStock] = []
+    page: int = 1
+    while True:
+        stocks, total = fetch_listed_page(market, page)
+        found += stocks
+        if not stocks or len(found) >= total:
+            return found
+        page += 1

@@ -141,13 +141,23 @@ def to_disclosure(row: Row, kind: str, holder: str | None) -> DisclosureRecord:
     )
 
 
-def read_disclosures(corp_code: str, today: date) -> list[DisclosureRecord]:
-    """최근 90일 공시, 최근 것부터."""
-    since: date = today - timedelta(days=DISCLOSURE_DAYS)
+def read_disclosures(
+    corp_code: str, today: date, since: date | None = None, strict_holder: bool = False
+) -> list[DisclosureRecord]:
+    """since(없으면 90일 전)부터 오늘까지의 공시, 최근 것부터.
+
+    strict_holder 면 대량보유 보고를 받지 못했을 때 제목 규칙으로 넘어가지 않고 DartRefused 를
+    올려 보낸다 (과거 자료 모으기는 덜 된 공시를 완성본으로 남기지 않는다).
+    """
+    since = since or today - timedelta(days=DISCLOSURE_DAYS)
     found: list[tuple[Row, str]] = []
     for letter, kind in DISCLOSURE_KINDS.items():
         found += [(row, kind) for row in fetch_disclosures_of_kind(corp_code, letter, since, today)]
-    holder: str | None = holder_or_none(corp_code)
+    holder: str | None = (
+        largest_holder(fetch_major_holdings(corp_code))
+        if strict_holder
+        else holder_or_none(corp_code)
+    )
     found.sort(
         key=lambda pair: (str(pair[0].get("rcept_dt")), str(pair[0].get("rcept_no"))), reverse=True
     )

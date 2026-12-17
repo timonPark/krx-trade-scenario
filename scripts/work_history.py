@@ -58,12 +58,21 @@ def fill_resume(text: str, now: str) -> str:
     """중단 표에서 재개 시간이 빈 마지막 줄을 지금 시각으로 채운다."""
     before, section, after = split_pause_section(text)
     lines: list[str] = section.split("\n")
-    open_rows: list[int] = [i for i, line in enumerate(lines) if line.rstrip().endswith("| |")]
+    open_rows: list[int] = [i for i, line in enumerate(lines) if without_blank_last_cell(line)]
     if not open_rows:
         raise RecordError("재개 시간이 빈 중단 줄이 없다")
     row: int = open_rows[-1]
-    lines[row] = lines[row].rstrip()[: -len("| |")] + f"| {now} |"
+    lines[row] = f"{without_blank_last_cell(lines[row])} {now} |"
     return before + "\n".join(lines) + after
+
+
+def without_blank_last_cell(line: str) -> str | None:
+    """표의 줄에서 마지막 칸이 비어 있으면(공백만 있어도) 그 칸을 뺀 앞부분을, 아니면 None 을 돌려준다."""
+    stripped: str = line.rstrip()
+    if not stripped.endswith("|"):
+        return None
+    head, _, last = stripped[:-1].rpartition("|")
+    return f"{head}|" if head and not last.strip() else None
 
 
 def set_header(text: str, cell: str, value: str) -> str:
@@ -76,7 +85,7 @@ def set_header(text: str, cell: str, value: str) -> str:
     row: int = next((i for i, line in enumerate(lines) if line.startswith(prefix)), -1)
     if row < 0:
         raise RecordError(f"머리말에 '{cell}' 칸이 없다")
-    if lines[row].strip() != f"{prefix} |":
+    if without_blank_last_cell(lines[row]) != prefix:
         raise RecordError(f"'{cell}' 칸은 이미 채워져 있다: {lines[row]}")
     lines[row] = f"{prefix} {value} |"
     joined: str = "\n".join(lines)
