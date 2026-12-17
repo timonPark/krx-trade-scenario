@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from krx_trade_scenario.broker.toss import TossCandle
-from krx_trade_scenario.collect.financials import Amount
+from krx_trade_scenario.collect.financials import Amount, QuarterFigures
 from krx_trade_scenario.collect.naver import Flow
 from krx_trade_scenario.collect.stock_dart import DisclosureRecord
 from krx_trade_scenario.config import REPO_ROOT
@@ -26,17 +26,14 @@ DATA_KINDS: tuple[DataKind, ...] = ("candles", "financials", "disclosures", "flo
 
 @dataclass(frozen=True)
 class FiledReport:
-    """한 분기의 재무와 그 보고서의 접수일. 하루씩 다시 돌릴 때 접수일 뒤에만 쓴다.
+    """한 분기(2026Q3 처럼 쓴다)의 재무와 그 보고서의 접수일.
 
-    values 는 값 이름 → 원 단위 단독·누적, margin 은 영업이익률(%) (단독, 누적),
-    missing 은 (값 이름, 이유) 다 (collect/financials.py 의 QuarterFigures 와 같다).
+    하루씩 다시 돌릴 때 접수일 뒤에만 쓴다.
     """
 
     quarter: str
     filed_on: date
-    values: dict[str, Amount]
-    margin: tuple[float | None, float | None]
-    missing: list[tuple[str, str]]
+    figures: QuarterFigures
 
 
 @dataclass(frozen=True)
@@ -103,13 +100,22 @@ def read_candles(root: Path, code: str) -> list[TossCandle]:
 
 
 def to_filed_report(row: dict[str, Any]) -> FiledReport:
-    return FiledReport(
-        quarter=row["quarter"],
-        filed_on=date.fromisoformat(row["filed_on"]),
+    figures: QuarterFigures = QuarterFigures(
         values={name: Amount(**amount) for name, amount in row["values"].items()},
         margin=(row["margin"][0], row["margin"][1]),
         missing=[(name, reason) for name, reason in row["missing"]],
     )
+    return FiledReport(row["quarter"], date.fromisoformat(row["filed_on"]), figures)
+
+
+def to_financials_row(report: FiledReport) -> dict[str, Any]:
+    """캐시 파일의 한 줄. #115 가 쓴 모양(quarter, filed_on, values, margin, missing)을 지킨다."""
+    return {"quarter": report.quarter, "filed_on": report.filed_on, **asdict(report.figures)}
+
+
+def write_financials(root: Path, code: str, reports: list[FiledReport]) -> None:
+    """financials 는 이 함수로만 쓴다. write_data 에 FiledReport 를 넘기면 모양이 달라진다."""
+    write_data(root, code, "financials", [to_financials_row(r) for r in reports])
 
 
 def read_financials(root: Path, code: str) -> list[FiledReport]:
