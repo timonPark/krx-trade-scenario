@@ -298,9 +298,8 @@ def judge_days_since_rule(condition: DaysSinceRule, data: JudgingData) -> Verdic
 
 def judging_days(data: JudgingData, count: int) -> list[date] | None:
     """순매도 연속을 볼 거래일: 끝난 일봉의 마지막 count 일. 오늘은 들어가지 않는다
-    (오늘 수급 줄은 장중 잠정치일 수 있다). 모자라면 None.
-
-    이 기준은 #101 (네이버 수급 최근 줄이 확정되는 때)의 결과로 확정한다. 바꿀 곳은 여기 하나다.
+    (장중에는 오늘 수급 줄이 없고, 이때 받은 전날 줄은 바뀌지 않는다. docs/naver-api.md 5절).
+    모자라면 None.
     """
     past: list[TossCandle] = past_candles(data)
     return [c.day for c in past[-count:]] if len(past) >= count else None
