@@ -7,12 +7,13 @@
 | 이슈 카테고리 | REFACTOR |
 | 시작 시간 | 2026-12-17 13:52 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/134 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
+| 2026-12-17 14:05 | after 3. PR 확인 대기 | |
 
 ## 이력
 
@@ -68,3 +69,7 @@
 | Claude | strategy/conditions.py:383 | 고정 금액 목표의 가격·종가도 진행 상태를 요구한다 | 부적합 | 조건 종류로만 나누는 편이 단순하고, 진행 상태 없이 가격 조건을 부르는 곳이 없다 |
 
 반영 뒤 검사: pytest 596 passed, ruff check·format·함수 길이 통과, 프론트 99 passed·lint·build·check:api 통과.
+
+### 2026-12-17 14:05 after 1~2. 테스트·검사 통과 · 커밋 · 푸시 · PR
+
+검사는 반영 뒤 결과와 같다 (pytest 596 passed, 나머지 통과). PR https://github.com/timonPark/krx-trade-scenario/pull/134 . 화면 변경 없음.
