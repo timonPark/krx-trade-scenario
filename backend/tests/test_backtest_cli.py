@@ -11,10 +11,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from krx_trade_scenario.backtest import cli, store
+from krx_trade_scenario.backtest.replay import StockHistory
+from krx_trade_scenario.backtest.store import StockEntry
 from tests.conftest import TEST_PASSWORD, WRONG_PASSWORD, UseSettings
 from tests.fake_dart import FAKE_DART_KEY, FakeDart
 from tests.fake_toss import FAKE_ACCESS_TOKEN, FAKE_CLIENT_ID, FAKE_CLIENT_SECRET, FakeToss
 from tests.test_backtest_collect import market  # noqa: F401  (fixture)
+from tests.test_history_replay import rising_then_flat_history
 
 SECRETS: tuple[str, ...] = (FAKE_CLIENT_ID, FAKE_CLIENT_SECRET, FAKE_ACCESS_TOKEN, FAKE_DART_KEY)
 
@@ -88,3 +91,33 @@ def test_an_account_without_a_toss_key_is_told_so(
 
     assert exit_info.value.code == 1
     assert "토스 키가 없습니다" in capsys.readouterr().err
+
+
+def write_cache(root: Path) -> None:
+    """150일 상승 + 22일 옆걸음 종목 하나와 판정 첫날."""
+    history: StockHistory = rising_then_flat_history()
+    store.write_stocks(root, [StockEntry(history.code, "셀트리온", 1_000_000_000)])
+    store.write_data(root, history.code, "candles", history.candles)
+    store.write_data(root, history.code, "flows", history.flows)
+    store.write_financials(root, history.code, history.reports)
+    store.write_json_atomically(root / "period.json", {"first_day": "2021-12-16"})
+
+
+def test_report_writes_the_report_from_the_cache(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write_cache(tmp_path)
+
+    cli.main(["report", "--cache-dir", str(tmp_path)])
+
+    page: str = (tmp_path / "report.html").read_text(encoding="utf-8")
+    assert "과거 자료 검증" in page and "시도한 설정 12개" in page
+    assert "판정: 불통과" in capsys.readouterr().out
+
+
+def test_report_without_collected_data_says_so(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit):
+        cli.main(["report", "--cache-dir", str(tmp_path)])
+    assert "먼저 uv run krx-backtest collect" in capsys.readouterr().err
