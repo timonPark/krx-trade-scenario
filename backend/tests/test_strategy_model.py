@@ -116,6 +116,14 @@ def test_without_a_period_cannot_be_made() -> None:
         Strategy.model_validate(data)
 
 
+def test_stock_codes_are_six_digits_or_capital_letters() -> None:
+    data: dict[str, object] = example_strategy().model_dump()
+    assert Strategy.model_validate({**data, "stock_code": "00680K"}).stock_code == "00680K"
+    for wrong in ("0068k0", "12345", "1234567"):
+        with pytest.raises(ValidationError):
+            Strategy.model_validate({**data, "stock_code": wrong})
+
+
 def test_stop_not_below_entry_is_refused() -> None:
     strategy: Strategy = example_strategy().model_copy(update={"initial_stop": 205_000})
     message: str = (
