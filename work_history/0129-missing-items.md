@@ -7,12 +7,13 @@
 | 이슈 카테고리 | REFACTOR |
 | 시작 시간 | 2026-12-17 13:22 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/132 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
+| 2026-12-17 13:33 | after 3. PR 확인 대기 | |
 
 ## 이력
 
@@ -63,3 +64,7 @@
 | Claude | tests/test_collect_missing.py:24 | 판정 쪽에서 daily·disclosures 이유 글자를 고정하는 테스트가 없다 | 부적합 | 이미 있다: test_strategy_conditions.py 253·297·348줄, test_strategy_eligibility.py 199줄 |
 
 반영 뒤 검사: pytest 581 passed, ruff check·format·함수 길이 통과, 프론트 99 passed·lint·build·check:api 통과.
+
+### 2026-12-17 13:33 after 1~2. 테스트·검사 통과 · 커밋 · 푸시 · PR
+
+검사는 반영 뒤 결과와 같다 (pytest 581 passed, 나머지 통과). PR https://github.com/timonPark/krx-trade-scenario/pull/132 . 화면 변경 없음.
