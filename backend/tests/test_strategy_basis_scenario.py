@@ -12,7 +12,7 @@ from krx_trade_scenario.collect.financials import Amount
 from krx_trade_scenario.collect.naver import Flow
 from krx_trade_scenario.collect.stock_dart import DisclosureRecord, Period, QuarterReport
 from krx_trade_scenario.strategy.basis import BasisResult, BasisValues, build_strategy
-from krx_trade_scenario.strategy.conditions import JudgingData
+from krx_trade_scenario.strategy.conditions import MarketData
 from krx_trade_scenario.strategy.judge import CheckResult, Order, Progress, judge_rules
 from krx_trade_scenario.strategy.model import Strategy, Timing
 from tests.test_strategy_conditions import BASE, candles_with_closes
@@ -21,7 +21,15 @@ TODAY: date = BASE.today
 APPROVED: date = date(2026, 12, 1)
 COMMITTED_AMOUNT: int = 3_000_000
 VALUES: BasisValues = BasisValues(ma20=206_500, atr=3_000, high=216_000, avg_volume=700_000)
-START: Progress = Progress(executed={}, bought=0, holding=0, added=0, stop_price=202_000)
+START: Progress = Progress(
+    executed={},
+    bought=0,
+    holding=0,
+    added=0,
+    stop_price=202_000,
+    approved_on=APPROVED,
+    days_since_approval=10,
+)
 # 진입 4주(206,000원 = 824,000원) 뒤.
 ENTERED: Progress = replace(START, executed={"진입": APPROVED}, bought=824_000, holding=4)
 # 증액 75% 6주(216,500원 = 1,299,000원) 뒤.
@@ -31,6 +39,8 @@ ADDED: Progress = Progress(
     holding=10,
     added=6,
     stop_price=202_000,
+    approved_on=APPROVED,
+    days_since_approval=10,
 )
 
 
@@ -40,11 +50,11 @@ def basis_strategy() -> Strategy:
     return result.strategy
 
 
-def data_at(*timings: Timing, **changes: object) -> JudgingData:
-    return replace(BASE, timings=frozenset(timings), approved_on=APPROVED, **changes)
+def data_at(*timings: Timing, **changes: object) -> MarketData:
+    return replace(BASE, timings=frozenset(timings), **changes)
 
 
-def judge_basis(data: JudgingData, progress: Progress) -> CheckResult:
+def judge_basis(data: MarketData, progress: Progress) -> CheckResult:
     return judge_rules(basis_strategy(), data, progress, COMMITTED_AMOUNT)
 
 
@@ -58,10 +68,11 @@ def test_기본안_진입_205000_208000_에서_3분의_1_매수() -> None:
 
 
 def test_기본안_진입_기한_5거래일이면_중단() -> None:
-    deadline: JudgingData = data_at("close", close=210_000, days_since_approval=5)
-    assert judge_basis(deadline, START).stop_reason == "진입 기한"
-    assert judge_basis(replace(deadline, days_since_approval=4), START).stop_reason is None
-    assert judge_basis(deadline, ENTERED).stop_reason is None
+    deadline: MarketData = data_at("close", close=210_000)
+    day_5: Progress = replace(START, days_since_approval=5)
+    assert judge_basis(deadline, day_5).stop_reason == "진입 기한"
+    assert judge_basis(deadline, replace(START, days_since_approval=4)).stop_reason is None
+    assert judge_basis(deadline, replace(ENTERED, days_since_approval=5)).stop_reason is None
 
 
 def test_기본안_손절_종가_202000_미만과_시가_202000_이하() -> None:
@@ -80,7 +91,7 @@ def test_기본안_장중_급락_199000_이하면_손절() -> None:
     assert judge_basis(data_at("intraday", price=199_001), ENTERED).orders == []
 
 
-def breakout(close: int, volume: int) -> JudgingData:
+def breakout(close: int, volume: int) -> MarketData:
     return data_at("close", price=close, close=close, volume=volume)
 
 
@@ -99,7 +110,7 @@ def test_기본안_증액_100퍼센트_고점_위_3거래일() -> None:
     3,000,000 − 824,000 = 2,176,000원 ÷ 216,500원 = 10.05 → 10주.
     """
     settled: list[TossCandle] = candles_with_closes([210_000] * 20 + [216_500, 216_500])
-    data: JudgingData = replace(breakout(216_500, 500_000), candles=settled)
+    data: MarketData = replace(breakout(216_500, 500_000), candles=settled)
     assert judge_basis(data, ENTERED).orders == [Order("증액 100%", "buy", 10, "limit", 216_500)]
     two_days: list[TossCandle] = candles_with_closes([210_000] * 21 + [216_500])
     assert judge_basis(replace(data, candles=two_days), ENTERED).orders == []
@@ -214,7 +225,7 @@ def test_기본안_청산_검토_조건이_아니면_알리지_않는다() -> No
     first: date = TODAY - timedelta(days=3)
     nets: tuple[int, int, int] = (5, -1, -1)
     two_days: list[Flow] = [Flow(first + timedelta(days=i), n, 0) for i, n in enumerate(nets)]
-    data: JudgingData = data_at("daily", reports=[one_won], disclosures=[other], flows=two_days)
+    data: MarketData = data_at("daily", reports=[one_won], disclosures=[other], flows=two_days)
     daily: CheckResult = judge_basis(data, ADDED)
     assert daily.notices == []
     assert judge_basis(data_at("close", close=216_000), ADDED).notices == []
@@ -223,7 +234,7 @@ def test_기본안_청산_검토_조건이_아니면_알리지_않는다() -> No
 
 def test_기본안_증액_100퍼센트도_상한과_1차_목표_뒤_막힘을_지킨다() -> None:
     settled: list[TossCandle] = candles_with_closes([210_000] * 20 + [216_500, 216_500])
-    over_cap: JudgingData = replace(breakout(217_501, 500_000), candles=settled)
+    over_cap: MarketData = replace(breakout(217_501, 500_000), candles=settled)
     assert judge_basis(over_cap, ENTERED).orders == []
     touching: list[TossCandle] = candles_with_closes([210_000] * 20 + [216_000, 216_500])
     assert judge_basis(replace(breakout(216_500, 500_000), candles=touching), ENTERED).orders == []

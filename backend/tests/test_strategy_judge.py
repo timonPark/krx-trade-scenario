@@ -5,7 +5,7 @@ from datetime import date, timedelta
 
 from krx_trade_scenario.broker.toss import TossCandle
 from krx_trade_scenario.collect.naver import Flow
-from krx_trade_scenario.strategy.conditions import JudgingData, Verdict
+from krx_trade_scenario.strategy.conditions import MarketData, Verdict
 from krx_trade_scenario.strategy.judge import CheckResult, Order, Progress, judge_rules
 from krx_trade_scenario.strategy.model import (
     Condition,
@@ -28,12 +28,20 @@ from tests.strategy_examples import (
     example_strategy,
     rule,
 )
-from tests.test_strategy_conditions import BASE
+from tests.test_strategy_conditions import APPROVED_ON, BASE
 from tests.test_strategy_conditions import breakout_candles as conditions_breakout_candles
 
 TODAY: date = BASE.today
 COMMITTED_AMOUNT: int = 3_000_000
-START: Progress = Progress(executed={}, bought=0, holding=0, added=0, stop_price=201_500)
+START: Progress = Progress(
+    executed={},
+    bought=0,
+    holding=0,
+    added=0,
+    stop_price=201_500,
+    approved_on=APPROVED_ON,
+    days_since_approval=10,
+)
 # 진입 4주(206,000원)와 증액분 6주를 산 뒤.
 HOLDING: Progress = Progress(
     executed={ENTRY: date(2026, 12, 2), ADD_BREAKOUT: date(2026, 12, 8)},
@@ -41,15 +49,17 @@ HOLDING: Progress = Progress(
     holding=10,
     added=6,
     stop_price=201_500,
+    approved_on=APPROVED_ON,
+    days_since_approval=10,
 )
 
 
-def at(*timings: Timing, **changes: object) -> JudgingData:
+def at(*timings: Timing, **changes: object) -> MarketData:
     return replace(BASE, timings=frozenset(timings), **changes)
 
 
 def check(
-    data: JudgingData, progress: Progress = START, committed_amount: int = COMMITTED_AMOUNT
+    data: MarketData, progress: Progress = START, committed_amount: int = COMMITTED_AMOUNT
 ) -> CheckResult:
     return judge_rules(example_strategy(), data, progress, committed_amount)
 
@@ -71,7 +81,7 @@ def test_entry_too_small_for_one_share_orders_nothing() -> None:
 
 
 def test_add_waits_for_the_entry() -> None:
-    breakout: JudgingData = at("close", price=216_000, close=216_000, volume=1_000_000)
+    breakout: MarketData = at("close", price=216_000, close=216_000, volume=1_000_000)
     assert outcome_of(check(breakout), ADD_BREAKOUT) == "waits_for_after"
     added: CheckResult = check(breakout, replace(START, executed={ENTRY: TODAY}, bought=824_000))
     assert added.orders == [Order(ADD_BREAKOUT, "buy", 6, "limit", 216_000)]
@@ -90,7 +100,7 @@ def test_raising_the_stop_follows_either_add() -> None:
 def test_adds_stop_after_the_first_target() -> None:
     """증액 216,000원 돌파의 조건이 맞아도 1차 목표가 실행됐으면 막는다."""
     after_target: Progress = replace(START, executed={ENTRY: TODAY, FIRST_TARGET: TODAY}, holding=4)
-    breakout: JudgingData = at("close", price=216_000, close=216_000, volume=1_000_000)
+    breakout: MarketData = at("close", price=216_000, close=216_000, volume=1_000_000)
     result: CheckResult = check(breakout, after_target)
     assert outcome_of(result, ADD_BREAKOUT) == "blocked"
     assert result.orders == []
@@ -106,7 +116,7 @@ def test_once_rules_do_not_run_twice() -> None:
 
 def test_stop_wins_over_a_buy_in_the_same_check() -> None:
     """15:19 확인: 진입(장중)과 종가 손절(장 마감)이 함께 맞으면 손절만."""
-    data: JudgingData = at("intraday", "close", price=206_000, close=206_000)
+    data: MarketData = at("intraday", "close", price=206_000, close=206_000)
     holding_little: Progress = replace(START, holding=2, stop_price=207_000)
     result: CheckResult = check(data, holding_little)
     assert result.orders == [Order("손절 종가", "sell", 2, "market", None)]
@@ -118,7 +128,7 @@ def test_two_stops_in_one_check_sell_once() -> None:
     strategy: Strategy = example_strategy()
     extra: Rule = rule("장중 비상 손절", "stop_loss", "intraday", emergency, SellAll(), once=False)
     with_emergency: Strategy = strategy.model_copy(update={"rules": [*strategy.rules, extra]})
-    data: JudgingData = at("intraday", "close", price=198_000, close=198_000)
+    data: MarketData = at("intraday", "close", price=198_000, close=198_000)
     result: CheckResult = judge_rules(with_emergency, data, HOLDING, COMMITTED_AMOUNT)
     assert result.orders == [Order("손절 종가", "sell", 10, "market", None)]
 
@@ -174,13 +184,13 @@ def test_selling_with_nothing_held_orders_nothing() -> None:
 
 
 def test_notify_rules_give_notices() -> None:
-    sell_streak_known: JudgingData = at("close", close=215_000)
+    sell_streak_known: MarketData = at("close", close=215_000)
     result: CheckResult = check(sell_streak_known, HOLDING)
     assert "청산 검토 박스 재진입" in result.notices
 
 
 def test_same_input_gives_the_same_result() -> None:
-    data: JudgingData = at("intraday", "close", price=233_000, close=233_000)
+    data: MarketData = at("intraday", "close", price=233_000, close=233_000)
     assert check(data, HOLDING) == check(data, HOLDING)
 
 
@@ -199,7 +209,7 @@ def test_two_adds_in_one_check_never_buy_past_the_committed_amount() -> None:
     """75% 증액 6주(1,296,000원) 뒤 100% 증액은 남은 880,000원 ÷ 216,000원 = 4주."""
     entered: Progress = replace(START, executed={ENTRY: date(2026, 12, 9)}, bought=824_000)
     days: list[TossCandle] = breakout_days()
-    data: JudgingData = at("close", price=216_000, close=216_000, volume=1_000_000, candles=days)
+    data: MarketData = at("close", price=216_000, close=216_000, volume=1_000_000, candles=days)
     result: CheckResult = check(data, entered)
     bought: list[tuple[str, int]] = [(o.rule, o.quantity) for o in result.orders]
     assert bought == [(ADD_BREAKOUT, 6), (ADD_SETTLED, 4)]
@@ -209,7 +219,7 @@ def test_two_adds_in_one_check_never_buy_past_the_committed_amount() -> None:
 def test_a_met_sell_without_shares_still_holds_back_buys() -> None:
     """증액 전(증액분 0)에 1차 목표와 증액이 함께 맞아도 매수는 나가지 않는다."""
     entered: Progress = replace(START, executed={ENTRY: TODAY}, bought=824_000, holding=4)
-    data: JudgingData = at("intraday", "close", price=224_000, close=224_000, volume=1_000_000)
+    data: MarketData = at("intraday", "close", price=224_000, close=224_000, volume=1_000_000)
     result: CheckResult = check(data, entered)
     assert result.orders == []
     assert outcome_of(result, FIRST_TARGET) == "zero_shares"
@@ -226,14 +236,14 @@ def test_selling_half_of_one_share_orders_nothing() -> None:
 
 def test_buy_without_a_current_price_orders_nothing() -> None:
     entered: Progress = replace(START, executed={ENTRY: TODAY}, bought=824_000)
-    data: JudgingData = at("close", price=None, close=216_000, volume=1_000_000)
+    data: MarketData = at("close", price=None, close=216_000, volume=1_000_000)
     assert outcome_of(check(data, entered), ADD_BREAKOUT) == "no_price"
 
 
 def test_unmet_beats_unknown_and_unknown_beats_met() -> None:
     entered: Progress = replace(START, executed={ENTRY: TODAY}, bought=824_000)
-    low_close_no_volume: JudgingData = at("close", close=215_000, volume=None)
-    high_close_no_volume: JudgingData = at("close", close=216_000, volume=None)
+    low_close_no_volume: MarketData = at("close", close=215_000, volume=None)
+    high_close_no_volume: MarketData = at("close", close=216_000, volume=None)
     unmet: Verdict | None = verdict_of(check(low_close_no_volume, entered), ADD_BREAKOUT)
     unknown: Verdict | None = verdict_of(check(high_close_no_volume, entered), ADD_BREAKOUT)
     assert unmet is not None and unmet.outcome == "unmet"
@@ -287,7 +297,7 @@ def test_stop_is_judged_before_targets_listed_earlier() -> None:
     targets_first: list[Rule] = sorted(strategy.rules, key=lambda r: r.role != "target")
     reordered: Strategy = strategy.model_copy(update={"rules": targets_first})
     raised: Progress = replace(HOLDING, stop_price=225_000)
-    data: JudgingData = at("open", "intraday", price=224_500)
+    data: MarketData = at("open", "intraday", price=224_500)
     result: CheckResult = judge_rules(reordered, data, raised, COMMITTED_AMOUNT)
     assert result.orders == [Order("손절 시가", "sell", 10, "market", None)]
 
@@ -299,3 +309,12 @@ def test_example_foreign_selling_review_gives_a_notice() -> None:
     result: CheckResult = check(at("daily", flows=selling), HOLDING)
     assert "청산 검토 외국인 순매도" in result.notices
     assert result.orders == []
+
+
+def test_the_stop_price_comes_from_the_progress() -> None:
+    data: MarketData = at("close", close=205_000)
+    below_old_stop: list[str] = [o.rule for o in check(data, HOLDING).orders]
+    raised: Progress = replace(HOLDING, stop_price=206_000)
+    below_new_stop: list[str] = [o.rule for o in check(data, raised).orders]
+    assert "손절 종가" not in below_old_stop
+    assert "손절 종가" in below_new_stop

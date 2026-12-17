@@ -13,7 +13,7 @@ from krx_trade_scenario.broker.toss import TossCandle
 from krx_trade_scenario.collect.indicators import moving_average
 from krx_trade_scenario.collect.missing import DAILY, DISCLOSURES, exact_reason
 from krx_trade_scenario.strategy.conditions import (
-    JudgingData,
+    MarketData,
     Verdict,
     judge_condition,
     past_candles,
@@ -67,7 +67,7 @@ def fail_when_met(name: str, verdict: Verdict) -> Criterion:
     return Criterion(name, "fail" if verdict.outcome == "met" else "pass")
 
 
-def candles_unknown(data: JudgingData, needed: int) -> str | None:
+def candles_unknown(data: MarketData, needed: int) -> str | None:
     """일봉을 받지 못했거나 끝난 일봉이 needed 개보다 적으면 그 이유. 충분하면 None."""
     past: list[TossCandle] = past_candles(data)
     if exact_reason(data.missing, DAILY) or len(past) < needed:
@@ -75,7 +75,7 @@ def candles_unknown(data: JudgingData, needed: int) -> str | None:
     return None
 
 
-def judge_trend(data: JudgingData) -> Criterion:
+def judge_trend(data: MarketData) -> Criterion:
     """어제 종가 > 60일 평균 > 120일 평균이고, 60일 평균이 20거래일 전보다 높다."""
     reason: str | None = candles_unknown(data, TREND_CANDLES)
     if reason is not None:
@@ -88,7 +88,7 @@ def judge_trend(data: JudgingData) -> Criterion:
     return Criterion("trend", "pass" if rising else "fail")
 
 
-def judge_earnings(data: JudgingData) -> Criterion:
+def judge_earnings(data: MarketData) -> Criterion:
     """최근 분기 영업이익(단독)이 0 보다 크고 전년 같은 분기 이상.
 
     "0 보다 크다"는 금액이 원 단위 정수라 "1원 이상"으로 적는다 (재무 조건의 비교가 이상·미만뿐).
@@ -106,19 +106,19 @@ def judge_earnings(data: JudgingData) -> Criterion:
     return Criterion("earnings", "pass")
 
 
-def judge_cash_conversion(data: JudgingData) -> Criterion:
+def judge_cash_conversion(data: MarketData) -> Criterion:
     """이익의 현금 전환이 나빠졌으면 불통과."""
     worse: CashConversionWorse = CashConversionWorse()
     return fail_when_met("cash_conversion", judge_condition(worse, data, [worse]))
 
 
-def judge_foreign_selling(data: JudgingData) -> Criterion:
+def judge_foreign_selling(data: MarketData) -> Criterion:
     """외국인이 3거래일 연속 순매도했으면 불통과."""
     selling: NetSellStreak = NetSellStreak(investor="foreign", days=3)
     return fail_when_met("foreign_selling", judge_condition(selling, data, [selling]))
 
 
-def judge_new_shares(data: JudgingData) -> Criterion:
+def judge_new_shares(data: MarketData) -> Criterion:
     """최근 20거래일(끝난 일봉 20개의 첫날부터 오늘까지)에 신주가 나오는 공시가 있으면 불통과."""
     if exact_reason(data.missing, DISCLOSURES):
         return Criterion("new_shares", "unknown", unknown_with_reason(data, DISCLOSURES).reason)
@@ -133,13 +133,13 @@ def judge_new_shares(data: JudgingData) -> Criterion:
     return Criterion("new_shares", "fail" if found else "pass")
 
 
-def judge_eligibility(data: JudgingData) -> Eligibility:
+def judge_eligibility(market: MarketData) -> Eligibility:
     """기본 안 2.1 의 1~5번. 하나라도 통과가 아니면(확인 못 함 포함) 사면 안 되는 종목."""
     criteria: list[Criterion] = [
-        judge_trend(data),
-        judge_earnings(data),
-        judge_cash_conversion(data),
-        judge_foreign_selling(data),
-        judge_new_shares(data),
+        judge_trend(market),
+        judge_earnings(market),
+        judge_cash_conversion(market),
+        judge_foreign_selling(market),
+        judge_new_shares(market),
     ]
     return Eligibility(criteria, all(c.outcome == "pass" for c in criteria))
