@@ -79,7 +79,10 @@ def combined_verdict(rule: Rule, data: MarketData, progress: Progress) -> Verdic
     return unknown[0] if unknown else Verdict("met")
 
 
-SELL_ROLES: frozenset[str] = frozenset({"stop_loss", "target", "final_target"})
+SELL_ROLES: frozenset[str] = frozenset({"stop_loss", "target", "final_target", "time_exit"})
+# 먼저 판정하는 역할. 손절이 나가면 다른 매도는 남은 보유가 없고, 기간 매도는 목표 매도보다 먼저
+# 남은 보유를 시장가로 모두 판다. 나머지는 전략에 적힌 차례다.
+JUDGING_ORDER: dict[str, int] = {"stop_loss": 0, "time_exit": 1}
 
 
 @dataclass
@@ -230,8 +233,8 @@ def build_check_result(strategy: Strategy, pending: PendingCheck) -> CheckResult
 def judge_rules(
     strategy: Strategy, market: MarketData, progress: Progress, committed_amount: int
 ) -> CheckResult:
-    """이번 확인의 결과. 손절 규칙을 먼저 판정해, 손절이 나가면 다른 매도는 남은 보유가 없다."""
+    """이번 확인의 결과. 손절, 기간 매도, 나머지 차례로 판정한다 (JUDGING_ORDER)."""
     pending: PendingCheck = PendingCheck(remaining=progress.holding)
-    for rule in sorted(strategy.rules, key=lambda r: r.role != "stop_loss"):
+    for rule in sorted(strategy.rules, key=lambda r: JUDGING_ORDER.get(r.role, len(JUDGING_ORDER))):
         pending.outcomes.append(outcome_for(rule, market, progress, committed_amount, pending))
     return build_check_result(strategy, pending)

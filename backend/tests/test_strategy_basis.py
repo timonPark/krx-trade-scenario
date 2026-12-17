@@ -105,7 +105,7 @@ def test_entry_far_from_the_current_price_is_refused() -> None:
 
 STOP: StopPrice = StopPrice()
 ADDS: list[str] = ["증액 75%", "증액 100%"]
-GATE: dict[str, list[str]] = {"after": ["진입"], "blocked_by": ["1차 목표"]}
+GATE: dict[str, list[str]] = {"after": ["진입"], "blocked_by": ["1차 목표", "기간 매도"]}
 
 
 def expected_entry_and_stops() -> list[Rule]:
@@ -157,13 +157,13 @@ def expected_targets() -> list[Rule]:
     ]
 
 
+def expected_period_exit() -> list[Rule]:
+    """기본 안 2.6 의 기간: 첫 매수 뒤 20거래일이 지난 날(21일째) 장 시작에 남은 보유를 판다."""
+    since_entry: DaysSinceRule = DaysSinceRule(rule="진입", days=20)
+    return [rule("기간 매도", "time_exit", "open", [since_entry], SellAll(), False)]
+
+
 ALERTS: list[tuple[str, Timing, Condition, str]] = [
-    (
-        "기간 알림",
-        "daily",
-        DaysSinceRule(rule="진입", days=20),
-        "첫 매수 뒤 20거래일이 지났다. 보유 이유를 다시 보라",
-    ),
     (
         "실적 알림 적자",
         "daily",
@@ -198,7 +198,7 @@ ALERTS: list[tuple[str, Timing, Condition, str]] = [
 
 
 def expected_alerts() -> list[Rule]:
-    """기본 안 2.6 의 기간 알림과 청산 검토 알림. 돌파 실패만 증액 뒤에 본다."""
+    """기본 안 2.6 의 청산 검토 알림. 돌파 실패만 증액 뒤에 본다."""
     return [
         rule(
             name,
@@ -216,6 +216,7 @@ def test_strategy_rules_match_the_basis() -> None:
     result: BasisResult = result_of()
     assert result.strategy is not None
     expected: list[Rule] = expected_entry_and_stops() + expected_adds() + expected_targets()
+    expected += expected_period_exit()
     assert result.strategy.rules == expected + expected_alerts()
     assert (result.strategy.period_days, result.strategy.initial_stop) == (20, 202_000)
 

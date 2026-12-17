@@ -59,6 +59,7 @@ PERIOD_DAYS: int = 20
 SETTLE_DAYS: int = 3
 ENTRY: str = "진입"
 FIRST_TARGET: str = "1차 목표"
+PERIOD_EXIT: str = "기간 매도"
 ADDS: tuple[str, str] = ("증액 75%", "증액 100%")
 LOSS_CASES: tuple[str, str, str] = ("첫 매수만", "75% 까지", "100% 까지")
 TOO_FEW_CANDLES: str = "too_few_candles"
@@ -251,7 +252,7 @@ def add_rules(values: BasisValues, prices: BasisPrices) -> list[Rule]:
     to_100: BuyUpTo = BuyUpTo(weight=Fraction(1))
     raise_stop: RaiseStop = RaiseStop(price=prices.raised_stop)
     after_entry: tuple[str, ...] = (ENTRY,)
-    until_target: tuple[str, ...] = (FIRST_TARGET,)
+    until_target: tuple[str, ...] = (FIRST_TARGET, PERIOD_EXIT)
     return [
         make_rule(ADDS[0], "add", "close", breakout, to_75, True, after_entry, until_target),
         make_rule(
@@ -278,6 +279,15 @@ def reach(price: int) -> list[Condition]:
     return [Price(op="gte", target=price)]
 
 
+def period_exit_rule() -> Rule:
+    """기간: 첫 매수 뒤 20거래일이 지난 날(21일째) 장 시작에 남은 보유를 모두 시장가로 판다.
+
+    그날 장 시작 확인을 놓쳤거나 일부만 팔렸으면 다음 장 시작에 남은 보유를 판다 (once=False).
+    """
+    since_entry: DaysSinceRule = DaysSinceRule(rule=ENTRY, days=PERIOD_DAYS)
+    return make_rule(PERIOD_EXIT, "time_exit", "open", [since_entry], SellAll(), once=False)
+
+
 def alert(
     name: str, timing: Timing, condition: Condition, message: str, after: tuple[str, ...] = ()
 ) -> Rule:
@@ -288,12 +298,10 @@ def alert_rules(values: BasisValues) -> list[Rule]:
     """청산을 검토하라는 알림. 주문은 없다."""
     loss: Financial = Financial(item="operating_income", op="lt", value=1)
     shrink: FinancialVsYearAgo = FinancialVsYearAgo(item="operating_income", op="lt")
-    period: DaysSinceRule = DaysSinceRule(rule=ENTRY, days=PERIOD_DAYS)
     holder: Disclosure = Disclosure(type="largest_holder_change")
     below: Close = Close(op="lt", target=values.high)
     selling: NetSellStreak = NetSellStreak(investor="foreign", days=3)
     return [
-        alert("기간 알림", "daily", period, "첫 매수 뒤 20거래일이 지났다. 보유 이유를 다시 보라"),
         alert("실적 알림 적자", "daily", loss, "최근 분기 영업이익이 0 이하다"),
         alert("실적 알림 감소", "daily", shrink, "최근 분기 영업이익이 전년 같은 분기보다 적다"),
         alert("최대주주 알림", "daily", holder, "최대주주 지분 변동 공시가 나왔다"),
@@ -306,7 +314,7 @@ def alert_rules(values: BasisValues) -> list[Rule]:
 
 def basis_strategy(stock_code: str, values: BasisValues, prices: BasisPrices) -> Strategy:
     rules: list[Rule] = entry_and_stop_rules(prices) + add_rules(values, prices)
-    rules += target_rules(prices) + alert_rules(values)
+    rules += target_rules(prices) + [period_exit_rule()] + alert_rules(values)
     return Strategy(
         stock_code=stock_code, period_days=PERIOD_DAYS, initial_stop=prices.stop, rules=rules
     )
