@@ -7,12 +7,13 @@
 | 이슈 카테고리 | REFACTOR |
 | 시작 시간 | 2026-12-17 13:35 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/133 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
+| 2026-12-17 13:47 | after 3. PR 확인 대기 | |
 
 ## 이력
 
@@ -61,3 +62,7 @@
 | Claude | backtest/collect.py:236 | filed_report_in 이 read_figures 와 같은 일을 따로 한다 | 부적합 | #130 전부터 있던 코드이고, 접수일 계산에 앞 분기 행이 필요해 그대로 합칠 수 없다. 이슈 범위 밖이라 #116 에서 다시 볼 것으로 둔다 |
 
 반영 뒤 검사: pytest 589 passed, ruff check·format·함수 길이 통과, 프론트 99 passed·lint·build·check:api 통과.
+
+### 2026-12-17 13:47 after 1~2. 테스트·검사 통과 · 커밋 · 푸시 · PR
+
+검사는 반영 뒤 결과와 같다 (pytest 589 passed, 나머지 통과). PR https://github.com/timonPark/krx-trade-scenario/pull/133 . 화면 변경 없음.
