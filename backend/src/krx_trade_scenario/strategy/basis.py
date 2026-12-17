@@ -67,7 +67,8 @@ TOO_FEW_CANDLES: str = "too_few_candles"
 
 @dataclass(frozen=True)
 class BasisValues:
-    """20일 평균, 변동 폭(ATR 14), 고점(최근 20거래일 최고 종가), 평균 거래량(20거래일)."""
+    """20일 평균, 변동 폭(ATR 14), 고점(고점 기간의 최고 종가, 기본 20거래일),
+    평균 거래량(20거래일)."""
 
     ma20: float
     atr: float
@@ -82,11 +83,11 @@ class BasisPrices:
     entry_low: int
     entry_high: int
     stop: int
-    emergency_gap: int
+    emergency_gap: int | None
     add_cap: int
     raised_stop: int
     add_volume: int
-    targets: tuple[int, int, int]
+    targets: tuple[int, ...]
 
 
 @dataclass(frozen=True)
@@ -98,6 +99,27 @@ class BasisSettings:
     """
 
     adds: bool = True
+    # 진입 범위: 20일 평균 ± entry_width × 변동 폭.
+    entry_width: Fraction = Fraction(1, 2)
+    # 손절가: 진입 하단 − stop_distance × 변동 폭.
+    stop_distance: Fraction = Fraction(1)
+    # 장중 급락 손절: 지금 손절 가격 − emergency_distance × 변동 폭. None 이면 두지 않는다.
+    emergency_distance: Fraction | None = Fraction(1)
+    # 증액 거래량 기준: 평균 거래량 × add_volume_times.
+    add_volume_times: Fraction = ADD_VOLUME_TIMES
+    # 고점: 최근 high_days 거래일의 최고 종가.
+    high_days: int = LOOKBACK_DAYS
+    # 목표: 고점 + 배수 × 오른 폭. 첫째는 증액분, 마지막은 남은 전부, 사이는 남은 것의 절반을 판다.
+    target_multiples: tuple[Fraction, ...] = (Fraction(3, 4), Fraction(1), Fraction(3, 2))
+    min_reward_risk: Fraction = Fraction(MIN_REWARD_RISK)
+
+    def __post_init__(self) -> None:
+        """규칙을 만들 수 없는 설정은 코드의 실수라 ValueError 다."""
+        multiples: tuple[Fraction, ...] = self.target_multiples
+        if len(multiples) < 2 or list(multiples) != sorted(set(multiples)):
+            raise ValueError(f"목표 배수는 둘 이상이고 커지기만 해야 한다: {multiples}")
+        if self.high_days < 1:
+            raise ValueError(f"고점 기간은 1 이상이어야 한다: {self.high_days}")
 
 
 @dataclass(frozen=True)
@@ -122,41 +144,43 @@ def floor_to_tick(price: Fraction | float) -> int:
     return math.floor(price / tick) * tick
 
 
-def basis_values(candles: Sequence[TossCandle]) -> BasisValues | str:
-    """끝난 일봉(오래된 날부터)으로 값을 계산한다. 모자라면 TOO_FEW_CANDLES."""
+def basis_values(
+    candles: Sequence[TossCandle], high_days: int = LOOKBACK_DAYS
+) -> BasisValues | str:
+    """끝난 일봉(오래된 날부터)으로 값을 계산한다. 고점만 high_days 거래일로 본다.
+
+    모자라면 TOO_FEW_CANDLES.
+    """
     recent: Sequence[TossCandle] = candles[-LOOKBACK_DAYS:]
     ma20: float | None = moving_average(candles, LOOKBACK_DAYS)
     atr: float | None = wilder_atr(candles, ATR_DAYS)
-    if len(recent) < LOOKBACK_DAYS or ma20 is None or atr is None:
+    if len(recent) < LOOKBACK_DAYS or len(candles) < high_days or ma20 is None or atr is None:
         return TOO_FEW_CANDLES
     average_volume: float = sum(c.volume for c in recent) / LOOKBACK_DAYS
-    return BasisValues(ma20, atr, max(c.close for c in recent), average_volume)
+    high: int = max(c.close for c in candles[-high_days:])
+    return BasisValues(ma20, atr, high, average_volume)
 
 
-def basis_prices(values: BasisValues) -> BasisPrices:
+def basis_prices(values: BasisValues, settings: BasisSettings) -> BasisPrices:
     """공식은 내리기 전 값으로 계산하고, 마지막에 가격마다 한 번 호가 단위로 내린다.
 
     float 오차로 한 호가 아래로 내려가지 않도록 문자열을 거쳐 Fraction 으로 계산한다.
     증액 거래량 기준은 "평균의 1.5배 이상"이라 올림이다 (내리면 조건이 느슨해진다).
     """
     ma20, atr, high = Fraction(str(values.ma20)), Fraction(str(values.atr)), Fraction(values.high)
-    low: Fraction = ma20 - atr / 2
-    stop: Fraction = low - atr
+    low: Fraction = ma20 - atr * settings.entry_width
+    stop: Fraction = low - atr * settings.stop_distance
     rise: Fraction = high - low
-    targets: tuple[int, int, int] = (
-        floor_to_tick(high + rise * Fraction(3, 4)),
-        floor_to_tick(high + rise),
-        floor_to_tick(high + rise * Fraction(3, 2)),
-    )
+    gap: Fraction | None = settings.emergency_distance
     return BasisPrices(
         entry_low=floor_to_tick(low),
-        entry_high=floor_to_tick(ma20 + atr / 2),
+        entry_high=floor_to_tick(ma20 + atr * settings.entry_width),
         stop=floor_to_tick(stop),
-        emergency_gap=math.floor(atr),
+        emergency_gap=None if gap is None else math.floor(atr * gap),
         add_cap=floor_to_tick(high + atr / 2),
         raised_stop=floor_to_tick(max(stop, high - atr)),
-        add_volume=math.ceil(Fraction(str(values.avg_volume)) * ADD_VOLUME_TIMES),
-        targets=targets,
+        add_volume=math.ceil(Fraction(str(values.avg_volume)) * settings.add_volume_times),
+        targets=tuple(floor_to_tick(high + rise * m) for m in settings.target_multiples),
     )
 
 
@@ -196,14 +220,15 @@ def unusable_prices(prices: BasisPrices) -> list[str]:
     return [f"{name}이 0 이하다: {value}" for name, value in numbers.items() if value <= 0]
 
 
-def refusals_of(values: BasisValues, prices: BasisPrices) -> list[str]:
-    """기본 안의 작성 불가 기준: 고점이 진입 범위 안, 손익비 2 미만, 계획 손실 3% 초과."""
+def refusals_of(values: BasisValues, prices: BasisPrices, minimum: Fraction) -> list[str]:
+    """기본 안의 작성 불가 기준: 고점이 진입 범위 안, 손익비가 하한(minimum) 미만,
+    계획 손실 3% 초과."""
     found: list[str] = []
     if values.high <= prices.entry_high:
         found.append(f"고점({values.high})이 진입 상단({prices.entry_high}) 이하다")
     ratio: Fraction = reward_risk(prices)
-    if ratio < MIN_REWARD_RISK:
-        found.append(f"손익비가 2 미만이다: {float(ratio):.2f}")
+    if ratio < minimum:
+        found.append(f"손익비가 {float(minimum):g} 미만이다: {float(ratio):.2f}")
     for case, loss in zip(LOSS_CASES, planned_losses(prices), strict=True):
         if loss > MAX_PLANNED_LOSS:
             found.append(f"{case}의 계획 손실이 3% 를 넘는다: {float(loss) * 100:.2f}%")
@@ -233,11 +258,13 @@ def make_rule(
 
 
 def entry_and_stop_rules(prices: BasisPrices) -> list[Rule]:
-    """진입(1/3), 진입 기한, 손절 셋(종가, 시가, 장중 급락). 손절은 지금 손절 가격을 본다."""
+    """진입(1/3), 진입 기한, 손절(종가, 시가, 장중 급락). 손절은 지금 손절 가격을 본다.
+
+    장중 급락 손절은 거리가 있을 때만 둔다.
+    """
     in_range: PriceRange = PriceRange(low=prices.entry_low, high=prices.entry_high)
     deadline: DaysSinceApproval = DaysSinceApproval(days=ENTRY_DEADLINE_DAYS)
     stop: StopPrice = StopPrice()
-    plunge: Price = Price(op="lte", target=StopPrice(minus=prices.emergency_gap))
     third: BuyUpTo = BuyUpTo(weight=Fraction(1, 3))
     stop_now: StopStrategy = StopStrategy(reason="진입 기한")
     return [
@@ -249,8 +276,16 @@ def entry_and_stop_rules(prices: BasisPrices) -> list[Rule]:
         make_rule(
             "손절 시가", "stop_loss", "open", [Price(op="lte", target=stop)], SellAll(), False
         ),
-        make_rule("손절 장중 급락", "stop_loss", "intraday", [plunge], SellAll(), False),
+        *plunge_rules(prices.emergency_gap),
     ]
+
+
+def plunge_rules(gap: int | None) -> list[Rule]:
+    """장중 급락 손절: 지금 손절 가격 − gap 이하. gap 이 없으면 두지 않는다."""
+    if gap is None:
+        return []
+    plunge: Price = Price(op="lte", target=StopPrice(minus=gap))
+    return [make_rule("손절 장중 급락", "stop_loss", "intraday", [plunge], SellAll(), False)]
 
 
 def add_rules(values: BasisValues, prices: BasisPrices) -> list[Rule]:
@@ -274,16 +309,19 @@ def add_rules(values: BasisValues, prices: BasisPrices) -> list[Rule]:
 
 
 def target_rules(prices: BasisPrices) -> list[Rule]:
-    """1차 목표(증액분), 2차 목표(남은 것의 절반), 3차 목표(전부)."""
-    first, second, third = prices.targets
-    half: SellPart = SellPart(percent=50, price=second)
-    return [
-        make_rule(FIRST_TARGET, "target", "intraday", reach(first), SellAdded(price=first)),
-        make_rule("2차 목표", "target", "intraday", reach(second), half),
-        make_rule(
-            "3차 목표", "final_target", "intraday", reach(third), SellAll(price=third), False
-        ),
+    """1차 목표(증액분), 그 사이 목표(남은 것의 절반), 마지막 목표(남은 전부, 최종 목표)."""
+    first, *middle, last = prices.targets
+    rules: list[Rule] = [
+        make_rule(FIRST_TARGET, "target", "intraday", reach(first), SellAdded(price=first))
     ]
+    for step, price in enumerate(middle, start=2):
+        half: SellPart = SellPart(percent=50, price=price)
+        rules.append(make_rule(f"{step}차 목표", "target", "intraday", reach(price), half))
+    final: str = f"{len(prices.targets)}차 목표"
+    rules.append(
+        make_rule(final, "final_target", "intraday", reach(last), SellAll(price=last), False)
+    )
+    return rules
 
 
 def reach(price: int) -> list[Condition]:
@@ -345,12 +383,14 @@ def build_strategy(
     settings: BasisSettings = BasisSettings(),
 ) -> BasisResult:
     """기본 안의 전략. 작성 불가 이유가 하나라도 있으면 strategy 는 None."""
-    prices: BasisPrices = basis_prices(values)
+    prices: BasisPrices = basis_prices(values, settings)
     unusable: list[str] = unusable_prices(prices)
     if unusable:
         return BasisResult(values, prices, 0.0, (0.0, 0.0, 0.0), None, unusable)
     strategy: Strategy = basis_strategy(stock_code, values, prices, settings)
-    refusals: list[str] = refusals_of(values, prices) + strategy_problems(strategy, current_price)
+    refusals: list[str] = refusals_of(values, prices, settings.min_reward_risk) + strategy_problems(
+        strategy, current_price
+    )
     losses: tuple[float, ...] = tuple(float(loss) for loss in planned_losses(prices))
     ratio: float = float(reward_risk(prices))
     kept: Strategy | None = None if refusals else strategy

@@ -196,7 +196,7 @@ def start_strategy(
     """사도 되는 종목이면 그날 끝난 일봉으로 기본 안 전략을 쓴다. 쓸 수 없으면 None."""
     if not judge_eligibility(market).eligible:
         return None
-    values: BasisValues | str = basis_values(market.candles)
+    values: BasisValues | str = basis_values(market.candles, settings.basis.high_days)
     if isinstance(values, str):
         return None
     previous: int = market.candles[-1].close
