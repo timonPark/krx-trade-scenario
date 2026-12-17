@@ -6,7 +6,7 @@
 | 브랜치 | issue/129-missing-items |
 | 이슈 카테고리 | REFACTOR |
 | 시작 시간 | 2026-12-17 13:22 |
-| 완료 시간 | |
+| 완료 시간 | 2026-12-17 13:34 |
 | PR | https://github.com/timonPark/krx-trade-scenario/pull/132 |
 
 ## 중단
@@ -72,3 +72,16 @@
 ### 2026-12-17 13:34 after 3~4. PR 확인 · 머지
 
 사용자가 머지하라고 했다. 추가 의견 없음.
+
+### 2026-12-17 13:34 after 5. 회고
+
+1. 이슈: 동작을 바꾸지 않는 정리 이슈는 바꿀 함수마다 지금의 동작(비교 방식, 순서)을 초안에 적는다
+   - 겪은 일: 처음 초안은 reason_for 하나로 모두 바꾸게 적었고, 처음 보는 눈과 Codex 리뷰가 이것이 일부 결과를 바꾼다고 두 번 잡았다 (REFACTOR 3~5 이력).
+   - 고칠 곳: docs/issue-workflow/registration.md 초안 점검에 "REFACTOR 이슈는 바꿀 함수마다 지금의 동작을 확인해 적는다"를 더한다.
+2. 도구: 푸시 직후 gh pr merge 가 조용히 실패했다
+   - 겪은 일: 기록 커밋을 푸시하고 바로 머지하자 출력 없이 PR 이 열린 채였고, 다시 부르니 머지됐다.
+   - 고칠 곳: docs/issue-workflow/README.md after 4단계에 "머지 뒤 `gh pr view --json state` 가 MERGED 인지 확인하고, 아니면 한 번 더 부른다"를 더한다.
+
+### 2026-12-17 13:34 after 6. 최종 기록
+
+결과: PR #132 를 squash 머지했다. 받지 못한 항목의 이름은 collect/missing.py 의 상수·financial_item 으로 만들고, 판정은 reason_for·exact_reason 으로만 찾는다. 동작 변경 없음.
