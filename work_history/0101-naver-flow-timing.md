@@ -7,7 +7,7 @@
 | 이슈 카테고리 | RESEARCH |
 | 시작 시간 | 2026-12-15 12:00 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/127 |
 
 ## 중단
 
@@ -15,6 +15,7 @@
 |---|---|---|
 | 2026-12-15 12:00 | RESEARCH 1. 관찰 진행 중 (2026-12-16 13:00 까지). 그동안 #100 을 진행 | 2026-12-17 09:38 |
 | 2026-12-17 09:38 | RESEARCH 2. 완료 확인 대기 | 2026-12-17 09:45 |
+| 2026-12-17 09:49 | after 3. PR 확인 대기 | |
 
 ## 이력
 
@@ -67,3 +68,7 @@
 ### 2026-12-17 09:49 after 1. 테스트·검사 통과
 
 백엔드 pytest 573 passed, ruff check·format 통과, 함수 길이 검사 통과. 프론트 테스트 99 passed, lint·build·check:api 통과.
+
+### 2026-12-17 09:49 after 2. 커밋 · 푸시 · PR
+
+PR https://github.com/timonPark/krx-trade-scenario/pull/127 . 화면 변경 없음.
