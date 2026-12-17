@@ -11,6 +11,7 @@ from typing import Literal
 
 from krx_trade_scenario.broker.toss import TossCandle
 from krx_trade_scenario.collect.indicators import moving_average
+from krx_trade_scenario.collect.missing import DAILY, DISCLOSURES, exact_reason
 from krx_trade_scenario.strategy.conditions import (
     JudgingData,
     Verdict,
@@ -69,7 +70,7 @@ def fail_when_met(name: str, verdict: Verdict) -> Criterion:
 def candles_unknown(data: JudgingData, needed: int) -> str | None:
     """일봉을 받지 못했거나 끝난 일봉이 needed 개보다 적으면 그 이유. 충분하면 None."""
     past: list[TossCandle] = past_candles(data)
-    if any(m.item == "daily" for m in data.missing) or len(past) < needed:
+    if exact_reason(data.missing, DAILY) or len(past) < needed:
         return too_few_candles_verdict(data).reason
     return None
 
@@ -119,8 +120,8 @@ def judge_foreign_selling(data: JudgingData) -> Criterion:
 
 def judge_new_shares(data: JudgingData) -> Criterion:
     """최근 20거래일(끝난 일봉 20개의 첫날부터 오늘까지)에 신주가 나오는 공시가 있으면 불통과."""
-    if any(m.item == "disclosures" for m in data.missing):
-        return Criterion("new_shares", "unknown", unknown_with_reason(data, "disclosures").reason)
+    if exact_reason(data.missing, DISCLOSURES):
+        return Criterion("new_shares", "unknown", unknown_with_reason(data, DISCLOSURES).reason)
     reason: str | None = candles_unknown(data, NEW_SHARE_DAYS)
     if reason is not None:
         return Criterion("new_shares", "unknown", reason)

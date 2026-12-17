@@ -261,6 +261,13 @@ def test_too_few_candles_give_unknown() -> None:
     assert verdict == Verdict("unknown", "too_few_candles")
 
 
+def test_only_an_item_below_daily_does_not_count_as_daily_missing() -> None:
+    streak: CloseStreak = CloseStreak(op="gte", price=216_000, days=3)
+    below: list[Missing] = [Missing("daily.part", "unreachable")]
+    verdict: Verdict = judge(streak, candles=candles_with_closes([216_000]), missing=below)
+    assert verdict == Verdict("unknown", "too_few_candles")
+
+
 def imported_modules(path: Path) -> list[tuple[str, list[str]]]:
     """(모듈, 가져온 이름들). 상대 import 는 모듈 이름 앞에 "." 을 붙인다."""
     tree: ast.Module = ast.parse(path.read_text())
