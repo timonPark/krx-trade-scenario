@@ -242,7 +242,7 @@ def filed_report_in(book: ReportBook, quarter: Quarter) -> FiledReport | None:
     previous: list[Row] | None = book.report_of(quarter.previous()) if quarter.number != 1 else None
     figures: QuarterFigures = quarter_figures(quarter, rows, previous)
     filed: date = max(read_filing_day(r) for r in (rows, previous) if r)
-    return FiledReport(quarter.label, filed, figures.values, figures.margin, figures.missing)
+    return FiledReport(quarter.label, filed, figures)
 
 
 def filed_report(books: tuple[ReportBook, ReportBook], quarter: Quarter) -> FiledReport | None:
@@ -271,7 +271,7 @@ def collect_financials(run: Run, stock: StockEntry, corp: Corp) -> None:
     if reports is None:
         run.fail(stock, "financials", "no_report")
         return
-    store.write_data(run.root, stock.code, "financials", reports)
+    store.write_financials(run.root, stock.code, reports)
 
 
 def collect_disclosures(run: Run, stock: StockEntry, corp: Corp) -> None:

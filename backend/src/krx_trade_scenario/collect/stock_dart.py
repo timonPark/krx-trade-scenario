@@ -98,18 +98,44 @@ def to_report(quarter: Quarter, period: Period, figures: QuarterFigures) -> Quar
     return QuarterReport(quarter.label, period, figures.values, figures.margin)
 
 
-def read_quarter(
-    book: ReportBook, quarter: Quarter, period: Period
-) -> tuple[QuarterReport | None, list[Missing]]:
+def report_periods(latest: Quarter) -> list[tuple[Quarter, Period]]:
+    return [(latest, "latest"), (latest.previous(), "previous"), (latest.year_ago(), "year_ago")]
+
+
+def quarter_reports(
+    figures: dict[Quarter, QuarterFigures], latest: Quarter
+) -> tuple[list[QuarterReport], list[Missing]]:
+    """최근·직전·전년 같은 분기의 재무. figures 에 없는 분기는 financials.<분기> no_report,
+    빠진 값은 financials.<분기>.<값> 과 그 이유다."""
+    found: list[QuarterReport] = []
+    missing: list[Missing] = []
+    for quarter, period in report_periods(latest):
+        one_quarter: QuarterFigures | None = figures.get(quarter)
+        if one_quarter is None:
+            missing.append(Missing(financial_item(quarter.label), "no_report"))
+            continue
+        found.append(to_report(quarter, period, one_quarter))
+        missing += [Missing(financial_item(quarter.label, n), r) for n, r in one_quarter.missing]
+    return found, missing
+
+
+def read_figures(book: ReportBook, quarter: Quarter) -> QuarterFigures | None:
+    """그 분기의 재무. 보고서가 없으면 None."""
     rows: list[Row] | None = book.report_of(quarter)
     if rows is None:
-        return None, [Missing(financial_item(quarter.label), "no_report")]
+        return None
     previous: list[Row] | None = book.report_of(quarter.previous()) if quarter.number != 1 else None
-    figures: QuarterFigures = quarter_figures(quarter, rows, previous)
-    missing: list[Missing] = [
-        Missing(financial_item(quarter.label, n), r) for n, r in figures.missing
-    ]
-    return to_report(quarter, period, figures), missing
+    return quarter_figures(quarter, rows, previous)
+
+
+def read_period_figures(book: ReportBook, latest: Quarter) -> dict[Quarter, QuarterFigures]:
+    """최근·직전·전년 같은 분기 가운데 보고서가 있는 분기의 재무."""
+    figures: dict[Quarter, QuarterFigures] = {}
+    for quarter, _ in report_periods(latest):
+        one_quarter: QuarterFigures | None = read_figures(book, quarter)
+        if one_quarter is not None:
+            figures[quarter] = one_quarter
+    return figures
 
 
 def read_financials(corp_code: str, today: date) -> tuple[list[QuarterReport], list[Missing]]:
@@ -117,18 +143,7 @@ def read_financials(corp_code: str, today: date) -> tuple[list[QuarterReport], l
     latest: Quarter | None = book.find_latest(today)
     if latest is None:
         return [], [Missing(FINANCIALS, "no_report")]
-    periods: list[tuple[Quarter, Period]] = [
-        (latest, "latest"),
-        (latest.previous(), "previous"),
-        (latest.year_ago(), "year_ago"),
-    ]
-    found: list[QuarterReport] = []
-    missing: list[Missing] = []
-    for quarter, period in periods:
-        financials, quarter_missing = read_quarter(book, quarter, period)
-        found += [financials] if financials else []
-        missing += quarter_missing
-    return found, missing
+    return quarter_reports(read_period_figures(book, latest), latest)
 
 
 def holder_or_none(corp_code: str) -> str | None:

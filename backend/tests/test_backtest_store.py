@@ -8,7 +8,7 @@ import pytest
 from krx_trade_scenario.backtest import store
 from krx_trade_scenario.backtest.store import Failure, FiledReport, StockEntry
 from krx_trade_scenario.broker.toss import TossCandle
-from krx_trade_scenario.collect.financials import Amount
+from krx_trade_scenario.collect.financials import Amount, QuarterFigures
 from krx_trade_scenario.collect.naver import Flow
 from krx_trade_scenario.collect.stock_dart import DisclosureRecord
 
@@ -18,10 +18,23 @@ CODE: str = "068270"
 REPORT: FiledReport = FiledReport(
     "2021Q3",
     date(2021, 11, 15),
-    {"revenue": Amount(10, 30), "receivables": Amount(None, None)},
-    (12.5, None),
-    [("receivables", "not_in_report")],
+    QuarterFigures(
+        {"revenue": Amount(10, 30), "receivables": Amount(None, None)},
+        (12.5, None),
+        [("receivables", "not_in_report")],
+    ),
 )
+# #115 가 쓴 financials.json 의 한 줄 모양
+WRITTEN_ROW: dict[str, object] = {
+    "quarter": "2021Q3",
+    "filed_on": "2021-11-15",
+    "values": {
+        "revenue": {"standalone": 10, "cumulative": 30},
+        "receivables": {"standalone": None, "cumulative": None},
+    },
+    "margin": [12.5, None],
+    "missing": [["receivables", "not_in_report"]],
+}
 
 
 def test_candles_read_back_as_written(tmp_path: Path) -> None:
@@ -32,7 +45,19 @@ def test_candles_read_back_as_written(tmp_path: Path) -> None:
 
 
 def test_financials_read_back_with_the_filing_day(tmp_path: Path) -> None:
-    store.write_data(tmp_path, CODE, "financials", [REPORT])
+    store.write_financials(tmp_path, CODE, [REPORT])
+
+    assert store.read_financials(tmp_path, CODE) == [REPORT]
+
+
+def test_financials_are_written_in_the_shape_already_collected(tmp_path: Path) -> None:
+    store.write_financials(tmp_path, CODE, [REPORT])
+
+    assert store.read_json(tmp_path / CODE / "financials.json") == [WRITTEN_ROW]
+
+
+def test_financials_already_collected_read_as_filed_reports(tmp_path: Path) -> None:
+    store.write_data(tmp_path, CODE, "financials", [WRITTEN_ROW])
 
     assert store.read_financials(tmp_path, CODE) == [REPORT]
 
