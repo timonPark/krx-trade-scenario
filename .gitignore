@@ -22,3 +22,6 @@ docs/.archify/
 
 # 과거 자료 캐시 (#115)
 backend/.cache/
+
+# 넘기기 전 점검의 화면 캡처 (공개 저장소라 올리지 않는다, #142)
+captures/
