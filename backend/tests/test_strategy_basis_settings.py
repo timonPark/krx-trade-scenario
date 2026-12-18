@@ -10,7 +10,14 @@ from fractions import Fraction
 
 import pytest
 
-from krx_trade_scenario.backtest.replay import ReplaySettings, Running, StockHistory, step
+from krx_trade_scenario.backtest.replay import (
+    ReplaySettings,
+    Running,
+    StockHistory,
+    eligible_flags,
+    screen_stock,
+    step,
+)
 from krx_trade_scenario.broker.toss import TossCandle
 from krx_trade_scenario.strategy.basis import (
     TOO_FEW_CANDLES,
@@ -145,8 +152,12 @@ def test_다시_돌리기는_넘긴_설정으로_전략을_쓴다() -> None:
     history: StockHistory = rising_then_flat_history()
     today: int = len(RISING)
     narrow: ReplaySettings = ReplaySettings(basis=BasisSettings(entry_width=Fraction(1, 4)))
-    running: Running | None = step(history, today, None, narrow)
-    default: Running | None = step(history, today, None, ReplaySettings())
+    running: Running | None = step(
+        history, today, None, narrow, eligible_flags(screen_stock(history, None))
+    )
+    default: Running | None = step(
+        history, today, None, ReplaySettings(), eligible_flags(screen_stock(history, None))
+    )
     assert running is not None and default is not None
     assert (running.basis.prices.entry_high, default.basis.prices.entry_high) == (163_900, 164_000)
 
@@ -156,8 +167,13 @@ def test_다시_돌리기는_넘긴_고점_기간으로_값을_계산한다() ->
     history: StockHistory = rising_then_flat_history()
     today: int = len(RISING)
     long_high: ReplaySettings = ReplaySettings(basis=BasisSettings(high_days=200))
-    assert step(history, today, None, long_high) is None
-    assert step(history, today, None, ReplaySettings()) is not None
+    assert (
+        step(history, today, None, long_high, eligible_flags(screen_stock(history, None))) is None
+    )
+    assert (
+        step(history, today, None, ReplaySettings(), eligible_flags(screen_stock(history, None)))
+        is not None
+    )
 
 
 @pytest.mark.parametrize(
