@@ -13,8 +13,9 @@ from sqlalchemy.orm import Session
 
 from krx_trade_scenario.accounts.ip_status import IpCheckRecord, save_ip_check
 from krx_trade_scenario.accounts.service import Account
-from krx_trade_scenario.accounts.toss_key import UnlockedToss, unlock_toss_key
-from krx_trade_scenario.api.auth import Locked, Refusal, require_account
+from krx_trade_scenario.accounts.toss_access import toss_with_password
+from krx_trade_scenario.accounts.toss_key import UnlockedToss
+from krx_trade_scenario.api.auth import Locked, Refusal, SessionCookie, require_account
 from krx_trade_scenario.broker.toss import IpCheckResult, check_ip_allowed
 from krx_trade_scenario.db import get_db
 
@@ -48,9 +49,10 @@ def check_ip(
     body: IpCheckRequest,
     account: Annotated[Account, Depends(require_account)],
     db: Annotated[Session, Depends(get_db)],
+    krx_session: SessionCookie = None,
 ) -> IpCheckAnswer:
     # 실패(틀린 비밀번호, 잠김, 키 없음, 키 거부, 닿지 못함)는 앱 처리기가 응답으로 바꾼다.
-    unlocked: UnlockedToss = unlock_toss_key(account, body.password)
+    unlocked: UnlockedToss = toss_with_password(db, krx_session, account, body.password)
     result: IpCheckResult = check_ip_allowed(unlocked.key)
     checked_at: datetime = datetime.now(UTC)
     save_ip_check(db, account.id, IpCheckRecord(result.address, result.allowed, checked_at))

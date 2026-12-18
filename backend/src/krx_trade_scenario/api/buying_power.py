@@ -13,11 +13,9 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from krx_trade_scenario.accounts.service import Account
-from krx_trade_scenario.accounts.session_toss import find_session_toss
-from krx_trade_scenario.accounts.sessions import session_key
-from krx_trade_scenario.accounts.toss_key import TossKeyMissing, UnlockedToss, open_saved_toss
+from krx_trade_scenario.accounts.toss_access import toss_with_password
+from krx_trade_scenario.accounts.toss_key import UnlockedToss
 from krx_trade_scenario.api.auth import Locked, Refusal, SessionCookie, require_account
-from krx_trade_scenario.api.toss_connection import require_password
 from krx_trade_scenario.broker.toss import fetch_buying_power
 from krx_trade_scenario.db import get_db
 
@@ -35,18 +33,6 @@ class BuyingPower(BaseModel):
 
     amount: int
     checked_at: datetime
-
-
-def find_or_unlock_toss(db: Session, account: Account, session: str, password: str) -> UnlockedToss:
-    """세션에 풀어 둔 키, 없으면 이미 확인한 비밀번호로 저장된 키를 푼다.
-
-    넣은 키가 없으면 TossKeyMissing (409 no_toss_key).
-    """
-    held: UnlockedToss | None = find_session_toss(session_key(session), account.id)
-    unlocked: UnlockedToss | None = held or open_saved_toss(db, account.id, password)
-    if unlocked is None:
-        raise TossKeyMissing()
-    return unlocked
 
 
 @router.post(
@@ -67,7 +53,6 @@ def read_buying_power(
     krx_session: SessionCookie = None,
 ) -> BuyingPower:
     """틀린 비밀번호는 403 (잠금 횟수에 센다), 잠김 423, 키 없음 409, 토스 실패는 422·502."""
-    require_password(account, body.password)
-    toss: UnlockedToss = find_or_unlock_toss(db, account, str(krx_session), body.password)
+    toss: UnlockedToss = toss_with_password(db, krx_session, account, body.password)
     amount: int = fetch_buying_power(toss.key, toss.account_seq)
     return BuyingPower(amount=amount, checked_at=datetime.now(UTC))
