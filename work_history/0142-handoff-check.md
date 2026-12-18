@@ -7,7 +7,7 @@
 | 이슈 카테고리 | DOCS |
 | 시작 시간 | 2026-12-18 10:14 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/144 |
 
 ## 중단
 
@@ -26,3 +26,7 @@
 ### 2026-12-18 10:14 DOCS 1. 문서 작성
 
 docs/issue-workflow/README.md: after 1단계(캡처 경로 captures/, 이상한 결과의 원인을 결과물에 보이게, 끝난 상태), 3단계(점검 요약 알리기), PR 본문 규칙(`## 넘기기 전 점검` 과 세 질문, "확인함" 한 마디는 답이 아님, 화면 변경 없음과 이유). .gitignore 에 captures/.
+
+### 2026-12-18 10:14 after 1~2. 테스트·검사 통과 · 커밋 · 푸시 · PR
+
+문서만 바뀌어 코드 검사는 돌리지 않았다. PR https://github.com/timonPark/krx-trade-scenario/pull/144
