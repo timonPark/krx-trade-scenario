@@ -21,7 +21,7 @@ import httpx
 
 from krx_trade_scenario.collect.financials import REPORT_CODES, Quarter, Row
 from krx_trade_scenario.config import get_settings
-from krx_trade_scenario.outbound import Unreachable, call
+from krx_trade_scenario.outbound import ServiceRefused, Unreachable, call
 
 DartFailure = Literal[
     "no_dart_key", "dart_unreachable", "dart_key_refused", "dart_limit", "dart_failed"
@@ -46,14 +46,6 @@ DISCLOSURE_KINDS: dict[str, str] = {
 PAGE_COUNT: int = 100
 
 
-class DartRefused(Exception):
-    """DART 를 부르지 못했거나 받지 않았다. reason 으로 이유를 가린다 (주소와 키는 담지 않는다)."""
-
-    def __init__(self, reason: DartFailure) -> None:
-        super().__init__(reason)
-        self.reason: DartFailure = reason
-
-
 def reason_for_status(status: str) -> DartFailure:
     if status == LIMIT_STATUS:
         return "dart_limit"
@@ -64,30 +56,30 @@ def request_dart(path: str, params: dict[str, str]) -> httpx.Response:
     """키를 실어 GET 하나. 키가 없으면 부르지 않는다."""
     key: str | None = get_settings().usable_dart_key
     if key is None:
-        raise DartRefused("no_dart_key")
+        raise ServiceRefused("dart", "no_dart_key")
     query: str = urlencode({"crtfc_key": key, **params})
     try:
         response: httpx.Response = call("GET", f"{get_settings().dart_base_url}/api/{path}?{query}")
     except Unreachable:
-        raise DartRefused("dart_unreachable") from None
+        raise ServiceRefused("dart", "dart_unreachable") from None
     if response.status_code != 200:
-        raise DartRefused("dart_failed")
+        raise ServiceRefused("dart", "dart_failed")
     return response
 
 
 def read_dart_json(path: str, params: dict[str, str]) -> dict[str, object] | None:
-    """status 000 이면 본문, 013·014(자료 없음)면 None, 그 밖은 DartRefused."""
+    """status 000 이면 본문, 013·014(자료 없음)면 None, 그 밖은 ServiceRefused."""
     try:
         body: object = request_dart(path, params).json()
     except ValueError:
-        raise DartRefused("dart_failed") from None
+        raise ServiceRefused("dart", "dart_failed") from None
     if not isinstance(body, dict):
-        raise DartRefused("dart_failed")
+        raise ServiceRefused("dart", "dart_failed")
     status: str = str(body.get("status"))
     if status in NO_DATA_STATUSES:
         return None
     if status != "000":
-        raise DartRefused(reason_for_status(status))
+        raise ServiceRefused("dart", reason_for_status(status))
     return body
 
 
@@ -128,7 +120,7 @@ def download_corp_codes() -> dict[str, Corp]:
     try:
         return read_corp_codes(content)
     except (zipfile.BadZipFile, ElementTree.ParseError, IndexError):
-        raise DartRefused(reason_for_status(status_in_xml(content))) from None
+        raise ServiceRefused("dart", reason_for_status(status_in_xml(content))) from None
 
 
 # 고유번호 목록(약 3.6MB)은 받은 날과 함께 메모리에 두고 하루 한 번 새로 받는다.

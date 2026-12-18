@@ -16,7 +16,7 @@ from urllib.parse import urlencode
 import httpx
 
 from krx_trade_scenario.config import get_settings
-from krx_trade_scenario.outbound import Unreachable, call
+from krx_trade_scenario.outbound import ServiceRefused, Unreachable, call
 
 NaverFailure = Literal["naver_unreachable", "naver_failed", "naver_changed", "naver_no_data"]
 FLOW_DAYS: int = 20
@@ -26,14 +26,6 @@ HEADERS: dict[str, str] = {"User-Agent": "Mozilla/5.0"}
 # "+44,749", "-6,159", "0" 처럼 부호와 세 자리마다 쉼표가 붙은 정수.
 QUANTITY_PATTERN: re.Pattern[str] = re.compile(r"[+-]?\d{1,3}(,\d{3})*")
 BIZDATE_PATTERN: re.Pattern[str] = re.compile(r"\d{8}")
-
-
-class NaverRefused(Exception):
-    """수급을 받지 못했다. reason 으로 이유를 가린다."""
-
-    def __init__(self, reason: NaverFailure) -> None:
-        super().__init__(reason)
-        self.reason: NaverFailure = reason
 
 
 @dataclass(frozen=True)
@@ -83,14 +75,14 @@ class ListedStock:
 
 
 def request_naver(path: str, params: dict[str, str]) -> httpx.Response:
-    """GET 하나. 닿지 못하거나 200 이 아니면 NaverRefused."""
+    """GET 하나. 닿지 못하거나 200 이 아니면 ServiceRefused."""
     url: str = f"{get_settings().naver_base_url}{path}?{urlencode(params)}"
     try:
         response: httpx.Response = call("GET", url, headers=HEADERS)
     except Unreachable:
-        raise NaverRefused("naver_unreachable") from None
+        raise ServiceRefused("naver", "naver_unreachable") from None
     if response.status_code != 200:
-        raise NaverRefused("naver_failed")
+        raise ServiceRefused("naver", "naver_failed")
     return response
 
 
@@ -118,9 +110,9 @@ def fetch_flows(
         if len({flow.day for flow in flows}) != len(flows):
             raise ValueError("same day twice")
     except ValueError:
-        raise NaverRefused("naver_changed") from None
+        raise ServiceRefused("naver", "naver_changed") from None
     if not flows:
-        raise NaverRefused("naver_no_data")
+        raise ServiceRefused("naver", "naver_no_data")
     return sorted(flows, key=lambda flow: flow.day)
 
 
@@ -134,7 +126,7 @@ def parse_listed(item: object) -> ListedStock:
 
 
 def fetch_listed_page(market: str, page: int) -> tuple[list[ListedStock], int]:
-    """한 쪽의 종목과 전체 수. 모양이 다르면 NaverRefused("naver_changed")."""
+    """한 쪽의 종목과 전체 수. 모양이 다르면 ServiceRefused("naver", "naver_changed")."""
     params: dict[str, str] = {"page": str(page), "pageSize": str(LIST_PAGE_SIZE)}
     try:
         body: object = request_naver(f"/api/stocks/marketValue/{market}", params).json()
@@ -142,7 +134,7 @@ def fetch_listed_page(market: str, page: int) -> tuple[list[ListedStock], int]:
             raise ValueError(body)
         return [parse_listed(item) for item in body["stocks"]], int(body["totalCount"])
     except (ValueError, KeyError, TypeError):
-        raise NaverRefused("naver_changed") from None
+        raise ServiceRefused("naver", "naver_changed") from None
 
 
 def fetch_listed_stocks(market: str) -> list[ListedStock]:

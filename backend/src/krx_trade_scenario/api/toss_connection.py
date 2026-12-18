@@ -85,7 +85,10 @@ def require_password(account: Account, password: str) -> None:
 
 
 def fetch_toss_accounts(body: TossKeyInput) -> list[TossAccount]:
-    """토스에서 계좌 목록을 받는다. 실패하면 TossRefused (앱이 422, 닿지 못하면 502 로 바꾼다)."""
+    """토스에서 계좌 목록을 받는다.
+
+    실패하면 ServiceRefused (앱이 422, 닿지 못하면 502 로 바꾼다).
+    """
     return list_toss_accounts(TossKey(client_id=body.client_id, client_secret=body.client_secret))
 
 

@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from krx_trade_scenario.accounts.toss_key import TossKey
 from krx_trade_scenario.config import get_settings
-from krx_trade_scenario.outbound import Unreachable, call
+from krx_trade_scenario.outbound import ServiceRefused, Unreachable, call
 
 VISIBLE_DIGITS: int = 4
 # 계좌 목록의 호출 한도는 초당 1회다 (docs/toss-api.md 3장). 넘으면 이만큼 기다려 한 번 더 부른다.
@@ -30,14 +30,6 @@ FailureReason = Literal[
 DAILY_CANDLE_COUNT: int = 200
 # 이 오류면 토큰을 새로 받아 한 번 다시 부른다 (docs/toss-api.md 2절).
 STALE_TOKEN_CODES: frozenset[str] = frozenset({"expired-token", "token-revoked"})
-
-
-class TossRefused(Exception):
-    """토스가 요청을 받지 않았거나 닿지 못했다. reason 으로 이유를 가린다."""
-
-    def __init__(self, reason: FailureReason) -> None:
-        super().__init__(reason)
-        self.reason: FailureReason = reason
 
 
 @dataclass(frozen=True)
@@ -185,12 +177,12 @@ def send(
     form: dict[str, str] | None = None,
     headers: dict[str, str] | None = None,
 ) -> httpx.Response:
-    """토스에 요청 하나를 보낸다. 닿지 못하면 TossRefused("unreachable")."""
+    """토스에 요청 하나를 보낸다. 닿지 못하면 ServiceRefused("toss", "unreachable")."""
     url: str = f"{get_settings().toss_base_url}{path}"
     try:
         return call(method, url, form=form, headers=headers)
     except Unreachable:
-        raise TossRefused("unreachable") from None
+        raise ServiceRefused("toss", "unreachable") from None
 
 
 def request_token(key: TossKey) -> str:
@@ -202,11 +194,11 @@ def request_token(key: TossKey) -> str:
     }
     response: httpx.Response = send("POST", "/oauth2/token", form=form)
     if response.status_code != 200:
-        raise TossRefused(reason_for_token_failure(response))
+        raise ServiceRefused("toss", reason_for_token_failure(response))
     try:
         return TokenAnswer.model_validate_json(response.content).access_token
     except ValidationError:
-        raise TossRefused("unreachable") from None
+        raise ServiceRefused("toss", "unreachable") from None
 
 
 def get_accounts_once_more_if_limited(token: str) -> httpx.Response:
@@ -225,19 +217,19 @@ def get_accounts_once_more_if_limited(token: str) -> httpx.Response:
 def fetch_accounts(token: str) -> list[TossAccount]:
     response: httpx.Response = get_accounts_once_more_if_limited(token)
     if response.status_code != 200:
-        raise TossRefused(reason_for_read_failure(response))
+        raise ServiceRefused("toss", reason_for_read_failure(response))
     try:
         items: list[AccountItem] = AccountsAnswer.model_validate_json(response.content).result
     except ValidationError:
-        raise TossRefused("unreachable") from None
+        raise ServiceRefused("toss", "unreachable") from None
     return [TossAccount(item.account_seq, item.account_no, item.account_type) for item in items]
 
 
 def list_toss_accounts(key: TossKey) -> list[TossAccount]:
-    """그 키로 토큰을 받아 계좌 목록을 가져온다. 계좌가 없으면 TossRefused("no_account")."""
+    """그 키로 토큰을 받아 계좌 목록을 가져온다. 계좌가 없으면 ServiceRefused(no_account)."""
     accounts: list[TossAccount] = fetch_accounts(request_token(key))
     if not accounts:
-        raise TossRefused("no_account")
+        raise ServiceRefused("toss", "no_account")
     return accounts
 
 
@@ -253,12 +245,12 @@ def find_public_ip() -> str | None:
 def is_ip_allowed(key: TossKey) -> bool:
     """토큰 발급과 계좌 목록을 불러 토스가 이 PC 의 IP 를 받는지 본다.
 
-    계좌가 없어도 호출은 받았으므로 허용이다. 키가 거부되거나 닿지 못하면 TossRefused
+    계좌가 없어도 호출은 받았으므로 허용이다. 키가 거부되거나 닿지 못하면 ServiceRefused
     (`invalid_key`, `unreachable`)를 그대로 올려 보낸다.
     """
     try:
         list_toss_accounts(key)
-    except TossRefused as error:
+    except ServiceRefused as error:
         if error.reason in ("invalid_key", "unreachable"):
             raise
         return error.reason != "ip_not_allowed"
@@ -268,7 +260,7 @@ def is_ip_allowed(key: TossKey) -> bool:
 def check_ip_allowed(key: TossKey) -> IpCheckResult:
     """승인과 실행이 켜기 전에도 쓴다. 토스의 주문 API 는 부르지 않는다.
 
-    키가 거부되면 TossRefused("invalid_key"), 닿지 못하면 TossRefused("unreachable").
+    키가 거부되면 ServiceRefused(invalid_key), 닿지 못하면 ServiceRefused(unreachable).
     """
     return IpCheckResult(allowed=is_ip_allowed(key), address=find_public_ip())
 
@@ -310,14 +302,17 @@ def get_with_shared_token(
 
 
 def fetch_price(key: TossKey, stock_code: str) -> TossPrice:
-    """종목의 현재가. 받지 못하면 TossRefused (이유는 FailureReason). 주문 API 는 부르지 않는다."""
+    """종목의 현재가. 주문 API 는 부르지 않는다.
+
+    받지 못하면 ServiceRefused (이유는 FailureReason).
+    """
     response: httpx.Response = get_with_shared_token(key, f"/api/v1/prices?symbols={stock_code}")
     if response.status_code != 200:
-        raise TossRefused(reason_for_read_failure(response))
+        raise ServiceRefused("toss", reason_for_read_failure(response))
     try:
         item: PriceItem = PricesAnswer.model_validate_json(response.content).result[0]
     except (ValidationError, IndexError):
-        raise TossRefused("unreachable") from None
+        raise ServiceRefused("toss", "unreachable") from None
     return TossPrice(price=item.last_price, at=item.timestamp)
 
 
@@ -346,16 +341,16 @@ def fetch_daily_candle_page(
 ) -> TossCandlePage:
     """일봉 200개를 오래된 것부터. before 를 주면 그 날을 포함해 그 앞을 받는다.
 
-    before 가 없으면 진행 중인 오늘 봉이 들어 있을 수 있다. 받지 못하면 TossRefused.
+    before 가 없으면 진행 중인 오늘 봉이 들어 있을 수 있다. 받지 못하면 ServiceRefused.
     주문 API 는 부르지 않는다.
     """
     response: httpx.Response = get_with_shared_token(key, candles_path(stock_code, before))
     if response.status_code != 200:
-        raise TossRefused(reason_for_read_failure(response))
+        raise ServiceRefused("toss", reason_for_read_failure(response))
     try:
         page: CandlePage = CandlesAnswer.model_validate_json(response.content).result
     except ValidationError:
-        raise TossRefused("unreachable") from None
+        raise ServiceRefused("toss", "unreachable") from None
     candles: list[TossCandle] = sorted((to_candle(i) for i in page.candles), key=lambda c: c.day)
     return TossCandlePage(candles, page.next_before)
 
@@ -366,14 +361,14 @@ def fetch_daily_candles(key: TossKey, stock_code: str) -> list[TossCandle]:
 
 
 def fetch_buying_power(key: TossKey, account_seq: int) -> int:
-    """그 계좌의 현금 매수 가능 금액(원). 받지 못하면 TossRefused. 주문 API 는 부르지 않는다."""
+    """그 계좌의 현금 매수 가능 금액(원). 받지 못하면 ServiceRefused. 주문 API 는 부르지 않는다."""
     account: dict[str, str] = {"X-Tossinvest-Account": str(account_seq)}
     response: httpx.Response = get_with_shared_token(
         key, "/api/v1/buying-power?currency=KRW", account
     )
     if response.status_code != 200:
-        raise TossRefused(reason_for_read_failure(response))
+        raise ServiceRefused("toss", reason_for_read_failure(response))
     try:
         return BuyingPowerAnswer.model_validate_json(response.content).result.cash_buying_power
     except ValidationError:
-        raise TossRefused("unreachable") from None
+        raise ServiceRefused("toss", "unreachable") from None

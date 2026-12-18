@@ -9,10 +9,11 @@ import pytest
 
 from krx_trade_scenario.accounts.toss_key import TossKey
 from krx_trade_scenario.broker.toss import TossCandlePage, fetch_daily_candle_page
-from krx_trade_scenario.collect.dart import DartRefused, fetch_report
+from krx_trade_scenario.collect.dart import fetch_report
 from krx_trade_scenario.collect.financials import Quarter
 from krx_trade_scenario.collect.naver import Flow, ListedStock, fetch_flows, fetch_listed_stocks
 from krx_trade_scenario.collect.stock_dart import DisclosureRecord, read_disclosures
+from krx_trade_scenario.outbound import ServiceRefused
 from tests.fake_dart import CELLTRION_CORP_CODE, FakeDart
 from tests.fake_naver import CELLTRION, FakeNaver, celltrion_flows
 from tests.fake_toss import FAKE_CLIENT_ID, FAKE_CLIENT_SECRET, FakeToss, closed_fake_candles
@@ -79,10 +80,10 @@ def test_listed_stocks_walk_every_page(fake_naver: FakeNaver) -> None:
 def test_dart_request_limit_is_its_own_reason(fake_dart: FakeDart) -> None:
     fake_dart.forced_status = "020"
 
-    with pytest.raises(DartRefused) as refused:
+    with pytest.raises(ServiceRefused) as refused:
         fetch_report(CELLTRION_CORP_CODE, Quarter(2026, 3), "CFS")
 
-    assert refused.value.reason == "dart_limit"
+    assert (refused.value.service, refused.value.reason) == ("dart", "dart_limit")
 
 
 def test_disclosures_since_a_given_day(fake_dart: FakeDart) -> None:

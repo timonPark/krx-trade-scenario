@@ -1,6 +1,7 @@
 // 연결 설정의 토스증권 칸: 계좌 목록 받아 보기와 토스 키 저장. 저장한 키는 서버가 다시 돌려주지 않는다.
 import type { components } from './api-types.gen'
 import { send, type Result } from './api'
+import { REASON_MESSAGES, type Reason } from './reasons'
 
 export type TossStatus = components['schemas']['TossStatus']
 export type TossAccountOption = components['schemas']['TossAccountOption']
@@ -8,13 +9,10 @@ type TossKeyInput = components['schemas']['TossKeyInput']
 type TossAccountOptions = components['schemas']['TossAccountOptions']
 export type TossKeyFields = { clientId: string; clientSecret: string; password: string }
 
-const TOSS_REFUSALS: Record<string, string> = {
-  wrong_password: '비밀번호가 맞지 않습니다',
+// 키를 넣는 칸이라 키 거절은 "키가 더는 유효하지 않다"가 아니라 "이 키를 받지 않는다"다.
+const TOSS_REFUSALS: Record<Reason, string> = {
+  ...REASON_MESSAGES,
   invalid_key: '토스증권이 이 키를 받지 않습니다',
-  ip_not_allowed: '토스증권이 이 PC 의 IP 를 허용하지 않습니다. 토스증권에 이 PC 의 IP 를 등록한 뒤 다시 시도해 주세요',
-  no_account: '주문할 수 있는 계좌가 없습니다',
-  unknown_account: '고른 계좌가 토스증권의 계좌 목록에 없습니다',
-  unreachable: '토스증권에 연결하지 못했습니다',
 }
 
 function toKeyInput(fields: TossKeyFields): TossKeyInput {

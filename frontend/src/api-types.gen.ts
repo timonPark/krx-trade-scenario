@@ -421,8 +421,11 @@ export interface components {
          * @description 잠긴 계정의 423 본문. reason 은 늘 "locked" 다.
          */
         Locked: {
-            /** Reason */
-            reason: string;
+            /**
+             * Reason
+             * @constant
+             */
+            reason: "locked";
             /** Retry After Seconds */
             retry_after_seconds: number;
         };
@@ -453,7 +456,7 @@ export interface components {
             /** Item */
             item: string;
             /** Reason */
-            reason: string;
+            reason: ("invalid_key" | "ip_not_allowed" | "no_account" | "stock_not_found" | "unreachable") | ("no_dart_key" | "dart_unreachable" | "dart_key_refused" | "dart_limit" | "dart_failed") | ("naver_unreachable" | "naver_failed" | "naver_changed" | "naver_no_data") | ("too_few_candles" | "no_report" | "not_in_dart" | "not_in_report" | "no_previous_report");
         };
         /** QuarterFinancials */
         QuarterFinancials: {
@@ -487,7 +490,7 @@ export interface components {
          */
         Refusal: {
             /** Reason */
-            reason: string;
+            reason: ("not_logged_in" | "suspended" | "wrong_credentials" | "unknown_account" | "wrong_password" | "no_toss_key" | "toss_key_locked" | "unreachable" | "invalid_request") | ("invalid_key" | "ip_not_allowed" | "no_account" | "stock_not_found" | "unreachable") | ("invalid_token" | "chat_not_found" | "unreachable") | ("no_dart_key" | "dart_unreachable" | "dart_key_refused" | "dart_limit" | "dart_failed") | ("naver_unreachable" | "naver_failed" | "naver_changed" | "naver_no_data");
         };
         /** StockDailyData */
         StockDailyData: {

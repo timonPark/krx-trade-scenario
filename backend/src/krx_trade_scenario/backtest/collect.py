@@ -21,10 +21,9 @@ from krx_trade_scenario.backtest.store import DataKind, Failure, FiledReport, St
 from krx_trade_scenario.broker.toss import (
     TossCandle,
     TossCandlePage,
-    TossRefused,
     fetch_daily_candle_page,
 )
-from krx_trade_scenario.collect.dart import Corp, DartRefused, corp_of
+from krx_trade_scenario.collect.dart import Corp, corp_of
 from krx_trade_scenario.collect.financials import (
     Quarter,
     QuarterFigures,
@@ -36,13 +35,12 @@ from krx_trade_scenario.collect.indicators import average_trading_value, closed_
 from krx_trade_scenario.collect.naver import (
     Flow,
     ListedStock,
-    NaverRefused,
     fetch_flows,
     fetch_listed_stocks,
 )
 from krx_trade_scenario.collect.stock_dart import DisclosureRecord, ReportBook, read_disclosures
 from krx_trade_scenario.config import Settings, get_settings
-from krx_trade_scenario.outbound import keep_gap
+from krx_trade_scenario.outbound import ServiceRefused, keep_gap
 
 YEARS: int = 5
 CANDLE_LEAD_DAYS: int = 300
@@ -152,7 +150,7 @@ def list_candidates() -> list[ListedStock]:
     """지금 상장된 보통주·우선주. 받지 못하면 CollectAborted."""
     try:
         listed: list[ListedStock] = [s for m in MARKETS for s in fetch_listed_stocks(m)]
-    except NaverRefused as error:
+    except ServiceRefused as error:
         raise CollectAborted(f"종목 목록을 받지 못했습니다 ({error.reason}).") from None
     unique: dict[str, ListedStock] = {s.code: s for s in reversed(listed) if is_target(s)}
     return list(reversed(unique.values()))
@@ -163,13 +161,13 @@ def fetch_older_candles(
 ) -> list[TossCandle]:
     """nextBefore 를 따라 candles_from 앞까지 이어 받는다. 이미 있는 날은 버린다.
 
-    더 옛날이 하나도 오지 않았는데 nextBefore 가 남아 있으면 TossRefused("unreachable").
+    더 옛날이 하나도 오지 않았는데 nextBefore 가 남아 있으면 ServiceRefused("toss", "unreachable").
     """
     while before and candles and candles[0].day > run.period.candles_from:
         page: TossCandlePage = fetch_daily_candle_page(run.key, code, before)
         older: list[TossCandle] = [c for c in page.candles if c.day < candles[0].day]
         if not older:
-            raise TossRefused("unreachable")
+            raise ServiceRefused("toss", "unreachable")
         candles = older + candles
         before = page.next_before
     return candles
@@ -202,7 +200,7 @@ def collect_candles(run: Run, stock: ListedStock) -> StockEntry | None:
         return entry_from_cache(run, stock)
     try:
         return fetch_candles_if_liquid(run, stock)
-    except TossRefused as error:
+    except ServiceRefused as error:
         if error.reason in FATAL_TOSS:
             raise CollectAborted(f"토스가 조회를 받지 않았습니다 ({error.reason}).") from None
         run.fail(stock, "candles", error.reason)
@@ -288,10 +286,10 @@ DART_PARTS: dict[DataKind, Callable[[Run, StockEntry, Corp], None]] = {
 
 
 def collect_dart_part(run: Run, stock: StockEntry, kind: DataKind, corp: Corp) -> None:
-    """재무나 공시 하나. 멈춰야 하는 실패(키, 요청 제한)는 DartRefused 로 올려 보낸다."""
+    """재무나 공시 하나. 멈춰야 하는 실패(키, 요청 제한)는 ServiceRefused 로 올려 보낸다."""
     try:
         DART_PARTS[kind](run, stock, corp)
-    except DartRefused as error:
+    except ServiceRefused as error:
         if error.reason in FATAL_DART:
             raise
         run.fail(stock, kind, error.reason)
@@ -326,7 +324,7 @@ def collect_all_dart(run: Run, stocks: list[StockEntry]) -> None:
     for number, stock in enumerate(stocks, 1):
         try:
             collect_dart(run, stock)
-        except DartRefused as error:
+        except ServiceRefused as error:
             run.log(f"DART 받기를 멈춥니다 ({error.reason}). 다시 실행하면 이어 받습니다.")
             mark_unfetched_dart(run, stocks[number - 1 :], error.reason)
             return
@@ -336,18 +334,18 @@ def collect_all_dart(run: Run, stocks: list[StockEntry]) -> None:
 def fetch_older_flows(stock: StockEntry, flows: list[Flow], since: date) -> list[Flow]:
     """bizdate 로 since 앞까지 이어 받는다. 상장 전이라 빈 응답이면 멈춘다.
 
-    더 옛날이 하나도 없는 줄들이 오면 (같은 쪽을 되풀이) NaverRefused("naver_changed").
+    더 옛날이 하나도 없는 줄들이 오면 (같은 쪽을 되풀이) ServiceRefused("naver", "naver_changed").
     """
     while flows and flows[0].day > since:
         try:
             page: list[Flow] = fetch_flows(stock.code, flows[0].day, FLOW_PAGE_SIZE)
-        except NaverRefused as error:
+        except ServiceRefused as error:
             if error.reason == "naver_no_data":
                 return flows
             raise
         older: list[Flow] = [f for f in page if f.day < flows[0].day]
         if not older:
-            raise NaverRefused("naver_changed")
+            raise ServiceRefused("naver", "naver_changed")
         flows = older + flows
     return flows
 
@@ -360,7 +358,7 @@ def collect_flows(run: Run, stock: StockEntry) -> None:
         first: list[Flow] = fetch_flows(stock.code, page_size=FLOW_PAGE_SIZE)
         flows: list[Flow] = fetch_older_flows(stock, first, run.period.flows_from)
         flows = [f for f in flows if f.day < run.period.today]
-    except NaverRefused as error:
+    except ServiceRefused as error:
         run.fail(stock, "flows", error.reason)
         return
     store.write_data(run.root, stock.code, "flows", flows)

@@ -89,7 +89,7 @@ def save_telegram(
     destination: TelegramDestination = TelegramDestination(
         bot_token=body.bot_token, chat_id=body.chat_id
     )
-    # 보내지 못하면 TelegramRefused (앱이 422, 닿지 못하면 502 로 바꾼다).
+    # 보내지 못하면 ServiceRefused (앱이 422, 닿지 못하면 502 로 바꾼다).
     send_telegram_message(destination, TEST_MESSAGE)
     save_telegram_destination(db, account.id, destination)
     return TelegramStatus(connected=True)
