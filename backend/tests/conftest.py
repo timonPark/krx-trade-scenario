@@ -1,5 +1,7 @@
+import hashlib
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Protocol
 
 import pytest
@@ -40,7 +42,22 @@ from tests.fake_toss import (
     FakeToss,
 )
 
-TEST_DATABASE: str = "krx_trade_scenario_test"
+TEST_DATABASE_BASE: str = "krx_trade_scenario_test"
+
+
+def database_name_for(repo_root: Path) -> str:
+    """테스트 DB 이름. 작업 폴더마다 달라 동시에 돌려도 서로 기다리지 않는다 (#156).
+
+    본 작업 폴더(.git 이 폴더)는 기본 이름이고, git worktree 로 만든 작업 폴더(.git 이 파일)는
+    루트 경로의 sha256 앞 8자를 붙인다.
+    """
+    if (repo_root / ".git").is_dir():
+        return TEST_DATABASE_BASE
+    digest: str = hashlib.sha256(str(repo_root.resolve()).encode()).hexdigest()[:8]
+    return f"{TEST_DATABASE_BASE}_{digest}"
+
+
+TEST_DATABASE: str = database_name_for(REPO_ROOT)
 TEST_SESSION_SECRET: str = "test-only-session-secret-0123456789abcdef"
 TEST_PASSWORD: str = "테스트-비밀번호-1234"
 TEST_TELEGRAM_KEY: str = "test-only-telegram-key-0123456789abcdef"
