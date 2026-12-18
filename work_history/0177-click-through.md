@@ -13,7 +13,7 @@
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
-| 2026-12-18 17:18 | after 3. PR 확인 대기 | |
+| 2026-12-18 17:18 | after 3. PR 확인 대기 | 2026-12-18 17:31 |
 
 ## 이력
 
@@ -30,3 +30,7 @@ docs/issue-workflow/README.md: after 1단계 "하는 일"에 누를 수 있는 �
 
 문서만 바뀌어 코드 검사는 돌리지 않았다. agent-browser 로 file:// 시안을 열고 click·errors 를 쓴 것은 #164 에서 확인했다.
 PR https://github.com/timonPark/krx-trade-scenario/pull/178
+
+### 2026-12-18 17:31 after 3~4. PR 확인 · 머지
+
+사용자가 머지를 지시했다. 추가 의견 없음.
