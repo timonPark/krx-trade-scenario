@@ -7,7 +7,7 @@
 | 이슈 카테고리 | DOCS |
 | 시작 시간 | 2026-12-18 17:14 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/178 |
 
 ## 중단
 
@@ -29,3 +29,4 @@ docs/issue-workflow/README.md: after 1단계 "하는 일"에 누를 수 있는 �
 ### 2026-12-18 17:18 after 1~2. 테스트·검사 통과 · 커밋 · 푸시 · PR
 
 문서만 바뀌어 코드 검사는 돌리지 않았다. agent-browser 로 file:// 시안을 열고 click·errors 를 쓴 것은 #164 에서 확인했다.
+PR https://github.com/timonPark/krx-trade-scenario/pull/178
