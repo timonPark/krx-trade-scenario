@@ -6,7 +6,7 @@
 | 브랜치 | issue/177-click-through |
 | 이슈 카테고리 | DOCS |
 | 시작 시간 | 2026-12-18 17:14 |
-| 완료 시간 | |
+| 완료 시간 | 2026-12-18 17:32 |
 | PR | https://github.com/timonPark/krx-trade-scenario/pull/178 |
 
 ## 중단
@@ -34,3 +34,13 @@ PR https://github.com/timonPark/krx-trade-scenario/pull/178
 ### 2026-12-18 17:31 after 3~4. PR 확인 · 머지
 
 사용자가 머지를 지시했다. 추가 의견 없음.
+
+### 2026-12-18 17:32 after 5. 회고
+
+1. 도구: 머지와 정리를 한 명령으로 이을 때 정리 단계를 `;` 가 아니라 `&&` 로 잇는다.
+   - 겪은 일: 첫 머지가 "not mergeable"로 거절됐는데, `;` 뒤의 원격 브랜치 삭제가 그대로 돌아 PR 이 닫혔다. 브랜치를 다시 올리고 PR 을 다시 열어 머지했다 (after 3~4 이력).
+   - 고칠 곳: docs/issue-workflow/README.md after 7~9 에 "머지가 확인된(`gh pr view --json state` 가 MERGED) 뒤에만 브랜치를 지운다"를 더한다.
+
+### 2026-12-18 17:32 after 6. 최종 기록
+
+결과: 화면 결과물은 끝까지 눌러 보고 페이지 오류 수를 PR 에 남기도록 이슈 처리 문서를 고쳤다. PR #178 머지.
