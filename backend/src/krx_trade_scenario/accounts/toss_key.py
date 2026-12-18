@@ -168,15 +168,23 @@ def open_saved_toss(db: Session, account_id: int, password: str) -> UnlockedToss
     return UnlockedToss(key=open_toss_key(sealed, password, account_id), account_seq=account_seq)
 
 
-def unlock_toss_key(account: Account, password: str) -> UnlockedToss:
-    """현재 비밀번호로 계정의 토스 키를 푼다. 승인과 실행이 쓴다.
+def require_password(account: Account, password: str) -> None:
+    """현재 비밀번호가 틀리면 WrongPassword (앱이 403 으로 바꾼다). 틀린 시도는 잠금 횟수에 센다.
 
-    비밀번호가 틀리면 WrongPassword (틀린 횟수에 센다), 잠긴 계정이면 AccountLocked,
-    넣은 키가 없으면 TossKeyMissing. 비밀번호가 맞는데 풀리지 않으면(암호문이 손상됨)
-    cryptography 의 InvalidTag.
+    잠긴 계정이면 AccountLocked. 비밀번호를 다시 받는 곳은 모두 이것으로 확인한다.
     """
     if not verify_account_password(account, password):
         raise WrongPassword()
+
+
+def unlock_toss_key(account: Account, password: str) -> UnlockedToss:
+    """세션 없이 현재 비밀번호로 계정의 토스 키를 푼다. 명령줄(과거 자료 모으기)이 쓴다.
+
+    비밀번호가 틀리면 WrongPassword (틀린 횟수에 센다), 잠긴 계정이면 AccountLocked,
+    넣은 키가 없으면 TossKeyMissing. 비밀번호가 맞는데 풀리지 않으면(암호문이 손상됨)
+    cryptography 의 InvalidTag. 화면의 요청은 toss_access 의 두 길을 쓴다.
+    """
+    require_password(account, password)
     with open_db_session() as db:
         sealed, account_seq = read_sealed_toss(db, account.id)
     return UnlockedToss(key=open_toss_key(sealed, password, account.id), account_seq=account_seq)

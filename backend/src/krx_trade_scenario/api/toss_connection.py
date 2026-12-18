@@ -10,14 +10,14 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from krx_trade_scenario.accounts.service import Account, verify_account_password
+from krx_trade_scenario.accounts.service import Account
 from krx_trade_scenario.accounts.session_toss import replace_account_toss
 from krx_trade_scenario.accounts.sessions import keep_session_toss
 from krx_trade_scenario.accounts.toss_key import (
     ChosenAccount,
     TossKey,
     UnlockedToss,
-    WrongPassword,
+    require_password,
     save_toss_connection,
     seal_toss_key,
 )
@@ -76,12 +76,6 @@ def to_option(account: TossAccount) -> TossAccountOption:
         brokerage_account=mask_account_no(account.account_no),
         kind=account.kind,
     )
-
-
-def require_password(account: Account, password: str) -> None:
-    """현재 비밀번호가 틀리면 WrongPassword (앱이 403 으로 바꾼다). 틀린 시도는 잠금 횟수에 센다."""
-    if not verify_account_password(account, password):
-        raise WrongPassword()
 
 
 def fetch_toss_accounts(body: TossKeyInput) -> list[TossAccount]:

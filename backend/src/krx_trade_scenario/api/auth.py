@@ -8,8 +8,6 @@ from sqlalchemy.orm import Session
 
 from krx_trade_scenario.accounts.service import Account, Role, authenticate
 from krx_trade_scenario.accounts.session_toss import (
-    TossKeyLocked,
-    find_session_toss,
     forget_expired_session_toss,
     forget_session_toss,
 )
@@ -21,10 +19,9 @@ from krx_trade_scenario.accounts.sessions import (
     session_key,
     start_session,
 )
+from krx_trade_scenario.accounts.toss_access import toss_for_session
 from krx_trade_scenario.accounts.toss_key import (
-    TossKeyMissing,
     UnlockedToss,
-    find_brokerage_account,
     open_saved_toss,
 )
 from krx_trade_scenario.broker.toss import FailureReason as TossFailure
@@ -118,12 +115,7 @@ def require_session_toss(
     키를 넣지 않은 계정이면 TossKeyMissing (409 no_toss_key), 키는 있으나 이 세션의 메모리에
     없으면(서버를 다시 켬) TossKeyLocked (409 toss_key_locked).
     """
-    unlocked: UnlockedToss | None = find_session_toss(session_key(str(krx_session)), account.id)
-    if unlocked is not None:
-        return unlocked
-    if find_brokerage_account(db, account.id) is None:
-        raise TossKeyMissing()
-    raise TossKeyLocked()
+    return toss_for_session(db, krx_session, account)
 
 
 def to_logged_in(account: Account) -> LoggedInAccount:

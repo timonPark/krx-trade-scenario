@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from krx_trade_scenario.accounts.models import AccountRow
+from krx_trade_scenario.accounts.session_toss import forget_all_session_toss
 from tests.conftest import (
     MINA_PASSWORD,
     MINA_SECRET,
@@ -242,3 +243,14 @@ def test_openapi_declares_refusals_for_ip_check(client: TestClient) -> None:
 
     responses: dict[str, object] = paths["/api/connection/ip-check"]["post"]["responses"]
     assert {"401", "403", "409", "422", "423", "502"} <= set(responses)
+
+
+def test_after_restart_the_password_unlocks_the_key_for_the_check(
+    toss_connected: Callable[..., TestClient], fake_toss: FakeToss
+) -> None:
+    """세션의 메모리에 키가 없어도(서버를 다시 켬) 현재 비밀번호로 저장된 키를 풀어 확인한다."""
+    client: TestClient = toss_connected()
+    forget_all_session_toss()
+
+    assert check_ip(client).status_code == 200
+    assert check_ip(client, WRONG_PASSWORD).json() == {"reason": "wrong_password"}
