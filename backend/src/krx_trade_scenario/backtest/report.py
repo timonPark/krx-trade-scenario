@@ -174,7 +174,7 @@ def mean_profit(trades: list[Trade]) -> float:
 
 def verdict(back: list[Trade]) -> str:
     """기본 안 4장: 뒤 구간 거래 300건 이상, 비용을 뺀 평균 손익 > 0."""
-    return "통과" if len(back) >= PASS_MIN_TRADES and mean_profit(back) > 0 else "불통과"
+    return "합격" if len(back) >= PASS_MIN_TRADES and mean_profit(back) > 0 else "불합격"
 
 
 def adds_verdict(chosen: BasisSettings) -> str:
@@ -183,7 +183,7 @@ def adds_verdict(chosen: BasisSettings) -> str:
 
 
 def verdict_text(result: Validation) -> str:
-    return verdict(result.back) if result.chosen else "불통과 (고를 설정 없음)"
+    return verdict(result.back) if result.chosen else "불합격 (고를 설정 없음)"
 
 
 def choose_setting(front: dict[str, list[Trade]]) -> str | None:
@@ -376,7 +376,7 @@ def screening_row(screening: Screening, name: str, label: str) -> tuple[str, ...
 
 
 def screening_section(screening: Screening) -> str:
-    """기준마다 통과·불통과·확인 못 함. 하나라도 통과가 아니면 그날 전략을 쓰지 않는다."""
+    """기준마다 통과·탈락·확인 못 함. 하나라도 통과가 아니면 그날 전략을 쓰지 않는다."""
     rows: list[tuple[str, ...]] = [
         screening_row(screening, n, label) for n, label in CRITERIA.items()
     ]
@@ -385,7 +385,7 @@ def screening_section(screening: Screening) -> str:
         f"<b>{screening.eligible:,}건 ({percent(screening.eligible, screening.days)})</b>. "
         "하나라도 통과가 아니면 그날은 전략을 쓰지 않는다.</p>"
     )
-    head: tuple[str, ...] = ("기준", "통과", "불통과", "확인 못 함", "확인 못 한 가장 흔한 이유")
+    head: tuple[str, ...] = ("기준", "통과", "탈락", "확인 못 함", "확인 못 한 가장 흔한 이유")
     table: str = render_table(rows, head, frozenset({1, 2, 3}))
     return card("사도 되는 종목 판정 (앞 구간)", lead + table)
 
@@ -443,7 +443,7 @@ def verdict_reason(result: Validation, screening: Screening) -> str:
 
 def header(result: Validation, screening: Screening) -> str:
     judged: str = verdict_text(result)
-    tone: str = "ok" if judged == "통과" else "bad"
+    tone: str = "ok" if judged == "합격" else "bad"
     return (
         f'<h1>과거 자료 검증 <span class="pill {tone}">{html.escape(judged)}</span></h1>'
         f'<p class="lead">{html.escape(verdict_reason(result, screening))}</p>'

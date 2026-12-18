@@ -51,9 +51,9 @@ def trade(
 
 
 def test_뒤_구간_거래가_300건_이상이고_평균이_0보다_크면_통과() -> None:
-    assert verdict([trade(1)] * 300) == "통과"
-    assert verdict([trade(1)] * 299) == "불통과"
-    assert verdict([trade(1), trade(-1)] * 150) == "불통과"
+    assert verdict([trade(1)] * 300) == "합격"
+    assert verdict([trade(1)] * 299) == "불합격"
+    assert verdict([trade(1), trade(-1)] * 150) == "불합격"
 
 
 def test_증액은_앞_구간에서_고른_설정이_증액을_켰을_때만_유지() -> None:
@@ -125,7 +125,7 @@ def test_증액_없음을_고르면_뒤_구간의_반대쪽은_증액_있음이�
     assert "<td>증액 없음 (고름)</td>" in page and "<th></th>" not in page
 
 
-def test_고를_설정이_없으면_뒤_구간을_돌지_않고_불통과다() -> None:
+def test_고를_설정이_없으면_뒤_구간을_돌지_않고_불합격이다() -> None:
     runs: list[ReplaySettings] = []
 
     def few(batch: list[ReplaySettings]) -> list[list[Trade]]:
@@ -134,7 +134,7 @@ def test_고를_설정이_없으면_뒤_구간을_돌지_않고_불통과다() -
 
     result: Validation = validate(few, PERIODS)
     assert result.chosen is None and len(runs) == 12
-    assert '<span class="pill bad">불통과 (고를 설정 없음)</span>' in render_report(
+    assert '<span class="pill bad">불합격 (고를 설정 없음)</span>' in render_report(
         result, PERIODS, Screening()
     )
 
@@ -167,7 +167,7 @@ def test_추천_순위는_거리_손익비_계획_손실_차례로_줄_세운다
 
 REPORT_WORDS: tuple[str, ...] = (
     "판정",
-    "통과",
+    "합격",
     "거래 수",
     "승률",
     "평균 손익",
@@ -188,7 +188,7 @@ REPORT_WORDS: tuple[str, ...] = (
 def test_보고서에_판정과_지표와_재지_못하는_것이_있다() -> None:
     result: Validation = validate(lambda batch: [[trade(10)] * 300 for _ in batch], PERIODS)
     page: str = render_report(result, PERIODS, Screening())
-    assert '<span class="pill ok">통과</span>' in page
+    assert '<span class="pill ok">합격</span>' in page
     assert [w for w in REPORT_WORDS if w not in page] == []
 
 

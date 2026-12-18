@@ -61,7 +61,7 @@ class Eligibility:
 
 
 def fail_when_met(name: str, verdict: Verdict) -> Criterion:
-    """조건이 충족하면 불통과, 불충족이면 통과, 확인 못 함이면 확인 못 함 (이유를 넘긴다)."""
+    """조건이 충족하면 탈락, 불충족이면 통과, 확인 못 함이면 확인 못 함 (이유를 넘긴다)."""
     if verdict.outcome == "unknown":
         return Criterion(name, "unknown", verdict.reason)
     return Criterion(name, "fail" if verdict.outcome == "met" else "pass")
@@ -107,19 +107,19 @@ def judge_earnings(data: MarketData) -> Criterion:
 
 
 def judge_cash_conversion(data: MarketData) -> Criterion:
-    """이익의 현금 전환이 나빠졌으면 불통과."""
+    """이익의 현금 전환이 나빠졌으면 탈락."""
     worse: CashConversionWorse = CashConversionWorse()
     return fail_when_met("cash_conversion", judge_condition(worse, data, [worse]))
 
 
 def judge_foreign_selling(data: MarketData) -> Criterion:
-    """외국인이 3거래일 연속 순매도했으면 불통과."""
+    """외국인이 3거래일 연속 순매도했으면 탈락."""
     selling: NetSellStreak = NetSellStreak(investor="foreign", days=3)
     return fail_when_met("foreign_selling", judge_condition(selling, data, [selling]))
 
 
 def judge_new_shares(data: MarketData) -> Criterion:
-    """최근 20거래일(끝난 일봉 20개의 첫날부터 오늘까지)에 신주가 나오는 공시가 있으면 불통과."""
+    """최근 20거래일(끝난 일봉 20개의 첫날부터 오늘까지)에 신주가 나오는 공시가 있으면 탈락."""
     if exact_reason(data.missing, DISCLOSURES):
         return Criterion("new_shares", "unknown", unknown_with_reason(data, DISCLOSURES).reason)
     reason: str | None = candles_unknown(data, NEW_SHARE_DAYS)

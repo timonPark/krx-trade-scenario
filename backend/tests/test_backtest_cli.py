@@ -112,7 +112,7 @@ def test_report_writes_the_report_from_the_cache(
 
     page: str = (tmp_path / "report.html").read_text(encoding="utf-8")
     assert "과거 자료 검증" in page and "시도한 설정 12개" in page
-    assert "판정: 불통과" in capsys.readouterr().out
+    assert "판정: 불합격" in capsys.readouterr().out
 
 
 def test_report_without_collected_data_says_so(
