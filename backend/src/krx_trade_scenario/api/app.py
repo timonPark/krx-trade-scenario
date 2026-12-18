@@ -20,10 +20,8 @@ from krx_trade_scenario.api import (
     toss_connection,
 )
 from krx_trade_scenario.api.access import SameNetworkOnly
-from krx_trade_scenario.broker.toss import TossRefused
 from krx_trade_scenario.config import get_settings
-from krx_trade_scenario.notify.telegram import TelegramRefused
-from krx_trade_scenario.outbound import Unreachable
+from krx_trade_scenario.outbound import ServiceRefused, Unreachable
 
 router = APIRouter(prefix="/api")
 
@@ -59,13 +57,12 @@ async def answer_locked(request: Request, error: Exception) -> JSONResponse:
 
 
 # 실패 예외를 `{ reason }` 응답으로 바꾸는 표. API 경로는 이 예외들을 잡지 않는다.
-FIXED_FAILURES: dict[type[Exception], tuple[int, str]] = {
+FIXED_FAILURES: dict[type[Exception], tuple[int, auth.RefusalReason]] = {
     WrongPassword: (403, "wrong_password"),
     TossKeyMissing: (409, "no_toss_key"),
     TossKeyLocked: (409, "toss_key_locked"),
     Unreachable: (502, "unreachable"),
 }
-SERVICE_REFUSALS: tuple[type[TelegramRefused], type[TossRefused]] = (TelegramRefused, TossRefused)
 
 
 def failure_answer(error: Exception) -> tuple[int, str]:
@@ -73,7 +70,7 @@ def failure_answer(error: Exception) -> tuple[int, str]:
 
     처리기는 하위 클래스에도 불리므로 정확한 타입이 아니라 isinstance 로 찾는다.
     """
-    if isinstance(error, SERVICE_REFUSALS):
+    if isinstance(error, ServiceRefused):
         return (502 if error.reason == "unreachable" else 422), error.reason
     for failure, answer in FIXED_FAILURES.items():
         if isinstance(error, failure):
@@ -82,7 +79,7 @@ def failure_answer(error: Exception) -> tuple[int, str]:
 
 
 async def answer_failure(request: Request, error: Exception) -> JSONResponse:
-    """FIXED_FAILURES 와 SERVICE_REFUSALS 의 예외를 상태 코드와 `{ reason }` 으로 바꾼다."""
+    """FIXED_FAILURES 와 ServiceRefused 의 예외를 상태 코드와 `{ reason }` 으로 바꾼다."""
     status_code, reason = failure_answer(error)
     return JSONResponse({"reason": reason}, status_code=status_code)
 
@@ -109,7 +106,7 @@ def create_app() -> FastAPI:
     app.add_exception_handler(auth.Refused, answer_refusal)
     app.add_exception_handler(AccountLocked, answer_locked)
     app.add_exception_handler(RequestValidationError, answer_invalid_request)
-    for failure in (*FIXED_FAILURES, *SERVICE_REFUSALS):
+    for failure in (*FIXED_FAILURES, ServiceRefused):
         app.add_exception_handler(failure, answer_failure)
     app.add_middleware(SameNetworkOnly)
 

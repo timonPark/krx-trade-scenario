@@ -14,7 +14,6 @@ from typing import Literal
 
 from krx_trade_scenario.collect.dart import (
     DISCLOSURE_KINDS,
-    DartRefused,
     corp_of,
     fetch_disclosures_of_kind,
     fetch_major_holdings,
@@ -38,6 +37,7 @@ from krx_trade_scenario.collect.missing import (
     Missing,
     financial_item,
 )
+from krx_trade_scenario.outbound import ServiceRefused
 
 Period = Literal["latest", "previous", "year_ago"]
 # 최근 분기를 찾을 때 거꾸로 볼 분기 수 (늦게 낸 보고서를 건너뛰고 그 앞 분기로 간다).
@@ -150,7 +150,7 @@ def holder_or_none(corp_code: str) -> str | None:
     """최대주주. 대량보유 보고를 받지 못하면 None 이고, 그때는 제목 규칙만 쓴다."""
     try:
         return largest_holder(fetch_major_holdings(corp_code))
-    except (DartRefused, ValueError):
+    except (ServiceRefused, ValueError):
         return None
 
 
@@ -169,7 +169,7 @@ def read_disclosures(
 ) -> list[DisclosureRecord]:
     """since(없으면 90일 전)부터 오늘까지의 공시, 최근 것부터.
 
-    strict_holder 면 대량보유 보고를 받지 못했을 때 제목 규칙으로 넘어가지 않고 DartRefused 를
+    strict_holder 면 대량보유 보고를 받지 못했을 때 제목 규칙으로 넘어가지 않고 ServiceRefused 를
     올려 보낸다 (과거 자료 모으기는 덜 된 공시를 완성본으로 남기지 않는다).
     """
     since = since or today - timedelta(days=DISCLOSURE_DAYS)
@@ -191,7 +191,7 @@ def guarded[T](item: str, read: Callable[[], T], empty: T) -> tuple[T, list[Miss
     """DART 를 부르지 못하면 빈 값과 Missing. 응답의 값이 예상 밖 모양이면 dart_failed."""
     try:
         return read(), []
-    except DartRefused as error:
+    except ServiceRefused as error:
         return empty, [Missing(item, error.reason)]
     except ValueError:
         return empty, [Missing(item, "dart_failed")]

@@ -1,6 +1,6 @@
 """로그인, 로그아웃, 내 계정. 로그인이 필요한 경로는 require_account 를 쓴다."""
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Cookie, Depends, Response
 from pydantic import BaseModel
@@ -27,13 +27,35 @@ from krx_trade_scenario.accounts.toss_key import (
     find_brokerage_account,
     open_saved_toss,
 )
+from krx_trade_scenario.broker.toss import FailureReason as TossFailure
+from krx_trade_scenario.collect.dart import DartFailure
+from krx_trade_scenario.collect.naver import NaverFailure
 from krx_trade_scenario.config import get_settings
 from krx_trade_scenario.db import get_db
+from krx_trade_scenario.notify.telegram import FailureReason as TelegramFailure
 
 SESSION_COOKIE: str = "krx_session"
 router: APIRouter = APIRouter(prefix="/api/auth")
 # 로그인하지 않고 부를 수 있는 경로. 그 밖의 /api 경로는 모두 require_account 를 거쳐야 한다.
 PUBLIC_API_PATHS: frozenset[str] = frozenset({"/api/health", "/api/auth/login", "/api/auth/logout"})
+# 거절 본문의 이유. 이 앱이 정한 것과 바깥 서비스의 거절(ServiceRefused) 이유다.
+RefusalReason = (
+    Literal[
+        "not_logged_in",
+        "suspended",
+        "wrong_credentials",
+        "unknown_account",
+        "wrong_password",
+        "no_toss_key",
+        "toss_key_locked",
+        "unreachable",
+        "invalid_request",
+    ]
+    | TossFailure
+    | TelegramFailure
+    | DartFailure
+    | NaverFailure
+)
 
 
 class LoginRequest(BaseModel):
@@ -50,23 +72,23 @@ class LoggedInAccount(BaseModel):
 class Refusal(BaseModel):
     """실패한 요청의 본문. reason 으로 화면이 안내 문구를 고른다."""
 
-    reason: str
+    reason: RefusalReason
 
 
 class Locked(BaseModel):
     """잠긴 계정의 423 본문. reason 은 늘 "locked" 다."""
 
-    reason: str
+    reason: Literal["locked"]
     retry_after_seconds: int
 
 
 class Refused(Exception):
     """요청을 거절한다. 앱이 `{ reason }` 본문과 상태 코드로 바꿔 돌려준다."""
 
-    def __init__(self, status_code: int, reason: str) -> None:
+    def __init__(self, status_code: int, reason: RefusalReason) -> None:
         super().__init__(reason)
         self.status_code: int = status_code
-        self.reason: str = reason
+        self.reason: RefusalReason = reason
 
 
 SessionCookie = Annotated[str | None, Cookie(alias=SESSION_COOKIE)]

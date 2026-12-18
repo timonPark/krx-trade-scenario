@@ -4,11 +4,11 @@ from krx_trade_scenario.accounts.toss_key import TossKey
 from krx_trade_scenario.broker.toss import (
     IpCheckResult,
     TossAccount,
-    TossRefused,
     check_ip_allowed,
     list_toss_accounts,
     mask_account_no,
 )
+from krx_trade_scenario.outbound import ServiceRefused
 from tests.fake_toss import (
     FAKE_CLIENT_ID,
     FAKE_CLIENT_SECRET,
@@ -41,7 +41,7 @@ def test_account_repr_does_not_show_the_unmasked_number(fake_toss: FakeToss) -> 
 
 
 def test_wrong_key_is_refused_as_invalid_key(fake_toss: FakeToss) -> None:
-    with pytest.raises(TossRefused) as refused:
+    with pytest.raises(ServiceRefused) as refused:
         list_toss_accounts(TossKey(client_id=FAKE_CLIENT_ID, client_secret="틀린-비밀"))
 
     assert refused.value.reason == "invalid_key"
@@ -51,7 +51,7 @@ def test_wrong_key_is_refused_as_invalid_key(fake_toss: FakeToss) -> None:
 def test_refused_ip_is_refused_as_ip_not_allowed(fake_toss: FakeToss) -> None:
     fake_toss.ip_refused_at = "token"
 
-    with pytest.raises(TossRefused) as refused:
+    with pytest.raises(ServiceRefused) as refused:
         list_toss_accounts(KEY)
 
     assert refused.value.reason == "ip_not_allowed"
@@ -60,7 +60,7 @@ def test_refused_ip_is_refused_as_ip_not_allowed(fake_toss: FakeToss) -> None:
 def test_ip_refused_at_the_account_list_is_ip_not_allowed(fake_toss: FakeToss) -> None:
     fake_toss.ip_refused_at = "accounts"
 
-    with pytest.raises(TossRefused) as refused:
+    with pytest.raises(ServiceRefused) as refused:
         list_toss_accounts(KEY)
 
     assert refused.value.reason == "ip_not_allowed"
@@ -70,14 +70,14 @@ def test_ip_refused_at_the_account_list_is_ip_not_allowed(fake_toss: FakeToss) -
 def test_empty_account_list_is_no_account(fake_toss: FakeToss) -> None:
     fake_toss.accounts = []
 
-    with pytest.raises(TossRefused) as refused:
+    with pytest.raises(ServiceRefused) as refused:
         list_toss_accounts(KEY)
 
     assert refused.value.reason == "no_account"
 
 
 def test_unreachable_toss_is_unreachable() -> None:
-    with pytest.raises(TossRefused) as refused:
+    with pytest.raises(ServiceRefused) as refused:
         list_toss_accounts(KEY)
 
     assert refused.value.reason == "unreachable"
@@ -87,7 +87,7 @@ def test_unreachable_toss_is_unreachable() -> None:
 def test_other_failures_are_unreachable(fake_toss: FakeToss, status: int) -> None:
     fake_toss.forced_status = status
 
-    with pytest.raises(TossRefused) as refused:
+    with pytest.raises(ServiceRefused) as refused:
         list_toss_accounts(KEY)
 
     assert refused.value.reason == "unreachable"
@@ -140,7 +140,7 @@ def test_ip_check_without_a_readable_public_address_has_no_address(
 def test_ip_check_with_a_rejected_key_raises_invalid_key(fake_toss: FakeToss) -> None:
     fake_toss.valid_keys = set()
 
-    with pytest.raises(TossRefused) as refused:
+    with pytest.raises(ServiceRefused) as refused:
         check_ip_allowed(KEY)
 
     assert refused.value.reason == "invalid_key"
@@ -149,7 +149,7 @@ def test_ip_check_with_a_rejected_key_raises_invalid_key(fake_toss: FakeToss) ->
 def test_ip_check_without_reaching_toss_raises_unreachable(fake_toss: FakeToss) -> None:
     fake_toss.forced_status = 503
 
-    with pytest.raises(TossRefused) as refused:
+    with pytest.raises(ServiceRefused) as refused:
         check_ip_allowed(KEY)
 
     assert refused.value.reason == "unreachable"

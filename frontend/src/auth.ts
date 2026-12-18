@@ -1,19 +1,15 @@
 // 로그인, 로그아웃, 내 계정. 세션은 서버가 HttpOnly 쿠키로 들고, 화면은 쿠키를 읽지 않는다.
 import type { components } from './api-types.gen'
 import { getJsonOrNull, postWithoutBody, send, type Result } from './api'
+import { REASON_MESSAGES } from './reasons'
 
 export type LoggedInAccount = components['schemas']['LoggedInAccount']
 type LoginRequest = components['schemas']['LoginRequest']
 export type LoginResult = { kind: 'ok'; account: LoggedInAccount } | { kind: 'refused'; message: string }
 
-const REFUSAL_MESSAGES: Record<string, string> = {
-  wrong_credentials: '아이디 또는 비밀번호가 맞지 않습니다',
-  suspended: '정지된 계정입니다',
-}
-
 export async function logIn(loginId: string, password: string): Promise<LoginResult> {
   const request: LoginRequest = { login_id: loginId, password }
-  const result: Result<LoggedInAccount> = await send<LoggedInAccount>('POST', '/api/auth/login', request, REFUSAL_MESSAGES)
+  const result: Result<LoggedInAccount> = await send<LoggedInAccount>('POST', '/api/auth/login', request, REASON_MESSAGES)
   return result.kind === 'ok' ? { kind: 'ok', account: result.body } : result
 }
 

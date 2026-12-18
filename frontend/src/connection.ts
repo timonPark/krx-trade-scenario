@@ -1,14 +1,15 @@
 // 연결 설정: 계정의 토스·텔레그램·IP 상태와 텔레그램 저장. 저장한 값은 서버가 다시 돌려주지 않는다.
 import type { components } from './api-types.gen'
 import { getJson, send, type Result } from './api'
+import { REASON_MESSAGES, type Reason } from './reasons'
 
 export type Connection = components['schemas']['Connection']
 type TelegramSetting = components['schemas']['TelegramSetting']
 export type TelegramStatus = components['schemas']['TelegramStatus']
 
-const TELEGRAM_REFUSALS: Record<string, string> = {
-  invalid_token: '봇 토큰이 맞지 않습니다',
-  chat_not_found: '대화방을 찾을 수 없습니다',
+// 텔레그램을 부르는 칸이라 닿지 못함은 텔레그램 문구다.
+const TELEGRAM_REFUSALS: Record<Reason, string> = {
+  ...REASON_MESSAGES,
   unreachable: '텔레그램에 연결하지 못했습니다',
 }
 

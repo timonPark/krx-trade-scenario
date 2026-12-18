@@ -11,20 +11,12 @@ from sqlalchemy.orm import Session
 
 from krx_trade_scenario.accounts.secrets import TelegramDestination, load_telegram_destination
 from krx_trade_scenario.config import get_settings
-from krx_trade_scenario.outbound import Unreachable, call
+from krx_trade_scenario.outbound import ServiceRefused, Unreachable, call
 
 TEST_MESSAGE: str = "krx-trade-scenario 시험 메시지입니다"
 # 텔레그램 봇 토큰의 모양. 다르면 주소의 경로를 바꿀 수 있으므로 부르지 않는다.
 BOT_TOKEN_PATTERN: re.Pattern[str] = re.compile(r"\d+:[A-Za-z0-9_-]+")
 FailureReason = Literal["invalid_token", "chat_not_found", "unreachable"]
-
-
-class TelegramRefused(Exception):
-    """텔레그램이 메시지를 받지 않았거나 닿지 못했다. reason 으로 이유를 가린다."""
-
-    def __init__(self, reason: FailureReason) -> None:
-        super().__init__(reason)
-        self.reason: FailureReason = reason
 
 
 class TelegramMissing(Exception):
@@ -43,21 +35,21 @@ def reason_for_status(status_code: int) -> FailureReason | None:
 
 
 def post_send_message(destination: TelegramDestination, text: str) -> int:
-    """sendMessage 를 부르고 상태 코드를 돌려준다. 닿지 못하면 TelegramRefused("unreachable")."""
+    """sendMessage 를 부르고 상태 코드를 돌려준다. 닿지 못하면 ServiceRefused(unreachable)."""
     url: str = f"{get_settings().telegram_base_url}/bot{destination.bot_token}/sendMessage"
     try:
         return call("POST", url, json={"chat_id": destination.chat_id, "text": text}).status_code
     except Unreachable:
-        raise TelegramRefused("unreachable") from None
+        raise ServiceRefused("telegram", "unreachable") from None
 
 
 def send_telegram_message(destination: TelegramDestination, text: str) -> None:
-    """메시지 하나를 보낸다. 받지 않았으면 TelegramRefused."""
+    """메시지 하나를 보낸다. 받지 않았으면 ServiceRefused."""
     if not BOT_TOKEN_PATTERN.fullmatch(destination.bot_token):
-        raise TelegramRefused("invalid_token")
+        raise ServiceRefused("telegram", "invalid_token")
     reason: FailureReason | None = reason_for_status(post_send_message(destination, text))
     if reason is not None:
-        raise TelegramRefused(reason)
+        raise ServiceRefused("telegram", reason)
 
 
 def send_telegram_to_account(db: Session, account_id: int, text: str) -> None:

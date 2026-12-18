@@ -7,13 +7,13 @@ from krx_trade_scenario.accounts.toss_key import TossKey
 from krx_trade_scenario.broker.toss import (
     TossCandle,
     TossPrice,
-    TossRefused,
     fetch_daily_candles,
     fetch_price,
 )
 from krx_trade_scenario.collect.indicators import Indicators, closed_candles, compute_indicators
 from krx_trade_scenario.collect.missing import DAILY, FLOWS, PRICE, Missing
-from krx_trade_scenario.collect.naver import Flow, NaverRefused, fetch_flows
+from krx_trade_scenario.collect.naver import Flow, fetch_flows
+from krx_trade_scenario.outbound import ServiceRefused
 
 NO_INDICATORS: Indicators = Indicators(**{field.name: None for field in fields(Indicators)})
 
@@ -21,7 +21,7 @@ NO_INDICATORS: Indicators = Indicators(**{field.name: None for field in fields(I
 def read_price(key: TossKey, stock_code: str) -> tuple[TossPrice | None, list[Missing]]:
     try:
         return fetch_price(key, stock_code), []
-    except TossRefused as error:
+    except ServiceRefused as error:
         return None, [Missing(PRICE, error.reason)]
 
 
@@ -35,7 +35,7 @@ def read_daily(
     """
     try:
         candles: list[TossCandle] = fetch_daily_candles(key, stock_code)
-    except TossRefused as error:
+    except ServiceRefused as error:
         return [], NO_INDICATORS, [Missing(DAILY, error.reason)]
     closed: list[TossCandle] = closed_candles(candles, asked_at)
     values, too_few = compute_indicators(closed)
@@ -46,5 +46,5 @@ def read_flows(stock_code: str) -> tuple[list[Flow], list[Missing]]:
     """최근 20거래일 외국인·기관 순매수, 오래된 날부터."""
     try:
         return fetch_flows(stock_code), []
-    except NaverRefused as error:
+    except ServiceRefused as error:
         return [], [Missing(FLOWS, error.reason)]

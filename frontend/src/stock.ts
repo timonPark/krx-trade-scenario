@@ -3,6 +3,7 @@
 import type { components } from './api-types.gen'
 import { send, type Result } from './api'
 import { FINANCE_LABELS, quarterName } from './financeView'
+import { REASON_MESSAGES, type Reason } from './reasons'
 
 type Schemas = components['schemas']
 // 칸 이름 → 그 칸의 응답. 화면은 이 차례(위에서 아래)로 그린다.
@@ -23,9 +24,8 @@ export type DailyFlow = components['schemas']['DailyFlow']
 export type Indicators = components['schemas']['Indicators']
 export type IndicatorRow = { key: keyof Indicators; label: string; format: (value: number) => string }
 
-const STOCK_REFUSALS: Record<string, string> = {
-  no_toss_key: '토스 키를 먼저 넣어 주세요',
-  toss_key_locked: '토스 키를 쓰려면 다시 로그인해 주세요',
+const STOCK_REFUSALS: Record<Reason | 'invalid_request', string> = {
+  ...REASON_MESSAGES,
   invalid_request: '종목코드는 숫자 6자리입니다',
 }
 const INDICATOR_LABELS: Record<keyof Indicators, string> = {
@@ -33,24 +33,10 @@ const INDICATOR_LABELS: Record<keyof Indicators, string> = {
   rsi14: 'RSI 14', atr14: 'ATR 14', avg_trading_value_20: '20일 평균 거래대금',
 }
 const ITEM_NAMES: Record<string, string> = { name: '종목 이름', price: '현재가', daily: '일봉', financials: '재무', disclosures: '공시', flows: '수급', ...INDICATOR_LABELS, ...FINANCE_LABELS }
-const MISSING_REASONS: Record<string, string> = {
-  unreachable: '토스증권에 연결하지 못했습니다',
+// 받지 못한 항목 옆에 붙는 문구라 IP 거절은 짧게 쓴다.
+const MISSING_REASONS: Record<Reason, string> = {
+  ...REASON_MESSAGES,
   ip_not_allowed: '토스증권이 이 PC 의 IP 를 허용하지 않습니다',
-  invalid_key: '토스 키가 더는 유효하지 않습니다. 키를 다시 넣어 주세요',
-  stock_not_found: '토스증권에 없는 종목입니다',
-  no_dart_key: 'DART 키가 없습니다',
-  dart_unreachable: 'DART 에 연결하지 못했습니다',
-  dart_key_refused: 'DART 가 키를 받지 않습니다. KRX_DART_KEY 를 확인해 주세요',
-  dart_limit: 'DART 호출 한도를 넘었습니다. 나중에 다시 해 주세요',
-  dart_failed: 'DART 가 자료를 주지 않았습니다. 잠시 뒤 다시 해 주세요',
-  not_in_dart: 'DART 에 없는 종목입니다',
-  no_report: '보고서가 아직 없습니다',
-  not_in_report: '보고서에 없습니다',
-  no_previous_report: '앞 분기 보고서가 없어 분기 단독값을 구할 수 없습니다',
-  naver_unreachable: '네이버 증권에 연결하지 못했습니다',
-  naver_failed: '네이버 증권이 자료를 주지 않았습니다. 잠시 뒤 다시 해 주세요',
-  naver_changed: '네이버 증권의 응답 모양이 바뀌었습니다',
-  naver_no_data: '네이버 증권에 수급 자료가 없습니다',
 }
 
 export function isStockCode(text: string): boolean {
