@@ -19,7 +19,7 @@ from krx_trade_scenario.accounts.service import (
 )
 from krx_trade_scenario.api.app import create_app
 from krx_trade_scenario.api.auth import require_account
-from tests.conftest import TEST_PASSWORD, WRONG_PASSWORD, new_client
+from tests.conftest import TEST_PASSWORD, WRONG_PASSWORD, log_in, new_client
 
 
 @pytest.fixture
@@ -28,13 +28,9 @@ def clock() -> Iterator[time_machine.Traveller]:
         yield traveller
 
 
-def log_in(client: TestClient, password: str, login_id: str = "jiho") -> Response:
-    return client.post("/api/auth/login", json={"login_id": login_id, "password": password})
-
-
 def fail_logins(client: TestClient, times: int, login_id: str = "jiho") -> None:
     for _ in range(times):
-        assert log_in(client, WRONG_PASSWORD, login_id).status_code == 401
+        assert log_in(client, login_id, WRONG_PASSWORD).status_code == 401
 
 
 def test_sixth_attempt_is_locked_even_with_the_right_password(
@@ -43,7 +39,7 @@ def test_sixth_attempt_is_locked_even_with_the_right_password(
     make_account("jiho")
     fail_logins(client, 5)
 
-    response: Response = log_in(client, TEST_PASSWORD)
+    response: Response = log_in(client, password=TEST_PASSWORD)
 
     assert response.status_code == 423
     assert response.json() == {"reason": "locked", "retry_after_seconds": 600}
@@ -56,9 +52,9 @@ def test_lock_ends_after_10_minutes(
     fail_logins(client, 5)
 
     clock.shift(timedelta(minutes=9, seconds=59))
-    assert log_in(client, TEST_PASSWORD).status_code == 423
+    assert log_in(client, password=TEST_PASSWORD).status_code == 423
     clock.shift(timedelta(seconds=1))
-    assert log_in(client, TEST_PASSWORD).status_code == 200
+    assert log_in(client, password=TEST_PASSWORD).status_code == 200
 
 
 def test_success_resets_the_count(
@@ -66,11 +62,11 @@ def test_success_resets_the_count(
 ) -> None:
     make_account("jiho")
     fail_logins(client, 4)
-    assert log_in(client, TEST_PASSWORD).status_code == 200
+    assert log_in(client, password=TEST_PASSWORD).status_code == 200
 
     fail_logins(client, 4)
 
-    assert log_in(client, TEST_PASSWORD).status_code == 200
+    assert log_in(client, password=TEST_PASSWORD).status_code == 200
 
 
 def test_attempts_while_locked_do_not_extend_the_lock(
@@ -80,11 +76,11 @@ def test_attempts_while_locked_do_not_extend_the_lock(
     fail_logins(client, 5)
 
     clock.shift(timedelta(minutes=5))
-    assert log_in(client, WRONG_PASSWORD).status_code == 423
-    assert log_in(client, TEST_PASSWORD).json()["retry_after_seconds"] == 300
+    assert log_in(client, password=WRONG_PASSWORD).status_code == 423
+    assert log_in(client, password=TEST_PASSWORD).json()["retry_after_seconds"] == 300
     clock.shift(timedelta(minutes=5))
 
-    assert log_in(client, TEST_PASSWORD).status_code == 200
+    assert log_in(client, password=TEST_PASSWORD).status_code == 200
 
 
 def test_count_restarts_from_zero_after_the_lock_ends(
@@ -96,12 +92,12 @@ def test_count_restarts_from_zero_after_the_lock_ends(
 
     fail_logins(client, 4)
 
-    assert log_in(client, TEST_PASSWORD).status_code == 200
+    assert log_in(client, password=TEST_PASSWORD).status_code == 200
 
 
 def test_unknown_login_id_is_never_locked(client: TestClient) -> None:
     for _ in range(10):
-        response: Response = log_in(client, WRONG_PASSWORD, login_id="nobody")
+        response: Response = log_in(client, password=WRONG_PASSWORD, login_id="nobody")
         assert response.status_code == 401
         assert response.json() == {"reason": "wrong_credentials"}
 
@@ -114,7 +110,7 @@ def test_lock_survives_server_restart(
 
     restarted: TestClient = TestClient(create_app(), client=("127.0.0.1", 50000))
 
-    assert log_in(restarted, TEST_PASSWORD).status_code == 423
+    assert log_in(restarted, password=TEST_PASSWORD).status_code == 423
 
 
 def test_lock_is_per_account(
@@ -124,7 +120,7 @@ def test_lock_is_per_account(
     make_account("mina")
     fail_logins(client, 5)
 
-    assert log_in(client, TEST_PASSWORD, login_id="mina").status_code == 200
+    assert log_in(client, password=TEST_PASSWORD, login_id="mina").status_code == 200
 
 
 def test_verify_account_password_counts_and_locks_on_the_fifth_miss(
@@ -148,7 +144,7 @@ def test_current_password_misses_and_login_misses_share_one_count(
     assert verify_account_password(account, WRONG_PASSWORD) is False
     assert verify_account_password(account, WRONG_PASSWORD) is False
 
-    assert log_in(client, TEST_PASSWORD).status_code == 423
+    assert log_in(client, password=TEST_PASSWORD).status_code == 423
 
 
 def test_current_password_route_of_a_locked_account_answers_423(
@@ -164,7 +160,10 @@ def test_current_password_route_of_a_locked_account_answers_423(
     # 빌드한 화면이 "/" 에 붙어 있으면 그 뒤에 더한 경로에 닿지 않으므로 맨 앞으로 옮긴다.
     app.router.routes.insert(0, app.router.routes.pop())
     client: TestClient = TestClient(app, client=("127.0.0.1", 50000))
-    assert log_in(client, TEST_PASSWORD, login_id=make_account("jiho").login_id).status_code == 200
+    assert (
+        log_in(client, password=TEST_PASSWORD, login_id=make_account("jiho").login_id).status_code
+        == 200
+    )
     fail_logins(client, 5)
 
     response: Response = client.post("/test-only/current-password")
@@ -182,7 +181,7 @@ def test_concurrent_misses_lock_on_exactly_the_fifth(
 
     with ThreadPoolExecutor(max_workers=10) as pool:
         statuses: list[int] = list(
-            pool.map(lambda c: log_in(c, WRONG_PASSWORD).status_code, clients)
+            pool.map(lambda c: log_in(c, password=WRONG_PASSWORD).status_code, clients)
         )
 
     assert sorted(statuses) == [401] * 5 + [423] * 5
@@ -201,7 +200,7 @@ def test_misses_on_one_account_leave_the_other_accounts_count_alone(
         verify_account_password(jiho, TEST_PASSWORD)
     fail_logins(client, 1, login_id="mina")
 
-    assert log_in(client, TEST_PASSWORD, login_id="mina").status_code == 423
+    assert log_in(client, password=TEST_PASSWORD, login_id="mina").status_code == 423
 
 
 def test_attempts_while_locked_are_neither_compared_nor_counted(
@@ -219,12 +218,12 @@ def test_attempts_while_locked_are_neither_compared_nor_counted(
     )
 
     for _ in range(3):
-        assert log_in(client, WRONG_PASSWORD).status_code == 423
+        assert log_in(client, password=WRONG_PASSWORD).status_code == 423
     clock.shift(timedelta(minutes=10))
     fail_logins(client, 4)
 
     assert compared == [WRONG_PASSWORD] * 4
-    assert log_in(client, TEST_PASSWORD).status_code == 200
+    assert log_in(client, password=TEST_PASSWORD).status_code == 200
 
 
 def test_lock_does_not_end_existing_sessions(

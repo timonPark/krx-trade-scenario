@@ -15,7 +15,7 @@ from krx_trade_scenario.notify.telegram import (
     TelegramMissing,
     send_telegram_to_account,
 )
-from tests.conftest import UseSettings, find_account
+from tests.conftest import UseSettings, assert_no_secrets, find_account
 from tests.fake_server import closed_port_url
 from tests.fake_telegram import (
     ANOTHER_BOT_TOKEN,
@@ -206,10 +206,7 @@ def test_no_response_or_log_reveals_the_saved_values(
 
     responses: list[Response] = send_every_kind_of_request(client, fake_telegram)
 
-    for text in [r.text for r in responses] + [caplog.text]:
-        assert FAKE_BOT_TOKEN not in text
-        assert "rejected-token" not in text
-        assert FAKE_CHAT_ID not in text
+    assert_no_secrets([r.text for r in responses], caplog.text, extra=("rejected-token",))
 
 
 def test_one_accounts_telegram_is_not_anothers(
