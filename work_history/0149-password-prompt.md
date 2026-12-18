@@ -6,14 +6,14 @@
 | 브랜치 | issue/149-password-prompt |
 | 이슈 카테고리 | REFACTOR |
 | 시작 시간 | 2026-12-18 10:35 |
-| 완료 시간 | |
+| 완료 시간 | 2026-12-18 12:12 |
 | PR | https://github.com/timonPark/krx-trade-scenario/pull/151 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
-| 2026-12-18 10:41 | after 3. PR 확인 대기 | |
+| 2026-12-18 10:41 | after 3. PR 확인 대기 | 2026-12-18 12:12 |
 
 ## 이력
 
@@ -30,3 +30,15 @@ usePasswordPrompt(passwordPromptForm.ts)와 <PasswordPrompt>(PasswordPrompt.tsx)
 ### 2026-12-18 10:41 after 1~2. 테스트·검사 통과 · 커밋 · 푸시 · PR
 
 npm test 99 passed, lint, build, check:api 통과. 백엔드는 바뀌지 않아 돌리지 않았다.
+
+### 2026-12-18 12:12 after 4. 머지
+
+사용자가 머지를 지시했다. #148·#149 를 함께 머지한 main 에서 화면 test 99·lint·build·check:api 통과.
+
+### 2026-12-18 12:12 after 5. 회고
+
+없음. (테스트 DB 를 동시에 쓴 일은 #147 회고에 적었다.)
+
+### 2026-12-18 12:12 after 6. 최종 기록
+
+결과: 머지했다.

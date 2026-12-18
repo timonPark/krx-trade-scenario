@@ -6,14 +6,14 @@
 | 브랜치 | issue/148-refusal-reasons |
 | 이슈 카테고리 | REFACTOR |
 | 시작 시간 | 2026-12-18 10:35 |
-| 완료 시간 | |
+| 완료 시간 | 2026-12-18 12:12 |
 | PR | https://github.com/timonPark/krx-trade-scenario/pull/153 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
-| 2026-12-18 11:22 | after 3. PR 확인 대기 | |
+| 2026-12-18 11:22 | after 3. PR 확인 대기 | 2026-12-18 12:12 |
 
 ## 이력
 
@@ -31,3 +31,15 @@ ServiceRefused(service, reason) 하나. TossRefused·TelegramRefused·DartRefuse
 
 조정자가 다시 돌림: pytest 666 passed (전 663, 새 테스트 3: 텔레그램 unreachable 502, 네이버 거절 422, OpenAPI 의 이유 값 목록), ruff·format·함수 길이, 화면 test 99·lint·build·check:api 통과. 옛 문구 표 여섯 파일의 모든 항목을 새 표·덮어쓰기와 스크립트로 견줘 다른 문구 0건.
 PR https://github.com/timonPark/krx-trade-scenario/pull/153
+
+### 2026-12-18 12:12 after 4. 머지
+
+사용자가 머지를 지시했다. #148·#149 를 함께 머지한 main 에서 화면 test 99·lint·build·check:api 통과.
+
+### 2026-12-18 12:12 after 5. 회고
+
+없음. (테스트 DB 를 동시에 쓴 일은 #147 회고에 적었다.)
+
+### 2026-12-18 12:12 after 6. 최종 기록
+
+결과: 머지했다.
