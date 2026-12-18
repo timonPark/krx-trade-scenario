@@ -6,14 +6,14 @@
 | 브랜치 | issue/147-test-setup |
 | 이슈 카테고리 | REFACTOR |
 | 시작 시간 | 2026-12-18 10:35 |
-| 완료 시간 | |
+| 완료 시간 | 2026-12-18 12:10 |
 | PR | https://github.com/timonPark/krx-trade-scenario/pull/152 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
-| 2026-12-18 11:22 | after 3. PR 확인 대기 | |
+| 2026-12-18 11:22 | after 3. PR 확인 대기 | 2026-12-18 12:10 |
 
 ## 이력
 
@@ -31,3 +31,17 @@ conftest: MINA_* 상수, toss_connected(login_id, password, client_id, secret, a
 
 pytest 663 passed (앞뒤 같음), ruff·format·함수 길이 통과. 소스는 바뀌지 않아 화면 검사는 돌리지 않았다.
 PR https://github.com/timonPark/krx-trade-scenario/pull/152
+
+### 2026-12-18 12:10 after 4. 머지
+
+사용자가 머지를 지시했다.
+
+### 2026-12-18 12:10 after 5. 회고
+
+1. 도구: 백엔드 테스트는 테스트 DB 하나(krx_trade_scenario_test)를 쓰므로, 두 작업 폴더에서 동시에 돌리면 TRUNCATE 가 잠금에 걸려 멈춘다
+   - 겪은 일: #147·#148 을 서브에이전트 둘이 같이 돌리다 26분 멈췄다. 하나씩 돌리니 됐다
+   - 고칠 곳: backend/tests/conftest.py 의 TEST_DATABASE 를 작업 폴더(또는 환경 변수)마다 다르게 하거나, CLAUDE.md "실행과 검사"에 "백엔드 테스트는 한 번에 하나"를 적는다
+
+### 2026-12-18 12:10 after 6. 최종 기록
+
+결과: 테스트의 두 번째 계정 준비, 로그인 도우미, 비밀 검사가 conftest 한 곳에 있다. PR #152 머지.
