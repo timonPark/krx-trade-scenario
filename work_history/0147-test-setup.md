@@ -7,7 +7,7 @@
 | 이슈 카테고리 | REFACTOR |
 | 시작 시간 | 2026-12-18 10:35 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/152 |
 
 ## 중단
 
@@ -30,3 +30,4 @@ conftest: MINA_* 상수, toss_connected(login_id, password, client_id, secret, a
 ### 2026-12-18 11:22 after 1~2. 테스트·검사 통과 · 커밋 · 푸시 · PR
 
 pytest 663 passed (앞뒤 같음), ruff·format·함수 길이 통과. 소스는 바뀌지 않아 화면 검사는 돌리지 않았다.
+PR https://github.com/timonPark/krx-trade-scenario/pull/152
