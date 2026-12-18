@@ -134,7 +134,9 @@ def test_고를_설정이_없으면_뒤_구간을_돌지_않고_불통과다() -
 
     result: Validation = validate(few, PERIODS)
     assert result.chosen is None and len(runs) == 12
-    assert "과거 자료 검증: 불통과 (고를 설정 없음)" in render_report(result, PERIODS, Screening())
+    assert '<span class="pill bad">불통과 (고를 설정 없음)</span>' in render_report(
+        result, PERIODS, Screening()
+    )
 
 
 def test_요약_지표() -> None:
@@ -186,7 +188,7 @@ REPORT_WORDS: tuple[str, ...] = (
 def test_보고서에_판정과_지표와_재지_못하는_것이_있다() -> None:
     result: Validation = validate(lambda batch: [[trade(10)] * 300 for _ in batch], PERIODS)
     page: str = render_report(result, PERIODS, Screening())
-    assert "과거 자료 검증: 통과" in page
+    assert '<span class="pill ok">통과</span>' in page
     assert [w for w in REPORT_WORDS if w not in page] == []
 
 
@@ -214,11 +216,14 @@ def test_사도_되는_종목_판정을_기준마다_세고_가장_흔한_확인
         ]
     )
     total: Screening = merged(a, b)
-    assert (total.days, total.eligible) == (4, 1)
-    assert total.outcomes[("cash_conversion", "unknown")] == 3
+    assert (total.days, total.eligible, total.outcomes[("cash_conversion", "unknown")]) == (4, 1, 3)
     page: str = render_report(validate(lambda batch: [[] for _ in batch], PERIODS), PERIODS, total)
-    assert "판정 4건 가운데 다섯 기준을 모두 통과한 것 1건 (25%)" in page
-    assert "<td>이익의 현금 전환</td><td>1 (25%)</td><td>0 (0%)</td><td>3 (75%)</td>" in page
+    assert "판정 4건 가운데 다섯 기준을 모두 통과한 것 <b>1건 (25%)</b>" in page
+    cash_row: str = (
+        '<td>이익의 현금 전환</td><td class="num">1 (25%)</td><td class="num">0 (0%)</td>'
+        '<td class="num">3 (75%)</td>'
+    )
+    assert cash_row in page
     assert "<td>재무 매출채권: 보고서에 없음 (2건)</td>" in page
 
 

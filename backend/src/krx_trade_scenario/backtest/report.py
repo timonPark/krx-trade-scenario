@@ -290,30 +290,61 @@ def summary_rows(summary: ResultSummary) -> list[tuple[str, str]]:
     ]
 
 
-def render_table(rows: list[tuple[str, ...]], head: tuple[str, ...]) -> str:
-    cells: str = "".join(f"<th>{html.escape(h)}</th>" for h in head)
+END_REASONS: dict[str, str] = {"sold_out": "다 팔림", "data_end": "자료 끝"}
+
+
+def render_table(
+    rows: list[tuple[str, ...]], head: tuple[str, ...], numeric: frozenset[int] = frozenset()
+) -> str:
+    """numeric 에 든 차례의 칸은 숫자라 오른쪽에 맞춘다."""
+
+    def cell(tag: str, index: int, text: str) -> str:
+        kind: str = ' class="num"' if index in numeric else ""
+        return f"<{tag}{kind}>{html.escape(text)}</{tag}>"
+
+    top: str = "".join(cell("th", i, h) for i, h in enumerate(head))
     body: str = "".join(
-        "<tr>" + "".join(f"<td>{html.escape(c)}</td>" for c in row) + "</tr>" for row in rows
+        "<tr>" + "".join(cell("td", i, c) for i, c in enumerate(row)) + "</tr>" for row in rows
     )
-    return f"<table><tr>{cells}</tr>{body}</table>"
+    return f"<table><tr>{top}</tr>{body}</table>"
+
+
+def card(title: str, body: str) -> str:
+    return f'<section class="card"><h2>{html.escape(title)}</h2>{body}</section>'
+
+
+def stat(key: str, value: str, note: str = "") -> str:
+    small: str = f'<div class="n">{html.escape(note)}</div>' if note else ""
+    return (
+        f'<div class="stat"><div class="k">{html.escape(key)}</div>'
+        f'<div class="v">{html.escape(value)}</div>{small}</div>'
+    )
+
+
+def worst_table(summary: ResultSummary) -> str:
+    if not summary.worst:
+        return '<p class="muted">잃은 거래가 없다.</p>'
+    rows: list[tuple[str, ...]] = [
+        (t.code, t.started.isoformat(), t.ended.isoformat(), format_won(t.profit))
+        + (END_REASONS.get(t.end_reason, t.end_reason),)
+        for t in summary.worst
+    ]
+    return render_table(rows, ("종목", "시작", "끝", "손익", "끝난 이유"), frozenset({3}))
 
 
 def summary_section(title: str, trades: list[Trade]) -> str:
     summary: ResultSummary = summarize(trades)
-    worst: list[tuple[str, ...]] = [
-        (t.code, t.started.isoformat(), t.ended.isoformat(), format_won(t.profit), t.end_reason)
-        for t in summary.worst
-    ]
+    stats: str = "".join(stat(k, v) for k, v in summary_rows(summary))
     years: list[tuple[str, ...]] = [
         (str(y), f"{n:,}건", format_won(total)) for y, (n, total) in summary.by_year.items()
     ]
-    return (
-        f"<h2>{html.escape(title)}</h2>"
-        + render_table(summary_rows(summary), ("항목", "값"))
+    return card(
+        title,
+        f'<div class="grid3">{stats}</div>'
         + "<h3>가장 크게 잃은 거래</h3>"
-        + render_table(worst, ("종목", "시작", "끝", "손익", "끝난 이유"))
+        + worst_table(summary)
         + "<h3>해마다의 손익 (시작한 해)</h3>"
-        + render_table(years, ("해", "거래", "손익 합"))
+        + render_table(years, ("해", "거래", "손익 합"), frozenset({1, 2})),
     )
 
 
@@ -323,7 +354,8 @@ def ranking_section(trades: list[Trade]) -> str:
         ("위 절반", f"{len(top):,}건", format_won(mean_profit(top))),
         ("아래 절반", f"{len(bottom):,}건", format_won(mean_profit(bottom))),
     ]
-    return "<h2>추천 순위 (기본 안 5.1)</h2>" + render_table(rows, ("순위", "거래", "평균 손익"))
+    table: str = render_table(rows, ("순위", "거래", "평균 손익"), frozenset({1, 2}))
+    return card("추천 순위 (기본 안 5.1)", table)
 
 
 def percent(count: int, total: int) -> str:
@@ -348,26 +380,20 @@ def screening_section(screening: Screening) -> str:
     rows: list[tuple[str, ...]] = [
         screening_row(screening, n, label) for n, label in CRITERIA.items()
     ]
-    share: str = percent(screening.eligible, screening.days)
-    head: str = (
-        "<h2>사도 되는 종목 판정 (앞 구간)</h2>"
+    lead: str = (
         f"<p>종목마다 날마다 한 판정 {screening.days:,}건 가운데 다섯 기준을 모두 통과한 것 "
-        f"{screening.eligible:,}건 ({share}). 하나라도 통과가 아니면 그날은 전략을 쓰지 않는다.</p>"
+        f"<b>{screening.eligible:,}건 ({percent(screening.eligible, screening.days)})</b>. "
+        "하나라도 통과가 아니면 그날은 전략을 쓰지 않는다.</p>"
     )
-    head_row: tuple[str, ...] = (
-        "기준",
-        "통과",
-        "불통과",
-        "확인 못 함",
-        "확인 못 한 가장 흔한 이유",
-    )
-    return head + render_table(rows, head_row)
+    head: tuple[str, ...] = ("기준", "통과", "불통과", "확인 못 함", "확인 못 한 가장 흔한 이유")
+    table: str = render_table(rows, head, frozenset({1, 2, 3}))
+    return card("사도 되는 종목 판정 (앞 구간)", lead + table)
 
 
 def front_section(result: Validation) -> str:
-    head: str = f"<h2>앞 구간: 시도한 설정 {result.settings_tried}개</h2>"
+    title: str = f"앞 구간: 시도한 설정 {result.settings_tried}개"
     if not any(result.front.values()):
-        return head + f"<p>{result.settings_tried}개 설정 모두 거래 0건이다.</p>"
+        return card(title, f"<p>{result.settings_tried}개 설정 모두 거래 0건이다.</p>")
     rows: list[tuple[str, ...]] = [
         (
             f"{name} (고름)" if name == result.chosen else name,
@@ -376,7 +402,7 @@ def front_section(result: Validation) -> str:
         )
         for name, trades in result.front.items()
     ]
-    return head + render_table(rows, ("설정", "거래", "평균 손익"))
+    return card(title, render_table(rows, ("설정", "거래", "평균 손익"), frozenset({1, 2})))
 
 
 def trade_row(label: str, trades: list[Trade]) -> tuple[str, ...]:
@@ -394,28 +420,60 @@ def adds_section(result: Validation, chosen: BasisSettings) -> str:
         trade_row(f"{side} (참고)", result.back_flipped),
     ]
     head: tuple[str, ...] = ("설정", "거래", "평균 손익")
-    return (
-        f"<h2>증액 있음·없음: {adds_verdict(chosen)} (앞 구간에서 정함)</h2>"
-        + render_table(front_rows, head)
+    return card(
+        f"증액 있음·없음: {adds_verdict(chosen)} (앞 구간에서 정함)",
+        render_table(front_rows, head, frozenset({1, 2}))
         + "<h3>뒤 구간 (참고, 판정에 쓰지 않음)</h3>"
-        + render_table(back_rows, head)
+        + render_table(back_rows, head, frozenset({1, 2})),
     )
 
 
-def criteria_line(periods: Periods) -> str:
-    front: str = f"앞 {periods.first_day} ~ {periods.split_day}"
-    back: str = f"뒤 {periods.split_day} ~ {periods.last_day}"
-    rule: str = f"뒤 구간 거래 {PASS_MIN_TRADES}건 이상, 비용을 뺀 평균 손익 0 초과"
-    return f"판정 기준: {rule}. 기간: {front} / {back}"
+def verdict_reason(result: Validation, screening: Screening) -> str:
+    """판정 옆에 붙이는 한 문장: 왜 이 판정인지."""
+    if result.chosen:
+        won: str = format_won(mean_profit(result.back))
+        return f"뒤 구간 거래 {len(result.back):,}건, 비용을 뺀 평균 손익 {won}."
+    reason: str = (
+        f"앞 구간에서 거래가 {MIN_FRONT_TRADES}건 이상인 설정이 없어 판정할 설정을 고르지 못했다."
+    )
+    if screening.days and not screening.eligible:
+        reason += " 사도 되는 종목인 날이 하루도 없었다 (아래 판정 표)."
+    return reason
+
+
+def header(result: Validation, screening: Screening) -> str:
+    judged: str = verdict_text(result)
+    tone: str = "ok" if judged == "통과" else "bad"
+    return (
+        f'<h1>과거 자료 검증 <span class="pill {tone}">{html.escape(judged)}</span></h1>'
+        f'<p class="lead">{html.escape(verdict_reason(result, screening))}</p>'
+    )
+
+
+def period_stat(key: str, start: date, end: date) -> str:
+    years: str = f"약 {(end - start).days / 365:.1f}년"
+    return stat(key, f"{start} ~ {end}", years).replace('class="v"', 'class="v sm"', 1)
+
+
+def overview(result: Validation, periods: Periods) -> str:
+    """요약: 고른 설정, 판정 기준, 앞·뒤 구간."""
+    rule: str = f"거래 {PASS_MIN_TRADES}건 이상, 평균 손익 > 0"
+    stats: str = (
+        stat(
+            "고른 설정", result.chosen or "없음", f"앞 구간 거래 {MIN_FRONT_TRADES}건 이상 중 최고"
+        )
+        + stat("판정 기준 (뒤 구간)", rule, "비용(수수료·세금)을 뺀 손익")
+        + period_stat("앞 구간 · 설정 고르기", periods.first_day, periods.split_day)
+        + period_stat("뒤 구간 · 검증", periods.split_day, periods.last_day)
+    )
+    return f'<div class="grid4">{stats}</div>'
 
 
 def render_report(result: Validation, periods: Periods, screening: Screening) -> str:
-    """보고서 HTML. 사용자가 브라우저로 연다."""
-    judged: str = verdict_text(result)
+    """보고서 HTML. 사용자가 브라우저로 연다. 판정과 그 이유를 먼저, 근거 표를 뒤에 둔다."""
     parts: list[str] = [
-        f"<h1>과거 자료 검증: {html.escape(judged)}</h1>",
-        f"<p>{html.escape(criteria_line(periods))}</p>",
-        f"<p>고른 설정: {html.escape(result.chosen or '없음')}</p>",
+        header(result, screening),
+        overview(result, periods),
         screening_section(screening),
         front_section(result),
     ]
@@ -424,14 +482,46 @@ def render_report(result: Validation, periods: Periods, screening: Screening) ->
         parts += [summary_section("뒤 구간 (판정)", result.back), adds_section(result, chosen)]
         parts.append(ranking_section(result.back))
     unmeasured: str = "".join(f"<li>{html.escape(u)}</li>" for u in UNMEASURED)
-    parts.append(f"<h2>검증이 재지 못하는 것</h2><ul>{unmeasured}</ul>")
-    return PAGE.format(body="".join(parts))
+    parts.append(card("검증이 재지 못하는 것", f'<ul class="muted">{unmeasured}</ul>'))
+    return PAGE.replace("{body}", "".join(parts))
 
 
+# 앱 화면(frontend/src/index.css)과 같은 색과 모양.
 PAGE: str = """<!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><title>과거 자료 검증</title>
-<style>body{{font-family:sans-serif;max-width:960px;margin:2rem auto;padding:0 1rem}}
-table{{border-collapse:collapse;margin:.5rem 0}}
-td,th{{border:1px solid #ccc;padding:.25rem .5rem}}</style>
-</head><body>{body}</body></html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>과거 자료 검증</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--ink:#1c2230;--muted:#6b7385;--line:#e3e6ec;--ok:#1f8a5b;
+--ok-tint:#e6f5ee;--bad:#b42323;--bad-tint:#fdecec}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',
+system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:32px 24px}
+h1{font-size:22px;font-weight:800;display:flex;align-items:center;gap:10px}
+.lead{margin-top:6px;color:var(--muted)}
+.pill{display:inline-flex;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:700}
+.pill.ok{background:var(--ok-tint);color:var(--ok)}.pill.bad{background:var(--bad-tint);color:var(--bad)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;
+margin-top:16px}
+h2{font-size:15px;font-weight:700;margin-bottom:12px}
+h3{font-size:13px;font-weight:700;margin:18px 0 6px}
+.card p{margin-bottom:10px}.card p:last-child{margin-bottom:0}
+.grid4,.grid3{display:grid;gap:12px;margin-top:20px}
+.grid4{grid-template-columns:repeat(4,1fr)}.grid3{grid-template-columns:repeat(3,1fr);margin-top:0}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.stat .k{font-size:12px;color:var(--muted);font-weight:700}
+.stat .v{font-size:17px;font-weight:800;font-variant-numeric:tabular-nums;margin-top:2px}
+.stat .v.sm{font-size:15px;padding-top:2px}
+.stat .n{font-size:12px;color:var(--muted);margin-top:2px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{font-size:12px;color:var(--muted);text-align:left;font-weight:700;padding:8px 10px;
+border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}td:first-child{white-space:nowrap}
+.num{text-align:right;white-space:nowrap}
+.muted{color:var(--muted)}ul.muted{padding-left:18px}
+@media (max-width:900px){.grid4,.grid3{grid-template-columns:1fr 1fr}}
+@media (max-width:560px){main{padding:20px 16px}.grid4,.grid3{grid-template-columns:1fr}
+table{display:block;overflow-x:auto}td{white-space:nowrap}}
+</style></head><body><main>{body}</main></body></html>
 """
