@@ -7,7 +7,7 @@
 | 이슈 카테고리 | CHORE |
 | 시작 시간 | 2026-12-18 13:10 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/157 |
 
 ## 중단
 
@@ -31,3 +31,4 @@ tests/conftest.py: database_name_for(repo_root) — .git 이 폴더면 krx_trade
 ### 2026-12-18 12:49 after 1~2. 테스트·검사 통과 · 커밋 · 푸시 · PR
 
 pytest 669 passed (667 + 새 테스트 2), ruff·format·함수 길이 통과. 화면은 바뀌지 않았다.
+PR https://github.com/timonPark/krx-trade-scenario/pull/157
