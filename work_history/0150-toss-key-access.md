@@ -7,7 +7,7 @@
 | 이슈 카테고리 | REFACTOR |
 | 시작 시간 | 2026-12-18 12:05 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/154 |
 
 ## 중단
 
@@ -31,3 +31,4 @@ accounts/toss_access.py: toss_for_session(db, session_token, account), toss_with
 ### 2026-12-18 12:20 after 1~2. 테스트·검사 통과 · 커밋 · 푸시 · PR
 
 관련 7개 파일 130 passed 앞뒤 같음. 전체 pytest 667 passed (666 + 새 테스트 1), ruff·format·함수 길이, check:api 통과. 화면은 바뀌지 않았다.
+PR https://github.com/timonPark/krx-trade-scenario/pull/154
