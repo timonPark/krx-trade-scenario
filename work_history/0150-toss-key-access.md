@@ -6,14 +6,14 @@
 | 브랜치 | issue/150-toss-key-access |
 | 이슈 카테고리 | REFACTOR |
 | 시작 시간 | 2026-12-18 12:05 |
-| 완료 시간 | |
+| 완료 시간 | 2026-12-18 12:36 |
 | PR | https://github.com/timonPark/krx-trade-scenario/pull/154 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
-| 2026-12-18 12:20 | after 3. PR 확인 대기 | |
+| 2026-12-18 12:20 | after 3. PR 확인 대기 | 2026-12-18 12:36 |
 
 ## 이력
 
@@ -32,3 +32,15 @@ accounts/toss_access.py: toss_for_session(db, session_token, account), toss_with
 
 관련 7개 파일 130 passed 앞뒤 같음. 전체 pytest 667 passed (666 + 새 테스트 1), ruff·format·함수 길이, check:api 통과. 화면은 바뀌지 않았다.
 PR https://github.com/timonPark/krx-trade-scenario/pull/154
+
+### 2026-12-18 12:36 after 4. 머지
+
+사용자가 머지를 지시했다.
+
+### 2026-12-18 12:36 after 5. 회고
+
+없음.
+
+### 2026-12-18 12:36 after 6. 최종 기록
+
+결과: 토스 키를 꺼내는 길이 accounts/toss_access 의 둘이다. PR #154 머지. 에픽 #146 의 하위 이슈가 모두 닫혔다.
