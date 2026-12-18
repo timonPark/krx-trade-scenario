@@ -7,7 +7,7 @@
 | 이슈 카테고리 | DOCS |
 | 시작 시간 | 2026-12-18 15:20 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/175 |
 
 ## 중단
 
@@ -31,3 +31,4 @@ prototype/screens-PROTOTYPE.html: 요청(안내 문구, 작성 불가 시안 두
 ### 2026-12-18 14:05 after 1~2. 테스트·검사 통과 · 커밋 · 푸시 · PR
 
 시안(HTML)만 바뀌어 코드 검사는 돌리지 않았다. 캡처: captures/164-*.png (올리지 않음).
+PR https://github.com/timonPark/krx-trade-scenario/pull/175
