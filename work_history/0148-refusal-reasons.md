@@ -7,7 +7,7 @@
 | 이슈 카테고리 | REFACTOR |
 | 시작 시간 | 2026-12-18 10:35 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/153 |
 
 ## 중단
 
@@ -30,3 +30,4 @@ ServiceRefused(service, reason) 하나. TossRefused·TelegramRefused·DartRefuse
 ### 2026-12-18 11:22 after 1~2. 테스트·검사 통과 · 커밋 · 푸시 · PR
 
 조정자가 다시 돌림: pytest 666 passed (전 663, 새 테스트 3: 텔레그램 unreachable 502, 네이버 거절 422, OpenAPI 의 이유 값 목록), ruff·format·함수 길이, 화면 test 99·lint·build·check:api 통과. 옛 문구 표 여섯 파일의 모든 항목을 새 표·덮어쓰기와 스크립트로 견줘 다른 문구 0건.
+PR https://github.com/timonPark/krx-trade-scenario/pull/153
