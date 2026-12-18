@@ -7,12 +7,13 @@
 | 이슈 카테고리 | REFACTOR |
 | 시작 시간 | 2026-12-18 10:35 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/151 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
+| 2026-12-18 10:41 | after 3. PR 확인 대기 | |
 
 ## 이력
 
