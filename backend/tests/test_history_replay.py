@@ -17,6 +17,7 @@ from krx_trade_scenario.backtest.replay import (
     Trade,
     closed_at_data_end,
     costs_of,
+    eligible_flags,
     entry_distance,
     load_history,
     market_on,
@@ -24,6 +25,7 @@ from krx_trade_scenario.backtest.replay import (
     replay_stock,
     reports_on,
     run_day,
+    screen_stock,
     step,
     trade_of,
 )
@@ -138,12 +140,21 @@ def test_진행_중인_전략이_있으면_새_전략을_쓰지_않는다() -> N
     """사도 되는 종목인 날에도 진행 중인 전략이 있으면 그 전략으로 그날을 돌린다."""
     history: StockHistory = rising_then_flat_history()
     today: int = len(RISING)
-    fresh: Running | None = step(history, today, None, ReplaySettings())
+    flags: list[bool] = eligible_flags(screen_stock(history, None))
+    fresh: Running | None = step(history, today, None, ReplaySettings(), flags)
     assert fresh is not None and fresh.approved_index == today
     going: Running = replace(running_with(), approved_index=today - 3)
-    after: Running | None = step(history, today, going, ReplaySettings())
+    after: Running | None = step(history, today, going, ReplaySettings(), flags)
     assert after is not None and after.strategy == going.strategy
     assert after.approved_index == today - 3
+
+
+def test_넘겨받은_판정이_사면_안_되는_날이면_새_전략을_쓰지_않는다() -> None:
+    """여러 설정이 판정을 한 번만 계산해 나눠 쓴다: 넘긴 판정을 그대로 따른다."""
+    history: StockHistory = rising_then_flat_history()
+    flags: list[bool] = eligible_flags(screen_stock(history, None))
+    assert any(flags) and replay_stock(history, ReplaySettings(), flags)
+    assert replay_stock(history, ReplaySettings(), [False] * len(flags)) == []
 
 
 def test_일봉이_끊기면_마지막_종가로_정리하고_자료_끝을_붙인다() -> None:
@@ -241,11 +252,11 @@ def test_증액이_없는_전략의_계획_손실은_첫_매수만이다() -> No
     assert trade_with(WITH_ADDS).planned_loss == 0.02
 
 
-def test_진입_범위까지의_거리는_전날_종가에_대한_비율이다() -> None:
+def test_진입_범위까지의_거리는_변동_폭에_대한_배수다() -> None:
     strategy: Strategy = running_with().strategy
-    assert entry_distance(strategy, 206_000) == 0.0
-    assert entry_distance(strategy, 210_000) == 2_000 / 210_000
-    assert entry_distance(strategy, 200_000) == 5_000 / 200_000
+    assert entry_distance(strategy, 206_000, 3_000) == 0.0
+    assert entry_distance(strategy, 210_000, 3_000) == 2_000 / 3_000
+    assert entry_distance(strategy, 200_000, 3_000) == 5_000 / 3_000
 
 
 def test_증액분은_1차_목표에서_모두_판다() -> None:
@@ -264,3 +275,25 @@ def test_모으지_못한_공시와_수급은_받지_못한_항목이다(tmp_pat
         Missing("flows", "not_collected"),
     ]
     assert history.reports == [] and len(history.candles) == 1
+
+
+def test_나누는_날부터는_새_전략을_쓰지_않고_앞에서_시작한_것은_끝까지_돈다() -> None:
+    history: StockHistory = rising_then_flat_history()
+    from_today: ReplaySettings = ReplaySettings(first_day=TODAY, last_start_day=TODAY)
+    from_tomorrow: ReplaySettings = replace(from_today, last_start_day=TODAY + timedelta(days=1))
+    assert replay_stock(history, from_today) == []
+    finished: list[Trade] = replay_stock(history, from_tomorrow)
+    assert len(finished) == 1 and finished[0].ended == TODAY + timedelta(days=20)
+
+
+def test_나누는_날까지_사지_못한_전략은_그날_끝낸다() -> None:
+    """나누는 날 하루 전에 승인되고(그날 범위 밖) 나누는 날에 범위 안으로 와도 사지 않는다."""
+    history: StockHistory = rising_then_flat_history()
+    far: TossCandle = TossCandle(TODAY, 170_000, 170_100, 169_900, 170_000, 500_000)
+    shifted: StockHistory = replace(
+        history, candles=[*RISING, far, *history.candles[len(RISING) + 1 :]]
+    )
+    split: ReplaySettings = ReplaySettings(
+        first_day=TODAY, last_start_day=TODAY + timedelta(days=1)
+    )
+    assert replay_stock(shifted, split) == []
