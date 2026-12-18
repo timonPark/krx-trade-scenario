@@ -14,11 +14,7 @@ from krx_trade_scenario.accounts import service
 from krx_trade_scenario.accounts.models import AccountRow, SessionRow
 from krx_trade_scenario.api.app import create_app
 from krx_trade_scenario.api.auth import PUBLIC_API_PATHS, require_account
-from tests.conftest import TEST_PASSWORD, UseSettings
-
-
-def log_in(client: TestClient, login_id: str, password: str = TEST_PASSWORD) -> Response:
-    return client.post("/api/auth/login", json={"login_id": login_id, "password": password})
+from tests.conftest import UseSettings, log_in
 
 
 def session_cookie_header(response: Response) -> str:

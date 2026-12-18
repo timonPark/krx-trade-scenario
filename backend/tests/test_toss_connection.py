@@ -16,10 +16,16 @@ from krx_trade_scenario.accounts.toss_key import (
     WrongPassword,
     unlock_toss_key,
 )
-from tests.conftest import TEST_PASSWORD, WRONG_PASSWORD, find_account, lock_account, save_toss_key
+from tests.conftest import (
+    TEST_PASSWORD,
+    WRONG_PASSWORD,
+    assert_no_secrets,
+    find_account,
+    lock_account,
+    save_toss_key,
+)
 from tests.fake_telegram import FAKE_BOT_TOKEN, FAKE_CHAT_ID
 from tests.fake_toss import (
-    FAKE_ACCESS_TOKEN,
     FAKE_CLIENT_ID,
     FAKE_CLIENT_SECRET,
     FIRST_ACCOUNT_NO,
@@ -235,12 +241,7 @@ def test_no_response_or_log_reveals_the_key_or_account_number(
 
     responses: list[Response] = send_every_kind_of_toss_request(client, fake_toss)
 
-    for text in [r.text for r in responses] + [caplog.text]:
-        assert FAKE_CLIENT_SECRET not in text
-        assert "rejected-secret" not in text
-        assert FAKE_CLIENT_ID not in text
-        assert FAKE_ACCESS_TOKEN not in text
-        assert FIRST_ACCOUNT_NO not in text
+    assert_no_secrets([r.text for r in responses], caplog.text, extra=("rejected-secret",))
 
 
 def test_one_accounts_toss_connection_is_not_anothers(

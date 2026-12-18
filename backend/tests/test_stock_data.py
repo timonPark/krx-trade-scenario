@@ -18,30 +18,21 @@ from krx_trade_scenario.accounts.session_toss import (
 from krx_trade_scenario.accounts.sessions import session_key
 from krx_trade_scenario.accounts.toss_key import UnlockedToss
 from krx_trade_scenario.api.auth import SESSION_COOKIE
-from tests.conftest import TEST_PASSWORD, find_account, new_client
-from tests.fake_toss import (
-    FAKE_ACCESS_TOKEN,
-    FAKE_CLIENT_ID,
-    FAKE_CLIENT_SECRET,
-    TOSS_READ_PATHS,
-    FakeToss,
+from tests.conftest import (
+    MINA_CLIENT_ID,
+    MINA_PASSWORD,
+    MINA_SECRET,
+    TEST_PASSWORD,
+    assert_no_secrets,
+    find_account,
+    log_in_again,
+    save_toss_key,
 )
-
-MINA_PASSWORD: str = "미나-비밀번호-5678"
-MINA_CLIENT_ID: str = "tsck_live_mina-client-id-for-tests"
-MINA_SECRET: str = "mina-client-secret-0123"
+from tests.fake_toss import FAKE_CLIENT_ID, TOSS_READ_PATHS, FakeToss
 
 
 def read_stock(client: TestClient, stock_code: str = "068270") -> Response:
     return client.get(f"/api/stocks/{stock_code}/price")
-
-
-def log_in(login_id: str = "jiho", password: str = TEST_PASSWORD) -> TestClient:
-    """이미 있는 계정으로 새로 로그인한 요청 도구."""
-    client: TestClient = new_client()
-    body: dict[str, str] = {"login_id": login_id, "password": password}
-    assert client.post("/api/auth/login", json=body).status_code == 200
-    return client
 
 
 def session_id_of(client: TestClient) -> str:
@@ -53,7 +44,7 @@ def test_price_comes_without_password_after_logging_in(
 ) -> None:
     toss_connected()
 
-    response: Response = read_stock(log_in())
+    response: Response = read_stock(log_in_again())
 
     assert response.status_code == 200
     assert response.json()["price"] == {"price": 100000, "at": "2026-12-11T10:15:00+09:00"}
@@ -70,7 +61,7 @@ def test_logging_out_forgets_the_session_key(
     toss_connected: Callable[..., TestClient], fake_toss: FakeToss
 ) -> None:
     toss_connected()
-    client: TestClient = log_in()
+    client: TestClient = log_in_again()
     session_id: str = session_id_of(client)
     assert has_session_toss(session_id)
 
@@ -85,7 +76,7 @@ def test_expired_session_is_refused_and_its_key_forgotten(
 ) -> None:
     toss_connected()
     with time_machine.travel("2026-12-11 09:00 +0900", tick=False) as traveller:
-        client: TestClient = log_in()
+        client: TestClient = log_in_again()
         session_id: str = session_id_of(client)
         traveller.shift(60 * 60 * 12 + 1)
 
@@ -118,20 +109,10 @@ def test_account_without_toss_key_is_told_to_add_one(
 
 
 def test_each_account_reads_with_its_own_key(
-    toss_connected: Callable[..., TestClient],
-    logged_in: Callable[..., TestClient],
-    fake_toss: FakeToss,
+    toss_connected: Callable[..., TestClient], fake_toss: FakeToss
 ) -> None:
-    fake_toss.valid_keys.add((MINA_CLIENT_ID, MINA_SECRET))
     jiho: TestClient = toss_connected()
-    mina: TestClient = logged_in("mina", password=MINA_PASSWORD)
-    body: dict[str, str] = {
-        "client_id": MINA_CLIENT_ID,
-        "client_secret": MINA_SECRET,
-        "password": MINA_PASSWORD,
-        "account_ref": "1",
-    }
-    assert mina.put("/api/connection/toss", json=body).status_code == 200
+    mina: TestClient = toss_connected("mina", MINA_PASSWORD, MINA_CLIENT_ID, MINA_SECRET)
 
     read_stock(mina)
     read_stock(jiho)
@@ -228,9 +209,7 @@ def test_secrets_stay_out_of_answers_and_logs_and_only_read_paths_are_called(
     fake_toss.price_failure = (500, "internal-error")
     answers.append(read_stock(client).text)
 
-    for secret in (FAKE_CLIENT_ID, FAKE_CLIENT_SECRET, FAKE_ACCESS_TOKEN):
-        assert all(secret not in answer for answer in answers)
-        assert secret not in caplog.text
+    assert_no_secrets(answers, caplog.text)
     assert set(fake_toss.paths) <= TOSS_READ_PATHS
 
 
@@ -239,14 +218,9 @@ def test_replacing_the_key_changes_it_for_every_session_of_the_account(
 ) -> None:
     fake_toss.valid_keys.add((MINA_CLIENT_ID, MINA_SECRET))
     first: TestClient = toss_connected()
-    second: TestClient = log_in()
-    body: dict[str, str] = {
-        "client_id": MINA_CLIENT_ID,
-        "client_secret": MINA_SECRET,
-        "password": TEST_PASSWORD,
-        "account_ref": "1",
-    }
-    assert first.put("/api/connection/toss", json=body).status_code == 200
+    second: TestClient = log_in_again()
+    saved: Response = save_toss_key(first, secret=MINA_SECRET, client_id=MINA_CLIENT_ID)
+    assert saved.status_code == 200
 
     read_stock(second)
 
@@ -258,7 +232,7 @@ def test_expired_session_cookie_that_still_arrives_is_refused_and_forgotten(
 ) -> None:
     toss_connected()
     with time_machine.travel("2026-12-11 09:00 +0900", tick=False) as traveller:
-        client: TestClient = log_in()
+        client: TestClient = log_in_again()
         token: str = str(client.cookies.get(SESSION_COOKIE))
         traveller.shift(60 * 60 * 12 + 1)
         client.cookies.set(SESSION_COOKIE, token)
@@ -299,7 +273,7 @@ def test_logging_out_one_session_keeps_the_other(
     toss_connected: Callable[..., TestClient], fake_toss: FakeToss
 ) -> None:
     first: TestClient = toss_connected()
-    second: TestClient = log_in()
+    second: TestClient = log_in_again()
 
     first.post("/api/auth/logout")
 
@@ -312,13 +286,10 @@ def test_replacing_one_accounts_key_leaves_other_accounts_alone(
     fake_toss.valid_keys.add((MINA_CLIENT_ID, MINA_SECRET))
     jiho: TestClient = toss_connected()
     mina: TestClient = toss_connected("mina", password=MINA_PASSWORD)
-    body: dict[str, str] = {
-        "client_id": MINA_CLIENT_ID,
-        "client_secret": MINA_SECRET,
-        "password": MINA_PASSWORD,
-        "account_ref": "1",
-    }
-    assert mina.put("/api/connection/toss", json=body).status_code == 200
+    saved: Response = save_toss_key(
+        mina, password=MINA_PASSWORD, secret=MINA_SECRET, client_id=MINA_CLIENT_ID
+    )
+    assert saved.status_code == 200
 
     read_stock(jiho)
 

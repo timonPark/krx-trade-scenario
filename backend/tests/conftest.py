@@ -23,14 +23,52 @@ from krx_trade_scenario.outbound import forget_gaps
 from tests.fake_dart import FAKE_DART_KEY, FakeDart
 from tests.fake_naver import FakeNaver
 from tests.fake_server import FakeServer, closed_port_url, start_fake_server
-from tests.fake_telegram import FakeTelegram
-from tests.fake_toss import FAKE_CLIENT_ID, FAKE_CLIENT_SECRET, PUBLIC_IP_PATH, FakeToss
+from tests.fake_telegram import (
+    ANOTHER_BOT_TOKEN,
+    ANOTHER_CHAT_ID,
+    FAKE_BOT_TOKEN,
+    FAKE_CHAT_ID,
+    FakeTelegram,
+)
+from tests.fake_toss import (
+    FAKE_ACCESS_TOKEN,
+    FAKE_CLIENT_ID,
+    FAKE_CLIENT_SECRET,
+    FIRST_ACCOUNT_NO,
+    PUBLIC_IP_PATH,
+    SECOND_ACCOUNT_NO,
+    FakeToss,
+)
 
 TEST_DATABASE: str = "krx_trade_scenario_test"
 TEST_SESSION_SECRET: str = "test-only-session-secret-0123456789abcdef"
 TEST_PASSWORD: str = "테스트-비밀번호-1234"
 TEST_TELEGRAM_KEY: str = "test-only-telegram-key-0123456789abcdef"
 WRONG_PASSWORD: str = "틀린-비밀번호-0000"
+# 다른 계정으로 접근하는 테스트의 두 번째 계정과 그 계정의 토스 키.
+MINA_PASSWORD: str = "미나-비밀번호-5678"
+MINA_CLIENT_ID: str = "tsck_live_mina-client-id-for-tests"
+MINA_SECRET: str = "mina-client-secret-0123"
+# 응답과 로그 어디에도 나오면 안 되는 값: 가짜 서버들의 키·토큰, 가리지 않은 계좌번호, 비밀번호.
+SECRETS: tuple[str, ...] = (
+    FAKE_CLIENT_ID,
+    FAKE_CLIENT_SECRET,
+    FAKE_ACCESS_TOKEN,
+    FIRST_ACCOUNT_NO,
+    SECOND_ACCOUNT_NO,
+    MINA_CLIENT_ID,
+    MINA_SECRET,
+    FAKE_BOT_TOKEN,
+    FAKE_CHAT_ID,
+    ANOTHER_BOT_TOKEN,
+    ANOTHER_CHAT_ID,
+    FAKE_DART_KEY,
+    TEST_PASSWORD,
+    WRONG_PASSWORD,
+    MINA_PASSWORD,
+    TEST_SESSION_SECRET,
+    TEST_TELEGRAM_KEY,
+)
 
 
 class UseSettings(Protocol):
@@ -151,22 +189,36 @@ def client(db: Session) -> TestClient:
     return new_client()
 
 
+def log_in(client: TestClient, login_id: str = "jiho", password: str = TEST_PASSWORD) -> Response:
+    """그 요청 도구로 로그인을 보낸다. 결과는 확인하지 않는다."""
+    return client.post("/api/auth/login", json={"login_id": login_id, "password": password})
+
+
+def log_in_again(login_id: str = "jiho", password: str = TEST_PASSWORD) -> TestClient:
+    """이미 있는 계정으로 새로 로그인한 요청 도구. 쿠키가 따로인 새 도구다."""
+    client: TestClient = new_client()
+    assert log_in(client, login_id, password).status_code == 200
+    return client
+
+
+def assert_no_secrets(texts: list[str], log_text: str, extra: tuple[str, ...] = ()) -> None:
+    """응답들과 로그 어디에도 SECRETS 와 그 테스트가 덧붙인 값이 없다."""
+    for shown in [*texts, log_text]:
+        for secret in SECRETS + extra:
+            assert secret not in shown
+
+
 @pytest.fixture
 def logged_in(db: Session, make_account: Callable[..., AccountRow]) -> Callable[..., TestClient]:
     """계정을 만들고 로그인한 요청 도구를 돌려준다. 부를 때마다 쿠키가 따로인 새 도구다."""
 
-    def log_in(
+    def create_and_log_in(
         login_id: str = "jiho", role: str = "user", password: str = TEST_PASSWORD
     ) -> TestClient:
         make_account(login_id, role=role, password=password)
-        client: TestClient = new_client()
-        response: Response = client.post(
-            "/api/auth/login", json={"login_id": login_id, "password": password}
-        )
-        assert response.status_code == 200
-        return client
+        return log_in_again(login_id, password)
 
-    return log_in
+    return create_and_log_in
 
 
 @pytest.fixture
@@ -258,10 +310,11 @@ def save_toss_key(
     account_ref: str = "1",
     password: str = TEST_PASSWORD,
     secret: str = FAKE_CLIENT_SECRET,
+    client_id: str = FAKE_CLIENT_ID,
 ) -> Response:
-    """가짜 토스의 키로 토스 키를 저장하는 요청."""
+    """토스 키를 저장하는 요청. 키를 주지 않으면 가짜 토스의 키."""
     body: dict[str, str] = {
-        "client_id": FAKE_CLIENT_ID,
+        "client_id": client_id,
         "client_secret": secret,
         "password": password,
         "account_ref": account_ref,
@@ -273,11 +326,22 @@ def save_toss_key(
 def toss_connected(
     logged_in: Callable[..., TestClient], fake_toss: FakeToss
 ) -> Callable[..., TestClient]:
-    """계정을 만들고 로그인해 토스 키까지 저장한 요청 도구를 돌려준다."""
+    """계정을 만들고 로그인해 토스 키까지 저장한 요청 도구를 돌려준다.
 
-    def connect(login_id: str = "jiho", password: str = TEST_PASSWORD) -> TestClient:
+    키를 주면 가짜 토스가 그 키를 받아 주게 등록한 뒤 저장한다.
+    """
+
+    def connect(
+        login_id: str = "jiho",
+        password: str = TEST_PASSWORD,
+        client_id: str = FAKE_CLIENT_ID,
+        secret: str = FAKE_CLIENT_SECRET,
+        account_ref: str = "1",
+    ) -> TestClient:
+        fake_toss.valid_keys.add((client_id, secret))
         client: TestClient = logged_in(login_id, password=password)
-        assert save_toss_key(client, password=password).status_code == 200
+        saved: Response = save_toss_key(client, account_ref, password, secret, client_id)
+        assert saved.status_code == 200
         return client
 
     return connect

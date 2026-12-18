@@ -9,20 +9,23 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from krx_trade_scenario.accounts.models import AccountRow
-from tests.conftest import TEST_PASSWORD, WRONG_PASSWORD, lock_account, new_client, save_toss_key
+from tests.conftest import (
+    MINA_PASSWORD,
+    MINA_SECRET,
+    TEST_PASSWORD,
+    WRONG_PASSWORD,
+    assert_no_secrets,
+    lock_account,
+    new_client,
+)
 from tests.fake_toss import (
-    FAKE_ACCESS_TOKEN,
     FAKE_CLIENT_ID,
-    FAKE_CLIENT_SECRET,
     FAKE_PUBLIC_IP,
-    FIRST_ACCOUNT_NO,
     PUBLIC_IP_PATH,
     TOSS_READ_PATHS,
     FakeToss,
 )
 
-MINA_PASSWORD: str = "미나-비밀번호-5678"
-MINA_SECRET: str = "mina-client-secret-0123"
 NOT_CHECKED: dict[str, object] = {"address": None, "allowed": None, "checked_at": None}
 # IP 확인이 부르는 경로. 토스의 조회와 공인 IP 서비스뿐이다 (주문 API 는 부르지 않는다).
 READ_ONLY_PATHS: frozenset[str] = TOSS_READ_PATHS | {PUBLIC_IP_PATH}
@@ -150,14 +153,10 @@ def test_failed_check_keeps_the_last_result_and_the_toss_connection(
 
 
 def test_each_account_checks_with_its_own_key_and_keeps_its_own_result(
-    logged_in: Callable[..., TestClient],
-    toss_connected: Callable[..., TestClient],
-    fake_toss: FakeToss,
+    toss_connected: Callable[..., TestClient], fake_toss: FakeToss
 ) -> None:
-    fake_toss.valid_keys.add((FAKE_CLIENT_ID, MINA_SECRET))
     jiho: TestClient = toss_connected("jiho")
-    mina: TestClient = logged_in("mina", password=MINA_PASSWORD)
-    assert save_toss_key(mina, secret=MINA_SECRET, password=MINA_PASSWORD).status_code == 200
+    mina: TestClient = toss_connected("mina", password=MINA_PASSWORD, secret=MINA_SECRET)
     fake_toss.valid_keys.discard((FAKE_CLIENT_ID, MINA_SECRET))
 
     assert check_ip(jiho).json()["allowed"] is True
@@ -209,10 +208,7 @@ def test_no_response_or_log_reveals_the_key_or_password(
 
     responses: list[Response] = send_every_kind_of_ip_check(client, fake_toss)
 
-    secrets: list[str] = [FAKE_CLIENT_SECRET, FAKE_CLIENT_ID, FAKE_ACCESS_TOKEN, FIRST_ACCOUNT_NO]
-    for text in [r.text for r in responses] + [caplog.text]:
-        for secret in secrets + [TEST_PASSWORD, WRONG_PASSWORD]:
-            assert secret not in text
+    assert_no_secrets([r.text for r in responses], caplog.text)
 
 
 def test_request_without_a_password_is_refused_without_calling_toss(

@@ -12,35 +12,23 @@ from sqlalchemy.orm import Session
 from krx_trade_scenario.accounts.session_toss import forget_all_session_toss
 from krx_trade_scenario.broker.toss import forget_toss_tokens
 from tests.conftest import (
+    MINA_CLIENT_ID,
+    MINA_PASSWORD,
+    MINA_SECRET,
     TEST_PASSWORD,
     WRONG_PASSWORD,
+    assert_no_secrets,
     find_account,
     lock_account,
     save_toss_key,
 )
 from tests.fake_toss import (
-    FAKE_ACCESS_TOKEN,
     FAKE_CLIENT_ID,
-    FAKE_CLIENT_SECRET,
     FIRST_ACCOUNT_NO,
     SECOND_ACCOUNT_NO,
     TOSS_READ_PATHS,
     FakeToss,
     toss_account,
-)
-
-MINA_PASSWORD: str = "미나-비밀번호-5678"
-MINA_CLIENT_ID: str = "tsck_live_mina-client-id-for-tests"
-MINA_SECRET: str = "mina-client-secret-0123"
-# 응답과 로그 어디에도 나오면 안 되는 값: 토스 키, 토큰, 비밀번호, 가리지 않은 계좌번호.
-SECRETS: tuple[str, ...] = (
-    FAKE_CLIENT_ID,
-    FAKE_CLIENT_SECRET,
-    FAKE_ACCESS_TOKEN,
-    TEST_PASSWORD,
-    WRONG_PASSWORD,
-    FIRST_ACCOUNT_NO,
-    SECOND_ACCOUNT_NO,
 )
 
 
@@ -118,21 +106,11 @@ def test_after_restart_the_password_unlocks_the_key(
 
 
 def test_each_account_reads_with_its_own_key_and_account(
-    toss_connected: Callable[..., TestClient],
-    logged_in: Callable[..., TestClient],
-    fake_toss: FakeToss,
+    toss_connected: Callable[..., TestClient], fake_toss: FakeToss
 ) -> None:
     fake_toss.accounts = [toss_account(FIRST_ACCOUNT_NO, 1), toss_account(SECOND_ACCOUNT_NO, 2)]
-    fake_toss.valid_keys.add((MINA_CLIENT_ID, MINA_SECRET))
     jiho: TestClient = toss_connected()
-    mina: TestClient = logged_in("mina", password=MINA_PASSWORD)
-    body: dict[str, str] = {
-        "client_id": MINA_CLIENT_ID,
-        "client_secret": MINA_SECRET,
-        "password": MINA_PASSWORD,
-        "account_ref": "2",
-    }
-    assert mina.put("/api/connection/toss", json=body).status_code == 200
+    mina: TestClient = toss_connected("mina", MINA_PASSWORD, MINA_CLIENT_ID, MINA_SECRET, "2")
 
     answers: list[Response] = [read_buying_power(mina, password=MINA_PASSWORD)]
     answers.append(read_buying_power(jiho))
@@ -227,9 +205,7 @@ def test_secrets_stay_out_of_answers_and_logs_and_only_read_paths_are_called(
     fake_toss.buying_power_failure = (500, "internal-error")
     answers.append(read_buying_power(client).text)
 
-    for secret in SECRETS:
-        assert all(secret not in answer for answer in answers)
-        assert secret not in caplog.text
+    assert_no_secrets(answers, caplog.text)
     assert set(fake_toss.paths) <= TOSS_READ_PATHS
 
 
