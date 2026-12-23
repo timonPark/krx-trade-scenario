@@ -7,12 +7,13 @@
 | 이슈 카테고리 | FEAT |
 | 시작 시간 | 2026-12-23 11:05 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/211 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
+| 2026-12-23 11:19 | after 3. PR 확인 대기 | |
 
 ## 이력
 
@@ -123,3 +124,7 @@ Codex 는 네트워크가 막혀 이슈 본문을 읽지 못했고, 완료 기�
 
 `origin/main`(dc3fedc)을 병합하고 리뷰를 반영한 뒤의 결과다. `uv run pytest` → 720 passed / `ruff check .` 통과 / `ruff format --check . ../scripts` → 113 files already formatted / 줄 수 검사(`../scripts` 포함) 통과 / `npm test` → 99 passed / lint, build, check:api 통과 / `issue-graph.test.sh` → 통과 41, 실패 0. 화면은 바뀌지 않아 캡처하지 않았다.
 병합 충돌 한 곳: 워크플로우 문서의 "기록" 줄(이 이슈)과 바로 아래 "멈추는 지점" 줄(#192). 서로 다른 줄이라 둘 다 남겼다.
+
+### 2026-12-23 11:19 after 2. 커밋 · 푸시 · PR
+
+커밋 `21e52d9` 까지 푸시하고 PR https://github.com/timonPark/krx-trade-scenario/pull/211 를 만들었다.
