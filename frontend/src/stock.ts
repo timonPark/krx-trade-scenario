@@ -35,7 +35,7 @@ const INDICATOR_LABELS: Record<keyof Indicators, string> = {
 }
 const ITEM_NAMES: Record<string, string> = { name: '종목 이름', price: '현재가', daily: '일봉', financials: '재무', disclosures: '공시', flows: '수급', ...INDICATOR_LABELS, ...FINANCE_LABELS }
 // 받지 못한 항목 옆에 붙는 문구라 IP 거절은 짧게 쓴다.
-const MISSING_REASONS: Record<Reason, string> = {
+export const MISSING_REASONS: Record<Reason, string> = {
   ...REASON_MESSAGES,
   ip_not_allowed: '토스증권이 이 PC 의 IP 를 허용하지 않습니다',
 }

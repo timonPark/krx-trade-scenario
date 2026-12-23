@@ -6,6 +6,8 @@ from sqlalchemy import engine_from_config, pool
 from krx_trade_scenario.accounts import models as _account_models  # noqa: F401  테이블을 metadata 에 올린다
 from krx_trade_scenario.config import get_settings
 from krx_trade_scenario.db import Base
+from krx_trade_scenario.history import models as _history_models  # noqa: F401
+from krx_trade_scenario.writability import models as _writability_models  # noqa: F401
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
