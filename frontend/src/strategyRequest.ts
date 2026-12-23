@@ -68,6 +68,20 @@ export function nameMissing(request: StrategyRequest): boolean {
   return request.stock_name === null && request.reason !== 'stock_not_found'
 }
 
+const SHOWN_THEMES: number = 5
+export type ThemeText = Readonly<{ shown: string; rest: string }>
+
+// 테마가 다섯 개를 넘으면 나머지(rest)는 눌러서 편다. 없는 종목이면 보일 것이 없다.
+export function themeText(request: StrategyRequest): ThemeText | null {
+  if (request.reason === 'stock_not_found') return null
+  const themes: string[] | null = request.stock_themes
+  if (themes === null) return { shown: '테마를 받지 못했습니다', rest: '' }
+  if (themes.length === 0) return { shown: '테마: 네이버 증권의 테마에 들어 있지 않습니다', rest: '' }
+  const rest: string[] = themes.slice(SHOWN_THEMES)
+  const more: string = rest.length > 0 ? ` 외 ${rest.length}개` : ''
+  return { shown: `테마: ${themes.slice(0, SHOWN_THEMES).join(' · ')}${more}`, rest: rest.join(' · ') }
+}
+
 export function timeText(request: StrategyRequest): string {
   const asked: string = `요청 ${formatCheckedAt(request.requested_at)}`
   return request.decided_at === null ? asked : `${asked} · 판정 ${formatCheckedAt(request.decided_at)}`

@@ -15,7 +15,7 @@ const FOUND: JudgedLine = { item: 'stock_code', result: 'passed', value: '토스
 const TOO_FEW: JudgedLine = { item: 'daily_count', result: 'failed', value: '87거래일 (120거래일 이상이어야 함)', missing_reason: null }
 const NOT_CHECKED: JudgedLine = { item: 'daily_count', result: 'not_checked', value: null, missing_reason: null }
 const REJECTED: StrategyRequest = {
-  id: 7, stock_code: '068270', stock_name: '셀트리온', status: 'rejected', stage: null, reason: 'few_trading_days',
+  id: 7, stock_code: '068270', stock_name: '셀트리온', stock_themes: ['바이오시밀러', '밸류업'], status: 'rejected', stage: null, reason: 'few_trading_days',
   requested_at: '2026-12-11T01:15:00Z', decided_at: '2026-12-11T01:15:02Z', lines: [FOUND, TOO_FEW],
 }
 
@@ -93,6 +93,24 @@ test('무슨 종목인지 이름과 종목코드가 함께 보인다', async () 
   await ask({ status: 201, body: REJECTED })
 
   expect((await screen.findByRole('heading', { level: 3, name: '셀트리온 068270' }))).toBeTruthy()
+})
+
+test.each([
+  ['테마가 있으면 이름을 보인다', ['바이오시밀러', '밸류업'], '테마: 바이오시밀러 · 밸류업'],
+  ['테마가 많으면 다섯 개와 나머지 수를 보인다', ['가', '나', '다', '라', '마', '바', '사'], '테마: 가 · 나 · 다 · 라 · 마 외 2개'],
+  ['어느 테마에도 없으면 그렇다고 보인다', [], '테마: 네이버 증권의 테마에 들어 있지 않습니다'],
+  ['테마를 받지 못하면 그렇다고 보인다', null, '테마를 받지 못했습니다'],
+])('%s', async (_: string, themes: string[] | null, shown: string) => {
+  await ask({ status: 201, body: { ...REJECTED, stock_themes: themes } })
+
+  expect(await screen.findByText(shown)).toBeTruthy()
+})
+
+test('없는 종목이면 테마 칸을 보이지 않는다', async () => {
+  await ask({ status: 201, body: { ...REJECTED, stock_name: null, stock_themes: [], reason: 'stock_not_found' } })
+
+  await screen.findByText('작성 불가')
+  expect(screen.queryByText(/^테마/)).toBeNull()
 })
 
 test('종목 이름을 받지 못하면 그렇다고 보인다', async () => {

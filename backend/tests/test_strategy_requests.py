@@ -15,9 +15,11 @@ from krx_trade_scenario.accounts.session_toss import forget_all_session_toss
 from krx_trade_scenario.history.models import EventRow
 from krx_trade_scenario.writability.models import StrategyRequestRow
 from tests.conftest import MINA_CLIENT_ID, MINA_PASSWORD, MINA_SECRET, assert_no_secrets
+from tests.fake_naver import FakeNaver
 from tests.fake_toss import TOSS_READ_PATHS, FakeToss
 
 Connect = Callable[..., TestClient]
+pytestmark = pytest.mark.usefixtures("fake_naver")
 NOT_CHECKED_DAILY: dict[str, object] = {
     "item": "daily_count",
     "result": "not_checked",
@@ -248,3 +250,31 @@ def test_unknown_stock_has_no_name(toss_connected: Connect, fake_toss: FakeToss)
     body: dict[str, Any] = ask(toss_connected(), "999999").json()
 
     assert (body["stock_name"], body["reason"]) == (None, "stock_not_found")
+
+
+def test_request_carries_the_themes(toss_connected: Connect, fake_naver: FakeNaver) -> None:
+    fake_naver.themes = {"바이오시밀러": ["068270"], "반도체": ["005930"]}
+    client: TestClient = toss_connected()
+
+    asked: dict[str, Any] = ask(client).json()
+
+    assert asked["stock_themes"] == ["바이오시밀러"]
+    assert client.get(f"/api/strategy-requests/{asked['id']}").json() == asked
+
+
+def test_missing_themes_do_not_stop_the_judgment(
+    toss_connected: Connect, fake_naver: FakeNaver
+) -> None:
+    fake_naver.status = 500
+
+    body: dict[str, Any] = ask(toss_connected()).json()
+
+    assert (body["stock_themes"], body["stage"]) == (None, "waiting_next")
+
+
+def test_stock_in_no_theme_differs_from_missing_themes(
+    toss_connected: Connect, fake_naver: FakeNaver
+) -> None:
+    fake_naver.themes = {"반도체": ["005930"]}
+
+    assert ask(toss_connected()).json()["stock_themes"] == []

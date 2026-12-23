@@ -40,6 +40,7 @@ def upgrade() -> None:
         sa.Column("account_id", sa.BigInteger(), sa.ForeignKey("accounts.id"), nullable=False),
         sa.Column("stock_code", sa.String(length=6), nullable=False),
         sa.Column("stock_name", sa.Text(), nullable=True),
+        sa.Column("stock_themes", JSONB(), nullable=True),
         sa.Column("status", sa.Text(), nullable=False),
         sa.Column("stage", sa.Text(), nullable=True),
         sa.Column("reason", sa.Text(), nullable=True),

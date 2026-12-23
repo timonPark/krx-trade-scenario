@@ -3,7 +3,7 @@ import type { Result } from './api'
 import { Heading, Notice, Pending } from './design'
 import NoteView from './NoteView'
 import { STOCK_CODE_REFUSAL, toStockCode } from './stock'
-import { checkReady, LINE_COLUMNS, lineRows, nameMissing, requestStrategy, timeText, toConclusion, type Conclusion, type Readiness, type StrategyRequest } from './strategyRequest'
+import { checkReady, LINE_COLUMNS, lineRows, nameMissing, requestStrategy, themeText, timeText, toConclusion, type Conclusion, type Readiness, type StrategyRequest, type ThemeText } from './strategyRequest'
 import { useSubmit, type Note, type Submit } from './submit'
 import Table from './Table'
 
@@ -92,17 +92,30 @@ function useRequestForm(): RequestForm {
   return { stockCode, changeStockCode, result, note: form.note ?? ready.note, sending: form.sending, submit }
 }
 
+function StockTitle({ request }: { request: StrategyRequest }): ReactElement {
+  return (
+    <div>
+      <h3 className="stock-title">{request.stock_name && `${request.stock_name} `}<span className="sub">{request.stock_code}</span></h3>
+      {nameMissing(request) && <p className="sub">종목 이름을 받지 못했습니다</p>}
+      <Themes text={themeText(request)} />
+      <p className="sub">{timeText(request)}</p>
+    </div>
+  )
+}
+
+function Themes({ text }: { text: ThemeText | null }): ReactElement | null {
+  if (text === null) return null
+  if (text.rest === '') return <p className="sub">{text.shown}</p>
+  return <details className="sub"><summary>{text.shown}</summary>{text.rest}</details>
+}
+
 // 결론과 이유가 먼저, 근거가 되는 표가 뒤에 온다.
 function RequestResult({ request }: { request: StrategyRequest }): ReactElement {
   const conclusion: Conclusion = toConclusion(request)
   return (
     <>
       <div className="row between">
-        <div>
-          <h3 className="stock-title">{request.stock_name && `${request.stock_name} `}<span className="sub">{request.stock_code}</span></h3>
-          {nameMissing(request) && <p className="sub">종목 이름을 받지 못했습니다</p>}
-          <p className="sub">{timeText(request)}</p>
-        </div>
+        <StockTitle request={request} />
         <span className={request.status === 'rejected' ? 'pill no' : 'pill'}>{conclusion.pill}</span>
       </div>
       <Notice tone={conclusion.tone} title={conclusion.title} lines={conclusion.lines} />

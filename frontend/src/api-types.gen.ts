@@ -639,7 +639,8 @@ export interface components {
          * StrategyRequest
          * @description 전략 요청 하나. stage 는 판정중일 때만, reason 과 decided_at 은 판정이 끝났을 때만 있다.
          *
-         *     stock_name 은 토스에서 받지 못했거나 없는 종목이면 비어 있다.
+         *     stock_name 은 토스에서 받지 못했거나 없는 종목이면 비어 있다. stock_themes 는 네이버
+         *     증권의 테마이고, 받지 못했으면 null, 어느 테마에도 없으면 빈 목록이다.
          */
         StrategyRequest: {
             /** Decided At */
@@ -666,6 +667,8 @@ export interface components {
             stock_code: string;
             /** Stock Name */
             stock_name: string | null;
+            /** Stock Themes */
+            stock_themes: string[] | null;
         };
         /** TelegramSetting */
         TelegramSetting: {

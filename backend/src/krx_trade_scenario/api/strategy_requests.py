@@ -62,7 +62,8 @@ class JudgedLine(BaseModel):
 class StrategyRequest(BaseModel):
     """전략 요청 하나. stage 는 판정중일 때만, reason 과 decided_at 은 판정이 끝났을 때만 있다.
 
-    stock_name 은 토스에서 받지 못했거나 없는 종목이면 비어 있다.
+    stock_name 은 토스에서 받지 못했거나 없는 종목이면 비어 있다. stock_themes 는 네이버
+    증권의 테마이고, 받지 못했으면 null, 어느 테마에도 없으면 빈 목록이다.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -70,6 +71,7 @@ class StrategyRequest(BaseModel):
     id: int
     stock_code: str
     stock_name: str | None
+    stock_themes: list[str] | None
     status: RequestStatus
     stage: Stage | None
     reason: RejectionReason | None
@@ -83,6 +85,7 @@ def to_strategy_request(db: Session, row: StrategyRequestRow) -> StrategyRequest
         id=row.id,
         stock_code=row.stock_code,
         stock_name=row.stock_name,
+        stock_themes=row.stock_themes,
         status=row.status,
         stage=row.stage,
         reason=row.reason,

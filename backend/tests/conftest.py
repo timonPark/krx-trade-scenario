@@ -20,6 +20,7 @@ from krx_trade_scenario.accounts.session_toss import forget_all_session_toss
 from krx_trade_scenario.api.app import create_app
 from krx_trade_scenario.broker.toss import forget_toss_tokens
 from krx_trade_scenario.collect.dart import forget_corp_codes
+from krx_trade_scenario.collect.themes import forget_themes
 from krx_trade_scenario.config import REAL_SERVICE_URLS, REPO_ROOT, Settings, get_settings
 from krx_trade_scenario.db import get_engine, open_db_session
 from krx_trade_scenario.outbound import forget_gaps
@@ -298,8 +299,10 @@ def fake_toss(use_settings: UseSettings) -> Iterator[FakeToss]:
 def empty_corp_codes() -> Iterator[None]:
     """DART 고유번호 목록은 프로세스 메모리에 하루 동안 있다. 테스트마다 새로 받게 한다."""
     forget_corp_codes()
+    forget_themes()
     yield
     forget_corp_codes()
+    forget_themes()
 
 
 @pytest.fixture

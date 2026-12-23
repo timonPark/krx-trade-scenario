@@ -1,8 +1,8 @@
 """전략 요청을 저장하고 판정 단계를 차례로 돌린다. 요청, 단계마다의 결과, 작성 불가를 기록한다."""
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import asdict
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any, Literal
 
 from sqlalchemy import select
@@ -10,6 +10,8 @@ from sqlalchemy.orm import Session
 
 from krx_trade_scenario.accounts.toss_key import TossKey
 from krx_trade_scenario.broker.toss import fetch_stock_name
+from krx_trade_scenario.collect.indicators import KST
+from krx_trade_scenario.collect.themes import themes_of
 from krx_trade_scenario.history.events import add_event, list_request_events
 from krx_trade_scenario.history.models import EventRow
 from krx_trade_scenario.outbound import ServiceRefused
@@ -37,7 +39,7 @@ def request_strategy(
     """요청을 저장하고 판정한다. 모든 단계를 통과하면 판정중(다음 단계 대기)으로 남는다."""
     now: datetime = datetime.now(UTC)
     request: StrategyRequestRow = open_request(db, account_id, stock_code, now)
-    save_stock_name(db, request, toss_key)
+    describe_stock(db, request, toss_key, now.astimezone(KST).date())
     run_steps(db, request, JudgmentSource(stock_code, toss_key, now), STEPS)
     return request
 
@@ -55,13 +57,21 @@ def open_request(
     return request
 
 
-def save_stock_name(db: Session, request: StrategyRequestRow, toss_key: TossKey) -> None:
-    """화면이 무슨 종목인지 보이게 이름을 남긴다. 판정 기준이 아니므로 받지 못해도 판정은 한다."""
-    try:
-        request.stock_name = fetch_stock_name(toss_key, request.stock_code)
-    except ServiceRefused:
-        return
+def describe_stock(
+    db: Session, request: StrategyRequestRow, toss_key: TossKey, today: date
+) -> None:
+    """화면이 무슨 종목인지 보이게 이름과 테마를 남긴다. 판정 기준이 아니라 못 받아도 판정한다."""
+    code: str = request.stock_code
+    request.stock_name = value_or_none(lambda: fetch_stock_name(toss_key, code))
+    request.stock_themes = value_or_none(lambda: themes_of(code, today))
     db.commit()
+
+
+def value_or_none[T](fetch: Callable[[], T]) -> T | None:
+    try:
+        return fetch()
+    except ServiceRefused:
+        return None
 
 
 def run_steps(
