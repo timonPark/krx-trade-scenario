@@ -7,12 +7,13 @@
 | 이슈 카테고리 | DOCS |
 | 시작 시간 | 2026-12-23 17:14 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/241 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
+| 2026-12-23 17:16 | after 3. PR 확인 대기 | |
 
 ## 이력
 
@@ -93,3 +94,12 @@ issue/239-pr-conflict-check 브랜치와 ../krx-trade-scenario-239-pr-conflict-c
 |---|---|---|---|
 | 6 | 충돌 계산 중인 것을 말하지 않고 머지를 여쭘 | 막힘 | 여쭙기 전에 보고, `UNKNOWN` 이면 기다리거나 확인하지 못했다고 말한다 |
 | 27 | 6의 되풀이 | 막힘 | 위와 같다 |
+
+### 2026-12-23 17:16 after 2. 커밋 · 푸시 · PR
+
+커밋하고 푸시했다. PR: https://github.com/timonPark/krx-trade-scenario/pull/241
+
+### 2026-12-23 17:16 after 3. PR 확인
+
+새 규칙대로 여쭙기 전에 `mergeable` 을 봤다: 첫 번에 `MERGEABLE`. 그사이 머지된 #160 과 충돌하지 않는다. PR 주소를 알리고 멈춘다.
+사실, 범위 밖: "머지하는 순서" 2번에는 `UNKNOWN` 이 끝나지 않을 때의 한도가 없다.
