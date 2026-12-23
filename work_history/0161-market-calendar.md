@@ -7,7 +7,7 @@
 | 이슈 카테고리 | RESEARCH |
 | 시작 시간 | 2026-12-23 14:46 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/228 |
 
 ## 중단
 
@@ -15,6 +15,7 @@
 |---|---|---|
 | 2026-12-23 14:48 | RESEARCH 1. 토스 장 운영 정보의 실제 조회를 사용자가 돌리기를 기다림 | 2026-12-23 15:26 |
 | 2026-12-23 15:26 | RESEARCH 2. 완료 확인 대기 | 2026-12-23 15:27 |
+| 2026-12-23 15:27 | after 3. PR 확인 대기 | |
 
 ## 이력
 
@@ -104,3 +105,11 @@ issue/161-market-calendar 브랜치와 ../krx-trade-scenario-161-market-calendar
 
 문서만 바뀌어 코드 검사를 돌리지 않았다. 대신 바뀐 문서를 읽는 테스트 `uv run pytest tests/test_strategy_conditions.py tests/test_strategy_example.py` → 58 passed, `CLAUDE.md` 192줄(200줄 이내).
 맞춰 볼 것: 건너뛴 테스트 없음. 내놓는 것(거래일 판정과 장 마감 시각의 출처)은 `docs/TRD.md` 6장 "거래일과 장 마감 시각"에 있다. 바꾸거나 지운 이름 없음. 규칙 문서를 고치지 않아 문서만 읽히기는 하지 않는다.
+
+### 2026-12-23 15:27 after 2. 커밋 · 푸시 · PR
+
+커밋하고 최신 `main` 을 병합한 뒤(충돌 없음, 문서를 읽는 테스트 58 passed) 푸시했다. PR: https://github.com/timonPark/krx-trade-scenario/pull/228
+
+### 2026-12-23 15:27 after 3. PR 확인
+
+PR 주소를 사용자에게 알리고 멈췄다.
