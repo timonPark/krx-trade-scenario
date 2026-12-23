@@ -14,6 +14,7 @@
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
 | 2026-12-23 11:07 | after 3. PR 확인 대기 | 2026-12-23 14:15 |
+| 2026-12-23 14:15 | after 3. PR 확인 대기 (충돌을 푼 뒤 다시) | |
 
 ## 이력
 
@@ -68,3 +69,25 @@
 ### 2026-12-23 11:07 after 2. 커밋 · 푸시 · PR
 
 PR https://github.com/timonPark/krx-trade-scenario/pull/205
+
+### 2026-12-23 14:15 after 4. 추가 작업 또는 머지
+
+사용자: 지금 충돌나지 않느냐고 물었다. 확인하니 PR 이 CONFLICTING 이었다. PR 을 올린 뒤 이웃 이슈들이 먼저 머지됐다. "머지 충돌"대로 origin/main(37ef7ed)을 병합했다.
+
+충돌한 곳 셋, 모두 두 변경을 남겼다
+- README.md after 9단계: 탐색 브랜치를 지우지 않는다(#191) + 제안과 제안하지 않은 것을 알린다(#184)
+- README.md 작동 증거와 PR 본문: 수치 목표의 전후 값(#191) + 개수 세기와 첫 줄(#194), 실제 확인과 테스트 수(#183)
+- brainstorming.md 완료 기준: 수치 목표(#191) + 확인 수단과 화면 흐름(#182)
+
+뜻 견주기: 어긋난 것 없음. main 에 새로 들어온 `CLAUDE.md`, docs/issue-workflow, work_history/README.md, .claude/skills 의 변경을 이 이슈의 규칙과 견줬다.
+- 사용자만 잴 수 있는 값: #182 의 "사용자만 줄 수 있는 확인 수단"과 같은 때(4번)에 부탁한다.
+- 탐색에서 하지 않는 일: #192 의 "되돌릴 수 없는 작업"도 `events` 와 `minute_checks` 를 고치는 것과 실제 주문을 허락하지 않는다.
+- `FIX` 의 재현이 테스트로 바뀌었지만(#183) "코드를 고치기 전에 잰다"는 그대로 맞는다. 고친 뒤에 재는 때(반영 뒤)도 단계 이름이 같다.
+
+### 2026-12-23 14:15 after 1. 테스트·검사 통과
+
+병합한 뒤 다시 했다. 바뀐 파일은 `.md` 뿐이라 코드 검사를 돌리지 않았다.
+- 문서 이름으로 찾은 테스트 backend/tests/test_work_history_script.py → 62 passed, 건너뜀 0
+- `CLAUDE.md`, work_history/README.md, docs/issue-workflow 의 링크 112개 → 깨짐 0. `CLAUDE.md` 191줄
+- 내놓는 것: `explore/<번호>-<영문 이름>` 이 `CLAUDE.md`, README.md, categories.md, registration.md 에 같은 모양으로 있다
+- 옛 이름: 바꾸거나 지운 이름 없음
