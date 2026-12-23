@@ -14,7 +14,7 @@
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
 | 2026-12-23 11:07 | after 3. PR 확인 대기 | 2026-12-23 14:15 |
-| 2026-12-23 14:15 | after 3. PR 확인 대기 (충돌을 푼 뒤 다시) | |
+| 2026-12-23 14:15 | after 3. PR 확인 대기 (충돌을 푼 뒤 다시) | 2026-12-23 14:17 |
 
 ## 이력
 
@@ -91,3 +91,7 @@ PR https://github.com/timonPark/krx-trade-scenario/pull/205
 - `CLAUDE.md`, work_history/README.md, docs/issue-workflow 의 링크 112개 → 깨짐 0. `CLAUDE.md` 191줄
 - 내놓는 것: `explore/<번호>-<영문 이름>` 이 `CLAUDE.md`, README.md, categories.md, registration.md 에 같은 모양으로 있다
 - 옛 이름: 바꾸거나 지운 이름 없음
+
+### 2026-12-23 14:17 after 3. PR 확인
+
+사용자가 대화에서 머지를 승인했다: "네 머지해주세요"
