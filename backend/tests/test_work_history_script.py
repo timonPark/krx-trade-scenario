@@ -218,6 +218,8 @@ def test_new_refuses_a_number_that_already_has_a_record(
         (2, "../login", "영문 이름은"),
         (2, "login\n", "영문 이름은"),
         (2, "-login", "영문 이름은"),
+        (2, "login-", "영문 이름은"),
+        (2, "login--screen", "영문 이름은"),
         (2, "a" * 31, "영문 이름은"),
         (3, "", "이슈 제목은"),
         (3, "  ", "이슈 제목은"),
@@ -225,6 +227,7 @@ def test_new_refuses_a_number_that_already_has_a_record(
         (4, "", "이슈 주소에는"),
         (4, "https://example.invalid/a b", "이슈 주소에는"),
         (4, "https://example.invalid/a|b", "이슈 주소에는"),
+        (3, "깨진 글자 \udcff", "surrogates not allowed"),
     ],
 )
 def test_new_refuses_a_bad_value(
@@ -235,6 +238,26 @@ def test_new_refuses_a_bad_value(
     assert wh.main(args, tmp_path) == 1
 
     assert reason in capsys.readouterr().err
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_new_reads_a_number_with_leading_zeros_as_the_same_issue(tmp_path: Path) -> None:
+    assert wh.main(["new", "0012", *NEW[2:]], tmp_path) == 0
+
+    record: Path = tmp_path / "0012-login-screen.md"
+    text: str = record.read_text(encoding="utf-8")
+    assert text.startswith("# #12 로그인 화면\n")
+    assert "| issue/12-login-screen |" in text
+    assert wh.main(NEW, tmp_path) == 1
+
+
+@pytest.mark.parametrize("args", [NEW[:4], [*NEW, "남는 값"]])
+def test_new_refuses_a_wrong_count_of_values(
+    args: list[str], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert wh.main(args, tmp_path) == 1
+
+    assert "사용법" in capsys.readouterr().err
     assert list(tmp_path.iterdir()) == []
 
 
@@ -256,6 +279,8 @@ def test_new_accepts_a_name_of_thirty_letters(tmp_path: Path) -> None:
         "before 7와 before 8. 확정",
         "before 7 및 8. 확정",
         "before 5단계와 6단계",
+        "before 7, 8과 9",
+        "before 1-5 준비",
         "feat 3-5",
     ],
 )
@@ -281,6 +306,9 @@ def test_append_refuses_a_title_that_joins_steps(
         "before 10. 열째 단계",
         "PR 확인 뒤 고친 것",
         "after 4 - 2026-12-23 머지",
+        "after 4 - 12월 23일 머지",
+        "before 6 - 2가지 질문",
+        "after 5, 2차 회고",
     ],
 )
 def test_append_accepts_a_title_of_one_step_or_none(title: str) -> None:

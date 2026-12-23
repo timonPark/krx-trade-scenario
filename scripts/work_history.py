@@ -44,16 +44,16 @@ RECORD_FORM: str = """# #{number} {title}
 """
 STEP_SECTION: str = r"(?:before|after|feat|fix|refactor|data|docs|chore|research)\s*"
 STEP_JOINER: str = r"(?:[-–~,·&/과와및]\s*)+"
-# 구간 이름과 단계 번호, 잇는 말, 그리고 구간 이름이 있거나 없는 다음 단계 번호.
+# 번호 뒤에 다른 낱말이 붙으면 단계 번호가 아니다: "after 5, 2차 회고" 는 단계 하나다.
 JOINED_STEPS: re.Pattern[str] = re.compile(
     rf"(?<![a-z]){STEP_SECTION}[0-9]{{1,2}}\s*(?:단계)?\s*{STEP_JOINER}"
-    rf"(?:{STEP_SECTION})?[0-9]{{1,2}}(?![0-9a-z])",
+    rf"(?:{STEP_SECTION})?[0-9]{{1,2}}(?=단계|[과와및]|\W|$)",
     re.IGNORECASE,
 )
 
 
 class RecordError(Exception):
-    """기록을 고칠 수 없다. 메시지를 그대로 보여 준다."""
+    """기록을 만들거나 고칠 수 없다. 메시지를 그대로 보여 준다."""
 
 
 def now_text() -> str:
@@ -85,9 +85,11 @@ def create_record(number: str, name: str, title: str, url: str, record_dir: Path
     if existing:
         raise RecordError(f"#{int(number)} 의 기록 파일이 이미 있다: {existing[0]}")
     path: Path = record_dir / f"{int(number):04d}-{name}.md"
+    # 바이트로 먼저 바꾼다: 쓸 수 없는 글자가 있을 때 빈 파일이 남지 않는다.
+    content: bytes = new_record_text(int(number), name, title, url, now_text()).encode("utf-8")
     # "x": 위에서 본 뒤에 같은 파일이 생겼어도 덮어쓰지 않는다.
-    with path.open("x", encoding="utf-8") as file:
-        file.write(new_record_text(int(number), name, title, url, now_text()))
+    with path.open("xb") as file:
+        file.write(content)
     return path
 
 

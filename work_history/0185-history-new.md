@@ -84,3 +84,42 @@
 
 `new_record_text` 를 나누기 전의 전체 검사: `uv run pytest` → 709 passed / `ruff check .` 통과 / `ruff format --check . ../scripts` → 113 files already formatted / 줄 수 검사(`../scripts` 포함) 통과 / `npm test` → 99 passed / lint, build, check:api 통과 / `issue-graph.test.sh` → 통과 41, 실패 0. 나눈 뒤에는 이 스크립트의 테스트, 서식, 줄 수 검사만 다시 돌려 통과했다. 전체는 after 1 에서 다시 돌린다.
 루트 `scripts/` 까지 `ruff check` 를 돌리면 E501 이 하나 나온다: `without_blank_last_cell` 의 설명 줄. 이 이슈 전부터 있던 줄이라 고치지 않았다.
+
+### 2026-12-23 11:15 FEAT 3. 코드 리뷰
+
+| 도구 | 모델 | 걸린 시간 |
+|---|---|---|
+| Claude Code (새 서브에이전트) | 확인하지 못함 (이 세션의 설정을 따름) | 71초 |
+| Codex | gpt-6-astra | 24초 |
+| agy | Gemini Neon (Medium) | 200초 |
+
+Codex 는 네트워크가 막혀 이슈 본문을 읽지 못했고, 완료 기준과의 직접 대조는 끝내지 못했다고 답했다. 나머지 둘이 완료 기준 일곱을 대조했다.
+
+### 2026-12-23 11:15 FEAT 4. 리뷰 검증
+
+| 지적한 도구 | 파일:줄 | 내용 | 판정 | 확인한 것 / 부적합 이유 |
+|---|---|---|---|---|
+| Claude Code, agy | scripts/work_history.py:48-52 | `after 5, 2차 회고` 처럼 단계가 하나인 제목을 거절한다 | 적합 | 테스트 세 개를 먼저 더해 실패를 봤다 (`after 4 - 12월 23일 머지`, `before 6 - 2가지 질문`, `after 5, 2차 회고`) |
+| Claude Code | work_history/README.md:46 | 구간 이름이 있어야 단계 번호로 본다는 조건이 문서에 없다 | 적합 | 문서와 코드를 견줬다 |
+| Claude Code | scripts/work_history.py:48-52 | `1-5.` 처럼 구간 이름이 없거나, 번호 사이에 단계 이름이 낀 묶음을 놓친다 | 부적합 | 이슈가 정한 것은 단계 번호가 잇는 말로 묶인 것이다. 구간 이름이 없는 숫자는 단계 번호로 보지 않기로 정했다 |
+| Claude Code | scripts/work_history.py:88-90 | 쓸 수 없는 글자가 있으면 빈 파일이 남는다 | 적합 | 테스트를 먼저 더해 실패를 봤다 (`깨진 글자 \udcff`) |
+| Claude Code, agy | scripts/work_history.py:65 | 번호 `0` 을 받는다 | 부적합 | 이슈의 조건은 "숫자가 아니다"이고, 0번 이슈로 부르는 일은 실제로 없다 |
+| Claude Code | scripts/work_history.py:56 | `RecordError` 의 설명이 고치기만 말한다 | 적합 | 만들기 실패에도 쓴다 |
+| Claude Code, agy | backend/tests/test_work_history_script.py | 앞의 0, 인자 수, `login-`, `login--screen` 의 테스트가 없다 | 적합 | 없는 것을 확인했다 |
+| Codex | scripts/work_history.py:89 | `with ... as file` 의 변수에 타입이 없다 | 부적합 | 파이썬 문법에서 `with` 의 변수에는 타입을 적을 수 없다 |
+| Codex | scripts/work_history.py:47 | 주석이 정규식을 그대로 옮긴다 | 적합 | 코드 규칙 6. 이유를 적는 주석으로 바꿨다 |
+
+### 2026-12-23 11:15 FEAT 5. 반영
+
+적합한 지적을 모두 반영했다. 이 파일의 테스트는 62 passed. 구현 뒤에 더한 테스트는 스크립트를 임시 폴더에 복사해 두고 한 줄씩 바꿔 실패를 본 뒤 되돌렸다 (`cmp` 로 같음을 확인):
+- 영문 이름 검사를 `[a-z0-9-]+` 로 → `-login`, `login-`, `login--screen` 실패
+- 번호를 글자 그대로 적게 → `test_new_reads_a_number_with_leading_zeros_as_the_same_issue` 실패
+- 인자 수를 보지 않게 → `test_new_refuses_a_wrong_count_of_values` 둘 실패
+- 뒤 번호의 끝 조건을 줄임 → `before 7, 8과 9`, `before 1-5 준비` 실패
+
+남는 한계: 마침표 없이 날짜를 이은 제목(`after 4 - 12-23 머지`)은 `before 1, 2, 3` 과 모양이 같아 거절된다. 양식대로 번호 뒤에 마침표를 찍으면 받는다.
+
+### 2026-12-23 11:19 after 1. 테스트·검사 통과
+
+`origin/main`(dc3fedc)을 병합하고 리뷰를 반영한 뒤의 결과다. `uv run pytest` → 720 passed / `ruff check .` 통과 / `ruff format --check . ../scripts` → 113 files already formatted / 줄 수 검사(`../scripts` 포함) 통과 / `npm test` → 99 passed / lint, build, check:api 통과 / `issue-graph.test.sh` → 통과 41, 실패 0. 화면은 바뀌지 않아 캡처하지 않았다.
+병합 충돌 한 곳: 워크플로우 문서의 "기록" 줄(이 이슈)과 바로 아래 "멈추는 지점" 줄(#192). 서로 다른 줄이라 둘 다 남겼다.
