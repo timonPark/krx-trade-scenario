@@ -8,10 +8,11 @@
 
 | 문서 | 읽을 때 |
 |---|---|
-| [GLOSSARY.md](GLOSSARY.md) | 이름을 지을 때마다. 코드의 식별자, 화면 문구, 문서는 이 용어를 쓰고 _Avoid_ 에 적힌 말은 쓰지 않는다 |
+| [GLOSSARY.md](GLOSSARY.md) | 이름을 지을 때마다. 코드의 식별자, 화면 문구, 문서는 이 용어를 쓰고 _Avoid_ 에 적힌 말은 쓰지 않는다. 새로 정한 용어는 바로 적는다 ([terms.md](docs/issue-workflow/terms.md)) |
 | [REQUIREMENTS.md](REQUIREMENTS.md) | 무엇을 만드는지, 어떤 값으로 정해졌는지 확인할 때 |
 | [docs/workflow.md](docs/workflow.md) | 전략이나 주문의 상태, 전이, 실패했을 때의 행동을 다룰 때 |
 | [docs/TRD.md](docs/TRD.md) | 어느 패키지에 둘지, 테이블, 전략의 규칙 구조, 구현 순서(12장), 아직 확인하지 못한 사실(11장)을 볼 때 |
+| `docs/adr/` | 이슈 등록, 브레인스토밍, 구조 점검, 회고를 할 때, 그리고 이미 정해진 것을 바꾸려 할 때. 되돌리기 어려운 결정과 거절한 제안의 이유가 있다. 폴더가 없으면 아직 기록이 없는 것이다. 쓰는 규칙은 [decision-records.md](docs/issue-workflow/decision-records.md) |
 | `prototype/screens-PROTOTYPE.html` | 화면을 만들 때 |
 | `prototype/workflow-PROTOTYPE.html` | 상태 전이 테스트를 쓸 때. 시나리오 7개를 테스트로 옮긴다. 모형이 단순화한 곳은 문서를 따른다 |
 
