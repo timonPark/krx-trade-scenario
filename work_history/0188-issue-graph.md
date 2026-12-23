@@ -87,3 +87,9 @@ pytest 669 passed, ruff·format·함수 길이 통과, 프론트 테스트 99 pa
 ### 2026-12-23 10:37 FEAT 5. 반영
 
 적합한 10건을 모두 반영했다. `bash scripts/tests/issue-graph.test.sh` → 통과 41. 에픽이 막혔으면 맨 위에 "아직 시작할 수 없다"를 보이고 순서는 그대로 그린다(구현 쪽이 정함). 막힌 에픽의 예와 등록 그림을 다시 캡처해 확인했다.
+
+### 2026-12-23 10:40 after 1. 테스트·검사 통과
+
+먼저 머지된 #180 을 `git merge origin/main` 으로 합쳤다. `docs/issue-workflow/README.md` 의 "전체에 걸리는 규칙"에서 충돌했고, #180 이 고친 줄과 이 이슈가 더한 "에픽 번호를 받았을 때" 줄을 모두 남겼다.
+합친 뒤: pytest 669 passed (저장소를 쓰는 13개 파일 224, 쓰지 않는 30개 파일 445 로 나눠 동시에), ruff·format·함수 길이 통과, 프론트 99 passed, lint·build·check:api 통과, issue-graph.test.sh 통과 41.
+캡처: captures/188-epic179.png, 188-mixed.png(순환·밖·닫힘), 188-blocked-epic.png, 188-narrow.png, 188-issue-registration.png. #179 그림을 브라우저로 열어 페이지 오류 0건.
