@@ -184,7 +184,26 @@ def test_unreachable_toss_is_listed_as_missing(
     assert response.json()["missing"] == [{"item": "price", "reason": "unreachable"}]
 
 
-@pytest.mark.parametrize("stock_code", ["06827", "abcdef", "0682700"])
+@pytest.mark.parametrize("part", ["name", "price", "daily", "flows", "dart"])
+def test_stock_code_with_a_letter_is_accepted_by_every_part(
+    toss_connected: Callable[..., TestClient], fake_toss: FakeToss, part: str
+) -> None:
+    response: Response = toss_connected().get(f"/api/stocks/00680K/{part}")
+
+    assert response.status_code == 200
+
+
+def test_small_letters_in_the_stock_code_become_capitals(
+    toss_connected: Callable[..., TestClient], fake_toss: FakeToss
+) -> None:
+    response: Response = read_stock(toss_connected(), "00680k")
+
+    assert response.json()["price"] is not None
+    assert fake_toss.queries["/api/v1/prices"] == "symbols=00680K"
+
+
+# "abcdß" 는 대문자로 먼저 바꾸면 "ABCDSS" 6자리가 된다.
+@pytest.mark.parametrize("stock_code", ["06827", "0682700", "0068-K", "00680가", "abcdß"])
 def test_wrong_stock_code_is_refused_without_calling_toss(
     toss_connected: Callable[..., TestClient], fake_toss: FakeToss, stock_code: str
 ) -> None:
@@ -193,7 +212,7 @@ def test_wrong_stock_code_is_refused_without_calling_toss(
 
     response: Response = read_stock(client, stock_code)
 
-    assert response.status_code == 422
+    assert (response.status_code, response.json()) == (422, {"reason": "invalid_request"})
     assert fake_toss.paths == []
 
 
