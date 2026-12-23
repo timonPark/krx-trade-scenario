@@ -13,6 +13,7 @@
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
+| 2026-12-23 18:29 | PR 확인 대기 (mergeable MERGEABLE) | 2026-12-23 18:51 |
 
 ## 이력
 
@@ -79,3 +80,7 @@ DOCS. 이슈에 붙은 것과 같다
 ### 2026-12-23 18:29 after 2. 커밋 · 푸시 · PR
 
 PR: https://github.com/timonPark/krx-trade-scenario/pull/245
+
+### 2026-12-23 18:51 after 4. 머지
+
+사용자: "네 머지해주세요" → 승인. squash 로 머지한다
