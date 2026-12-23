@@ -7,12 +7,13 @@
 | 이슈 카테고리 | DOCS |
 | 시작 시간 | 2026-12-23 13:15 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/217 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
+| 2026-12-23 13:16 | after 3. PR 확인 대기 | |
 
 ## 이력
 
@@ -77,3 +78,7 @@ DOCS. 이슈의 라벨과 같다.
 - `work_history/` 밖에 "여덟 단계"가 없다.
 - 그림을 캡처해 봤다(`captures/216-diagram.png`). 고친 문장이 보이고 배치가 깨지지 않았다.
 - 내놓는 것 없음. 이름을 바꾸거나 지운 절 없음. 바깥 의존 없음.
+
+### 2026-12-23 13:16 after 2. 커밋 · 푸시 · PR
+
+PR https://github.com/timonPark/krx-trade-scenario/pull/217
