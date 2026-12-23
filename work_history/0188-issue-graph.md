@@ -7,12 +7,13 @@
 | 이슈 카테고리 | FEAT |
 | 시작 시간 | 2026-12-23 10:23 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/199 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
+| 2026-12-23 10:41 | after 3. PR 확인 대기 | |
 
 ## 이력
 
@@ -93,3 +94,7 @@ pytest 669 passed, ruff·format·함수 길이 통과, 프론트 테스트 99 pa
 먼저 머지된 #180 을 `git merge origin/main` 으로 합쳤다. `docs/issue-workflow/README.md` 의 "전체에 걸리는 규칙"에서 충돌했고, #180 이 고친 줄과 이 이슈가 더한 "에픽 번호를 받았을 때" 줄을 모두 남겼다.
 합친 뒤: pytest 669 passed (저장소를 쓰는 13개 파일 224, 쓰지 않는 30개 파일 445 로 나눠 동시에), ruff·format·함수 길이 통과, 프론트 99 passed, lint·build·check:api 통과, issue-graph.test.sh 통과 41.
 캡처: captures/188-epic179.png, 188-mixed.png(순환·밖·닫힘), 188-blocked-epic.png, 188-narrow.png, 188-issue-registration.png. #179 그림을 브라우저로 열어 페이지 오류 0건.
+
+### 2026-12-23 10:41 after 2. 커밋 · 푸시 · PR
+
+PR https://github.com/timonPark/krx-trade-scenario/pull/199. 푸시 전에 #197(문서만 바뀜)도 충돌 없이 합쳤다.
