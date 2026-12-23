@@ -155,7 +155,7 @@ after (공통)   테스트·검사 통과 → 커밋·푸시·PR → 사용자�
 
 명령은 [backend/README.md](backend/README.md) 와 `frontend/package.json` 에 있다. 포트는 고정이다: 저장소 54320, 백엔드 8200, 화면 개발 8201, 빌드 미리보기 8202.
 
-작업은 아래가 모두 통과해야 끝난 것이다.
+작업은 아래가 모두 통과해야 끝난 것이다. 문서만 바뀐 이슈는 코드 검사 대신 바뀐 문서를 읽는 테스트와 문서를 보는 검사만 돌린다 ([docs/issue-workflow/README.md](docs/issue-workflow/README.md) 의 "문서만 바뀐 이슈의 검사").
 
 ```bash
 cd backend  && uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run python scripts/check_function_length.py
