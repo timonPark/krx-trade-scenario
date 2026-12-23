@@ -1,10 +1,31 @@
 ---
 name: issue-new
-description: 상황 설명이나 마크다운 파일을 에픽 하나와 하위 이슈들로 GitHub 에 등록한다. 사용법 /issue-new <상황 또는 파일 경로>
+description: 상황 설명이나 마크다운 파일을 에픽 하나와 하위 이슈들로 GitHub 에 등록한다. 사용법 /issue-new <상황 또는 파일 경로>, 멈춘 곳에 답할 때는 /issue-new <답>
 disable-model-invocation: true
+allowed-tools:
+  - Bash(git fetch origin)
+  - Bash(git worktree list)
+  - Bash(git worktree add --detach ../krx-trade-scenario-registration origin/main)
+  - Bash(git worktree remove ../krx-trade-scenario-registration)
+  - Bash(git add -A)
+  - Bash(git commit *)
+  - Bash(git push origin HEAD:main)
+  - Bash(git rebase origin/main)
+  - Bash(git rebase --abort)
+  - Bash(gh repo view *)
+  - Bash(gh issue view *)
+  - Bash(gh issue list *)
+  - Bash(gh issue create *)
+  - Bash(gh issue edit *)
+  - Bash(gh label list *)
+  - Bash(gh label create *)
+  - Bash(scripts/project-status.sh *)
+  - Bash(scripts/issue-graph.sh *)
 ---
 
-인자로 받은 상황 설명 또는 마크다운 파일을 에픽과 하위 이슈로 등록한다. 인자가 없으면 지금까지의 대화를 입력으로 쓴다.
+인자로 받은 상황 설명 또는 마크다운 파일을 에픽과 하위 이슈로 등록한다. 인자가 없으면 지금까지의 대화를 입력으로 쓴다. 이 대화의 등록이 멈춰서 답을 기다리고 있으면 인자는 그 답이다. 처음부터 다시 하지 않고 멈춘 단계부터 잇는다. 인자 없이 다시 부른 것은 승인이 아니다.
+
+멈출 때는 답하는 법을 `docs/issue-workflow/README.md` 의 "명령 허용 목록"대로 안내한다.
 
 1. `docs/issue-workflow/registration.md` 를 읽는다.
 2. 그 문서의 순서대로 진행한다. 각 단계의 "끝난 상태"가 되면 다음 단계로 간다.

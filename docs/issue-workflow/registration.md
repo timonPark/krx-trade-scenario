@@ -196,7 +196,7 @@ git worktree add --detach ../krx-trade-scenario-registration origin/main
 
 1. `wc -l CLAUDE.md` 가 200 이하인지 본다. 넘으면 올리지 않고, 자세한 내용을 `docs/` 로 옮겨 줄인 뒤 사용자 확인을 다시 받는다.
 2. 고친 문서를 읽는 테스트가 있으면 돌린다. 찾는 법은 [문서만 바뀐 이슈의 검사](README.md#문서만-바뀐-이슈의-검사)에 있다. 돌릴 테스트가 있으면 [work-folder.md](work-folder.md#준비) 의 "준비"를 먼저 한다. 결정 기록을 더했으면 [번호](decision-records.md#번호)가 겹치지 않는지도 본다.
-3. 이 작업이 고친 파일만 커밋한다: `git add <고친 문서들> && git commit -m "docs: <한 줄 요약> (이슈 등록)"`
+3. `git status --short` 에 이 작업이 고친 파일만 있는지 보고 커밋한다: `git add -A && git commit -m "docs: <한 줄 요약> (이슈 등록)"`
 4. 푸시한다: `git push origin HEAD:main`
 5. 거절되면 `git fetch origin` 과 `git rebase origin/main` 으로 최신을 받아 1번의 줄 수와 2번의 결정 기록 번호를 다시 보고, 한 번 더 푸시한다. 충돌하면 두 변경이 모두 남게 푼다. 둘 다 남길 수 없으면 `git rebase --abort` 를 하고 6번으로 간다.
 6. 그래도 올리지 못하면 나온 오류와 변경이 남아 있는 등록용 작업 폴더를 알린다. 등록이면 이슈를 만들지 않는다. 폴더와 커밋은 지우지 않는다. 원인이 풀리면 4번부터 잇는다.
