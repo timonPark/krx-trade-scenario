@@ -40,6 +40,7 @@ allowed-tools:
   - Bash(npm run gen:api)
   - Bash(npm run check:api)
   - Bash(bash scripts/tests/issue-graph.test.sh)
+  - Bash(awk 'END { print NR "줄"; exit NR > 200 }' CLAUDE.md)
 ---
 
 인자로 받은 이슈 번호를 이슈 처리 워크플로우로 처리한다. 인자가 없거나 에픽 번호면 `docs/issue-workflow/README.md` 의 "여러 이슈를 동시에 처리하기"대로 하고, 아래 순서는 하지 않는다. 번호 뒤에 글이 있으면 멈춘 지점에 대한 사용자의 답이다 (예: `/issue 12 머지해`). 그 답이 승인인지는 대화로 답한 것과 똑같이 문서대로 읽는다. 번호만 부른 것은 승인이 아니다.
