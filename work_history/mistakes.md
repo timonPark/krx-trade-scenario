@@ -55,3 +55,19 @@
 - 했어야 하는 일: 단계마다 항목을 하나씩 덧붙인다
 - 출처: 0191-plan-measure-explore.md before 1~5, before 7~9
 - 막는 규칙: work_history/README.md 의 "단계마다 하나씩 남긴다", 묶은 제목을 거절하는 `scripts/work_history.py append` (둘 다 이 이력을 적은 뒤에 들어왔다)
+
+## 8. 파일 패턴을 따옴표로 감싸지 않아 zsh 가 명령을 멈췄다 (2의 되풀이)
+
+- 상황: before 2~3 에서 먼저 한 작업 폴더를 찾던 때, CHORE 1 에서 시험 파일을 지우던 때 (두 번)
+- 한 일: `ls -d ../krx-trade-scenario-195*`, `rm -rf ... neg*.txt` 를 그대로 돌려 "no matches found" 가 났다
+- 했어야 하는 일: 맞는 파일이 없을 수 있는 패턴은 따옴표로 감싸 `find` 나 `git ls-files` 에 넘긴다
+- 출처: 0195-command-allowlist.md after 5. 회고
+- 막는 규칙: docs/issue-workflow/README.md 의 "셸" (명령이 읽을 파일 패턴은 따옴표로 감싼다)
+
+## 9. 찾은 결과를 보기 전에 "없다"고 기록했다
+
+- 상황: after 1 에서 바뀐 문서를 읽는 테스트를 찾던 때
+- 한 일: 찾는 명령과 이력 쓰기를 한 번에 돌리며 "바뀐 문서를 읽는 테스트는 없다"고 미리 적었다. 결과에는 하나가 나왔다
+- 했어야 하는 일: 찾은 결과를 읽은 뒤에 이력을 적는다
+- 출처: 0195-command-allowlist.md after 2. 커밋 · 푸시 · PR
+- 막는 규칙: CLAUDE.md 의 "근거" (무엇을 보고 한 말인지 적는다)
