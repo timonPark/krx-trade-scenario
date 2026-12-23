@@ -87,3 +87,11 @@
 - 했어야 하는 일: 패턴을 따옴표로 감싼다
 - 출처: 0163-naver-intraday-flow.md after 5. 회고
 - 막는 규칙: docs/issue-workflow/README.md 의 "셸" (명령이 읽을 파일 패턴은 따옴표로 감싼다)
+
+## 12. before 단계의 이력을 문서를 고친 뒤에 한꺼번에 적었다 (5의 되풀이)
+
+- 상황: before 1~9 를 처리하던 때
+- 한 일: 기록 파일은 먼저 만들었지만, 문서를 고친 뒤 같은 명령에서 before 아홉 단계와 DOCS 1 의 이력을 이어서 적었다
+- 했어야 하는 일: 단계가 끝날 때마다 이력을 적고 다음 단계로 간다
+- 출처: 0223-closed-overlap.md after 5. 회고
+- 막는 규칙: docs/issue-workflow/README.md 의 "전체에 걸리는 규칙" (단계가 끝날 때마다 덧붙인 뒤 다음 단계로 간다)
