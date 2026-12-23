@@ -7,12 +7,13 @@
 | 이슈 카테고리 | DOCS |
 | 시작 시간 | 2026-12-23 11:04 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/210 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
+| 2026-12-23 11:08 | after 3. PR 확인 대기 | |
 
 ## 이력
 
@@ -61,3 +62,7 @@
 내놓는 것: `FEAT` 의 실제 확인 단계가 `categories.md` 의 FEAT 3 과 "실제 확인" 절에 있다.
 그림 캡처: captures/183-issue-workflow.png. 세 줄에 "실제 확인" 칸이 있고, 겹치거나 칸을 넘는 글자가 없다.
 확인하지 못함: 진짜 AI 로 돌린 결과가 PR 에 나오는 것. #170 을 처리할 때 본다.
+
+### 2026-12-23 11:08 after 2. 커밋 · 푸시 · PR
+
+PR https://github.com/timonPark/krx-trade-scenario/pull/210
