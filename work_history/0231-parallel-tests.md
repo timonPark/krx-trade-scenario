@@ -7,12 +7,13 @@
 | 이슈 카테고리 | CHORE |
 | 시작 시간 | 2026-12-23 15:30 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/236 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
+| 2026-12-23 16:29 | PR 확인 대기 | |
 
 ## 이력
 
@@ -85,3 +86,7 @@
 - 백엔드 729 passed, 건너뜀 없음. ruff check, ruff format, 함수 길이 통과. 화면 105 passed, lint, build, `check:api` 통과. `issue-graph.test.sh` 통과 41 실패 0. `CLAUDE.md` 192줄
 - 테스트 수: 728 → 729. 차이는 더한 이름 테스트 하나다
 - 내놓는 것 없음. 바꾼 이름 없음. 규칙 문서는 고치지 않았다
+
+### 2026-12-23 16:29 after 2. 커밋 · 푸시 · PR
+
+edd071d 을 푸시하고 PR 을 만들었다: https://github.com/timonPark/krx-trade-scenario/pull/236
