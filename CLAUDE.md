@@ -186,6 +186,7 @@ after (공통)   테스트·검사 통과 → 커밋·푸시·PR → 사용자�
 cd backend  && uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run python scripts/check_function_length.py
 cd frontend && npm test && npm run lint && npm run build && npm run check:api
 bash scripts/tests/issue-graph.test.sh   # 저장소 루트에서
+awk 'END { print NR "줄"; exit NR > 200 }' CLAUDE.md   # 저장소 루트에서. 200줄을 넘으면 실패한다. 규칙을 지우지 말고, 자세한 것을 docs/issue-workflow/ 로 옮기고 요약을 남긴다
 ```
 
 규칙 판정과 실행 계획 계산을 고쳤으면 `REQUIREMENTS.md` 7장 예시 전략의 해당 줄이 테스트에 있어야 한다.
