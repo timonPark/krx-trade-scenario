@@ -6,7 +6,7 @@
 | 브랜치 | issue/186-list-first |
 | 이슈 카테고리 | DOCS |
 | 시작 시간 | 2026-12-23 11:06 |
-| 완료 시간 | |
+| 완료 시간 | 2026-12-23 11:09 |
 | PR | https://github.com/timonPark/krx-trade-scenario/pull/209 |
 
 ## 중단
@@ -63,3 +63,16 @@
 PR https://github.com/timonPark/krx-trade-scenario/pull/209
 
 after 1단계에서 확인하지 못했다고 적은 `README.md` 의 그림 둘은 푸시한 뒤 GitHub 에서 열어 캡처했다(captures/186-readme-reg.png, captures/186-readme-str.png). 오류 없이 그려진다.
+
+### 2026-12-23 11:09 after 5. 회고
+
+1. 도구: 화면을 눌러 보는 `agent-browser` 명령에 이슈마다 다른 세션 이름을 붙인다
+   - 겪은 일: 열한 세션이 동시에 일해서 브라우저를 나눠 쓰려고 세션 이름을 주었는데, 문서에 방법이 없어 `--session=i186` 을 명령 앞에 붙였다가 모두 실패했다. `AGENT_BROWSER_SESSION=i186` 환경 변수로 바꾸니 되었다 (after 1. 테스트·검사 통과의 눌러 보기).
+   - 고칠 곳: `docs/issue-workflow/README.md` after 1단계의 `agent-browser` 명령 앞에 `export AGENT_BROWSER_SESSION=i<번호>` 를 적는다
+
+이력 기록 명령이 zsh 의 낱말 나누기로 한 번 실패했다. 이미 "셸" 규칙에 있는 것이라 제안하지 않는다.
+
+### 2026-12-23 11:09 after 6. 최종 기록
+
+결과: 하위 이슈가 둘 이상인 등록은 본문보다 목록을 먼저 확인받고, 이때 발행까지 승인받을 수 있다. 요구사항을 좁히는 결정은 여쭌다. 구조 점검 보고서 끝에 할 것과 순서, 하지 않을 것을 추천한다. PR #209 머지 (03ea12c). main 과 충돌 없음.
+확인하지 못함: `/issue-new` 와 `/structure` 를 실제로 부르는 것. 다음에 하위 이슈가 둘 이상인 일을 등록할 때, 그리고 다음 구조 점검에서 본다.
