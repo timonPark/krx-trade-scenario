@@ -7,13 +7,14 @@
 | 이슈 카테고리 | RESEARCH |
 | 시작 시간 | 2026-12-23 14:46 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/237 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
 | 2026-12-23 14:56 | 완료 확인 대기 (RESEARCH) | 2026-12-23 17:10 |
+| 2026-12-23 17:11 | PR 확인 대기 | |
 
 ## 이력
 
@@ -85,3 +86,7 @@ RESEARCH. 이슈의 라벨과 같다.
 - 문서만 바뀜(docs/TRD.md, 이 기록)이라 코드 검사는 돌리지 않음. 대신 TRD.md 를 읽는 test_strategy_conditions.py 44 passed(건너뜀 0), CLAUDE.md 192줄.
 - 최신 main 을 병합함. TRD 11장의 이웃한 줄이 충돌해, main 의 줄(#158, #161, #162)을 모두 남기고 이 이슈의 줄만 지움. 규칙 문서는 고치지 않아 문서만 읽히기와 채점은 대상이 아님.
 - 내놓는 것 넷(호출 방법, 제한 시간, 동시 실행 수, 실패 모양)이 TRD 11장에 있음. 바꾸거나 지운 이름 없음. 화면 변경 없음.
+
+### 2026-12-23 17:11 after 2. 커밋 · 푸시 · PR
+
+커밋, 푸시, PR 생성: https://github.com/timonPark/krx-trade-scenario/pull/237
