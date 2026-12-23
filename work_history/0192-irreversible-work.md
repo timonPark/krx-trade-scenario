@@ -7,12 +7,13 @@
 | 이슈 카테고리 | DOCS |
 | 시작 시간 | 2026-12-23 11:04 |
 | 완료 시간 |  |
-| PR |  |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/206 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
+| 2026-12-23 11:08 | after 3. PR 확인 대기 | |
 
 ## 이력
 
@@ -54,3 +55,7 @@ DOCS 로 확정. 과거 기록: `DATA` 기록은 없음. 관련 기록은 #181(�
 
 바뀐 파일이 모두 문서(.md 와 docs/ 의 HTML)라 코드 검사를 돌리지 않았다. 바뀐 문서 이름으로 `backend/tests/test_*.py` 와 `frontend/tests` 를 찾았고 읽는 테스트가 없었다. 문서를 보는 검사도 아직 없다.
 확인하지 못함: 실제 `DATA` 이슈나 코드 리뷰에서 이 규칙대로 되는지. 다음 해당 이슈에서 본다.
+
+### 2026-12-23 11:08 after 2. 커밋 · 푸시 · PR
+
+PR https://github.com/timonPark/krx-trade-scenario/pull/206
