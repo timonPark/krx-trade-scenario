@@ -186,7 +186,7 @@ Authorization: Bearer <access_token>
 ```
 
 - 시세는 계좌와 무관해 `X-Tossinvest-Account` 가 필요 없다.
-- 종목코드는 6자리 숫자 그대로 쓴다 (`A` 를 붙이지 않는다).
+- 종목코드는 6자리 그대로 쓴다 (`A` 를 붙이지 않는다). 영문자가 든 코드도 있다 (`00680K`, [naver-api.md](naver-api.md) 8절).
 - 매개변수 이름은 `symbols` 다 (복수형).
 
 ```json

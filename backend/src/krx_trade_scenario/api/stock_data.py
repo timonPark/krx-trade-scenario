@@ -9,12 +9,13 @@ from dataclasses import asdict
 from datetime import UTC, date, datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Path
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from krx_trade_scenario.accounts.service import Account
 from krx_trade_scenario.accounts.toss_key import UnlockedToss
 from krx_trade_scenario.api.auth import Refusal, require_account, require_session_toss
+from krx_trade_scenario.api.stock_code import StockCode
 from krx_trade_scenario.broker.toss import FailureReason as TossFailure
 from krx_trade_scenario.broker.toss import TossCandle, TossPrice
 from krx_trade_scenario.collect import stock_dart
@@ -27,7 +28,6 @@ from krx_trade_scenario.collect.stock import read_daily, read_flows, read_price
 from krx_trade_scenario.collect.stock_dart import DisclosureRecord, Period, QuarterReport
 
 router: APIRouter = APIRouter(prefix="/api/stocks")
-StockCode = Annotated[str, Path(pattern=r"^[0-9]{6}$")]
 # 받지 못한 이유: 바깥 서비스의 거절 이유와 자료를 모으며 정한 이유 (collect/missing.py).
 MissingReason = (
     TossFailure
