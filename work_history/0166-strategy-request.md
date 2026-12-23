@@ -191,3 +191,7 @@ FEAT. 이슈의 라벨과 같다.
 - 찾아서 고친 것: 390px 에서 결과 칸의 "통과", "탈락"이 글자 사이에서 꺾였다. 요청 칸의 표에만 낱말 단위로 줄을 바꾸게 했다. 그 뒤 `npm test` 116 passed, lint, build, `check:api` 통과. 규칙을 모든 표에서 이 칸으로 좁힌 것은 캡처 뒤이고, lint 와 build 만 다시 돌렸다
 - 건너뛴 테스트 없음. 내놓는 것 다섯(두 테이블, `add_event`, `STEPS`, `JudgmentLine`, `RejectionReason` 과 고정 화면)이 모두 있다. 바꾸거나 지운 옛 이름 없음
 - 실제 확인 다시: 하지 않음. 리뷰 반영으로 `judge_stock_code` 에서 응답을 판정하는 부분을 함수로 나눴다. 토스를 부르는 코드(`read_daily`)와 판정 내용은 그대로이고 테스트가 지킨다. 키를 이미 지워 다시 하려면 사용자가 키를 또 넣어야 하므로, PR 확인에서 알리고 정하게 한다
+
+### 2026-12-23 17:57 after 2. 커밋 · 푸시 · PR
+
+PR: https://github.com/timonPark/krx-trade-scenario/pull/242
