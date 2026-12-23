@@ -1,0 +1,9 @@
+# 실수 노트
+
+## 1. 명령을 변수에 담아 불러 zsh 가 낱말로 나누지 않았다
+
+- 상황: before 6~9 의 이력 네 개를 한 번에 덧붙이던 때
+- 한 일: `H="python3 scripts/work_history.py append 184"` 로 담고 `$H "<제목>"` 으로 불러 네 번 모두 "no such file or directory" 로 실패했다
+- 했어야 하는 일: 되풀이할 명령은 함수로 만들어 부르거나 `bash -c` 로 돌린다
+- 출처: 0184-retro-mistakes.md DOCS 1. 문서 작성
+- 막는 규칙: docs/issue-workflow/README.md 의 "셸" (따옴표 없는 변수를 낱말로 나누기에 기대는 코드는 `bash -c` 로 돌린다)
