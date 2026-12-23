@@ -8,5 +8,5 @@ disable-model-invocation: true
 
 1. `docs/issue-workflow/structure-review.md` 를 읽는다.
 2. 그 문서의 순서대로 진행한다. 각 단계의 "끝난 상태"가 되면 다음 단계로 간다.
-3. 4단계에서 보고서를 보여 주고, 5단계에서 멈춰 사용자가 후보를 고르기를 기다린다.
-4. 사용자가 후보를 고르면 6단계에서 모양을 대화로 정하고, 7단계에서 이슈 등록(`docs/issue-workflow/registration.md`)으로 넘긴다.
+3. 4단계에서 보고서를 보여 주고 끝에 추천(할 것과 순서, 하지 않을 것)을 붙인다. 5단계에서 이대로 진행할지 여쭙고 멈춘다. 후보가 없으면 추천 없이 끝낸다.
+4. 할 후보가 정해지면 6단계에서 모양을 대화로 정하고, 7단계에서 이슈 등록(`docs/issue-workflow/registration.md`)으로 넘긴다.
