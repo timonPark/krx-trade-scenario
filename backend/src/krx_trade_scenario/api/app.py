@@ -17,6 +17,7 @@ from krx_trade_scenario.api import (
     connection,
     ip_check,
     stock_data,
+    strategy_requests,
     toss_connection,
 )
 from krx_trade_scenario.api.access import SameNetworkOnly
@@ -103,6 +104,7 @@ def create_app() -> FastAPI:
     app.include_router(ip_check.router)
     app.include_router(stock_data.router)
     app.include_router(buying_power.router)
+    app.include_router(strategy_requests.router)
     app.add_exception_handler(auth.Refused, answer_refusal)
     app.add_exception_handler(AccountLocked, answer_locked)
     app.add_exception_handler(RequestValidationError, answer_invalid_request)

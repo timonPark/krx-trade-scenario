@@ -8,6 +8,7 @@
 """
 
 import re
+from collections.abc import Callable, Hashable
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Literal
@@ -22,6 +23,8 @@ NaverFailure = Literal["naver_unreachable", "naver_failed", "naver_changed", "na
 FLOW_DAYS: int = 20
 # 시가총액 목록 한 쪽의 최대 항목 수 (docs/naver-api.md 8절).
 LIST_PAGE_SIZE: int = 100
+# 빠진 항목을 채우려고 목록을 다시 받는 횟수. 실제로 한 번에 1~3개가 빠졌다 (naver-api.md 10절).
+MAX_LIST_READS: int = 5
 HEADERS: dict[str, str] = {"User-Agent": "Mozilla/5.0"}
 # "+44,749", "-6,159", "0" 처럼 부호와 세 자리마다 쉼표가 붙은 정수.
 QUANTITY_PATTERN: re.Pattern[str] = re.compile(r"[+-]?\d{1,3}(,\d{3})*")
@@ -125,25 +128,74 @@ def parse_listed(item: object) -> ListedStock:
     return ListedStock(*(str(value) for value in values))
 
 
-def fetch_listed_page(market: str, page: int) -> tuple[list[ListedStock], int]:
-    """한 쪽의 종목과 전체 수. 모양이 다르면 ServiceRefused("naver", "naver_changed")."""
+def fetch_page(path: str, key: str, page: int) -> tuple[list[object], int]:
+    """목록 한 쪽의 항목과 전체 수. 모양이 다르면 ServiceRefused("naver", "naver_changed")."""
     params: dict[str, str] = {"page": str(page), "pageSize": str(LIST_PAGE_SIZE)}
     try:
-        body: object = request_naver(f"/api/stocks/marketValue/{market}", params).json()
-        if not isinstance(body, dict) or not isinstance(body.get("stocks"), list):
+        body: object = request_naver(path, params).json()
+        if not isinstance(body, dict) or not isinstance(body.get(key), list):
             raise ValueError(body)
-        return [parse_listed(item) for item in body["stocks"]], int(body["totalCount"])
+        return body[key], int(body["totalCount"])
     except (ValueError, KeyError, TypeError):
         raise ServiceRefused("naver", "naver_changed") from None
 
 
-def fetch_listed_stocks(market: str) -> list[ListedStock]:
-    """시장(KOSPI, KOSDAQ)의 시가총액 목록 전부. ETF·ETN 도 들어 있다 (docs/naver-api.md 8절)."""
-    found: list[ListedStock] = []
+def fetch_all_pages[T](path: str, key: str, parse: Callable[[object], T]) -> list[T]:
+    """목록의 끝까지. 끝을 넘긴 쪽은 404 가 오기도 하므로 전체 수를 채우면 멈춘다."""
+    found: list[T] = []
     page: int = 1
     while True:
-        stocks, total = fetch_listed_page(market, page)
-        found += stocks
-        if not stocks or len(found) >= total:
+        items, total = fetch_page(path, key, page)
+        try:
+            found += [parse(item) for item in items]
+        except ValueError:
+            raise ServiceRefused("naver", "naver_changed") from None
+        if not items or len(found) >= total:
             return found
         page += 1
+
+
+def fetch_without_gaps[T: Hashable](path: str, key: str, parse: Callable[[object], T]) -> list[T]:
+    """목록을 빠짐없이. 쪽을 넘기는 사이 순서가 바뀌면 겹친 만큼 빠지므로, 다시 받아 채운다."""
+    found: dict[T, None] = {}
+    for _ in range(MAX_LIST_READS):
+        items: list[T] = fetch_all_pages(path, key, parse)
+        found |= dict.fromkeys(items)
+        if len(found) >= len(items):
+            return list(found)
+    raise ServiceRefused("naver", "naver_changed")
+
+
+def fetch_listed_stocks(market: str) -> list[ListedStock]:
+    """시장(KOSPI, KOSDAQ)의 시가총액 목록 전부. ETF·ETN 도 들어 있다 (docs/naver-api.md 8절)."""
+    return fetch_all_pages(f"/api/stocks/marketValue/{market}", "stocks", parse_listed)
+
+
+@dataclass(frozen=True)
+class Theme:
+    """네이버 증권의 테마 하나."""
+
+    number: int
+    name: str
+
+
+def parse_theme(item: object) -> Theme:
+    if not isinstance(item, dict):
+        raise ValueError(item)
+    number: object = item.get("no")
+    name: object = item.get("name")
+    if not isinstance(number, int) or not isinstance(name, str) or not name:
+        raise ValueError(item)
+    return Theme(number, name)
+
+
+def fetch_themes() -> list[Theme]:
+    """테마 전부. 하나도 없으면 모양이 바뀐 것이다 (docs/naver-api.md 10절)."""
+    themes: list[Theme] = fetch_without_gaps("/api/stocks/theme", "groups", parse_theme)
+    if not themes:
+        raise ServiceRefused("naver", "naver_changed")
+    return themes
+
+
+def fetch_theme_stocks(number: int) -> list[ListedStock]:
+    return fetch_without_gaps(f"/api/stocks/theme/{number}", "stocks", parse_listed)

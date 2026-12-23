@@ -2,7 +2,7 @@
 import type { ReactElement } from 'react'
 
 // numeric 이면 첫 칸 밖의 칸을 숫자로 보고 오른쪽에 맞춘다. 머리글이 없으면 thead 를 그리지 않는다.
-export type TableProps = { label: string; columns: string[]; rows: string[][]; numeric?: boolean }
+export type TableProps = { label: string; columns: readonly string[]; rows: string[][]; numeric?: boolean }
 
 export default function Table({ label, columns, rows, numeric = true }: TableProps): ReactElement {
   const align = (i: number): string | undefined => (numeric && i > 0 ? 'num' : undefined)

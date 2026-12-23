@@ -47,6 +47,7 @@ RefusalReason = (
         "toss_key_locked",
         "unreachable",
         "invalid_request",
+        "request_not_found",
     ]
     | TossFailure
     | TelegramFailure

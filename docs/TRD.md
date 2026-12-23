@@ -80,30 +80,35 @@ prototype/
 |---|---|---|
 | `accounts` | 아이디, 비밀번호 해시, 역할(사용자·관리자), 정지 여부 | 수정 가능 |
 | `account_secrets` | 비밀번호로 암호화된 토스 키, 서버 열쇠로 암호화된 텔레그램 정보, 암호화에 쓴 소금 값, 선택한 계좌 | 교체만 |
+| `strategy_requests` | 전략 요청. 계정, 종목코드, 종목 이름, 테마, 상태(판정중·작성 불가·작성됨), 단계, 사유, 요청 시각, 판정이 끝난 시각 | 종목 이름과 테마(요청 직후 한 번), 상태, 단계, 사유, 끝난 시각만 바뀜 |
 | `strategies` | 계정, 종목, 상태, 전략(JSONB), 전략 원문, 작성 근거 자료(JSONB), 투입 금액, 실행 계획(JSONB), 승인 기한, 끝난 사유, 손익 | 상태와 금액만 바뀜. 전략 내용은 바뀌지 않음 |
 | `positions` | 전략별 보유 수량, 진입분·증액분, 누적 매수액, 누적 매도액, 현재 손절선 | 체결 때마다 갱신 |
 | `orders` | 전략, 단계, 매수·매도, 수량, 가격, 유형, 토스 주문 번호, 상태, 체결 수량, 거부 사유 | 상태 갱신 |
-| `events` | 실행 기록. 전략, 시각, 종류, 주체, 내용(JSONB) | **추가만** |
+| `events` | 실행 기록. 계정, 요청, 전략, 시각, 종류, 주체, 내용(JSONB). 작성 불가는 전략 없이 요청에만 걸린다 | **추가만** |
 | `minute_checks` | 전략, 시각, 가격, 조건별 판정 결과(JSONB) | **추가만** |
 | `notifications` | 계정, 시각, 내용, 전송 결과 | **추가만** |
 
-- `events` 와 `minute_checks` 는 수정·삭제 권한을 애플리케이션 계정에 주지 않는다.
+- `events` 와 `minute_checks` 의 수정과 삭제는 저장소의 트리거가 거절한다. 애플리케이션이 테이블의 주인으로 붙어 권한을 빼는 것으로는 막지 못한다. `events` 는 #166 에서 걸었고, `minute_checks` 는 만들 때 건다. 트리거는 행을 고치고 지우는 것만 막고, 테이블을 통째로 비우는 `TRUNCATE` 는 막지 않는다 (테스트가 쓴다).
+- 작성 가능 판정 표의 줄(항목·결과·값)은 따로 테이블을 두지 않고 `events` 의 `step_judged` 에 남긴다. 화면의 표도 여기서 읽는다. 판정 단계를 더하는 자리는 `writability/steps.py` 의 `STEPS` 다.
 - 한 계정에서 진행 중(켜짐·멈춤)인 전략이 하나라는 규칙은 부분 유일 인덱스로 저장소가 보장한다.
 - 다른 계정의 행은 모든 조회에서 계정 조건으로 걸러진다. 관리자용 조회는 `accounts` 와 전략의 상태 열만 읽는 별도 경로다.
 
 ### 관계 (ERD)
 
-`accounts` 와 `sessions` 는 #5 에서, `account_secrets` 의 `account_id` 와 `telegram_encrypted` 는 #7 에서, 토스 키 열은 #8 에서, IP 확인 열은 #9 에서 만들어 열이 확정됐다 ("만들어짐" 표시). 나머지는 위 표를 관계로 그린 설계이고, 열 이름과 타입은 각 테이블을 만드는 이슈에서 확정한 뒤 이 그림에 반영한다. 같은 그림이 `README.md` 에도 있으므로 함께 고친다. `sessions` 와 `accounts` 의 잠금 열(#6 에서 만들어짐), `account_secrets` 의 IP 확인 열(#9 에서 만들어짐)은 M1 에픽(#1)에서 더하기로 한 것이다.
+`accounts` 와 `sessions` 는 #5 에서, `account_secrets` 의 `account_id` 와 `telegram_encrypted` 는 #7 에서, 토스 키 열은 #8 에서, IP 확인 열은 #9 에서, `strategy_requests` 와 `events` 는 #166 에서 만들어 열이 확정됐다 ("만들어짐" 표시). 나머지는 위 표를 관계로 그린 설계이고, 열 이름과 타입은 각 테이블을 만드는 이슈에서 확정한 뒤 이 그림에 반영한다. 같은 그림이 `README.md` 에도 있으므로 함께 고친다. `sessions` 와 `accounts` 의 잠금 열(#6 에서 만들어짐), `account_secrets` 의 IP 확인 열(#9 에서 만들어짐)은 M1 에픽(#1)에서 더하기로 한 것이다.
 
 ```mermaid
 erDiagram
     accounts ||--o| account_secrets : "비밀 정보 (계정마다 한 줄)"
     accounts ||--o{ sessions : "로그인한 세션"
+    accounts ||--o{ strategy_requests : "전략 요청"
     accounts ||--o{ strategies : "전략"
+    accounts ||--o{ events : "실행 기록"
     accounts ||--o{ notifications : "알림"
     strategies ||--o| positions : "보유"
     strategies ||--o{ orders : "주문"
-    strategies ||--o{ events : "실행 기록"
+    strategy_requests |o--o{ events : "요청과 판정의 기록"
+    strategies |o--o{ events : "전략의 기록"
     strategies ||--o{ minute_checks : "1분 확인"
 
     accounts {
@@ -131,6 +136,18 @@ erDiagram
         varchar64 id PK "쿠키 토큰의 HMAC 값. 만들어짐 (#5)"
         bigint account_id FK
         timestamptz expires_at "로그인한 때부터 12시간"
+    }
+    strategy_requests {
+        bigint id PK "만들어짐 (#166)"
+        bigint account_id FK
+        varchar6 stock_code "종목코드 6자리"
+        text stock_name "종목 이름. 토스에서 받지 못했거나 없는 종목이면 빈 값"
+        jsonb stock_themes "네이버 증권의 테마 이름들. 받지 못했으면 빈 값, 어느 테마에도 없으면 []"
+        text status "judging 판정중, rejected 작성 불가, written 작성됨"
+        text stage "판정중일 때만. 진행 중인 단계 이름 또는 waiting_next 다음 단계 대기"
+        text reason "작성 불가일 때만. 사유"
+        timestamptz requested_at "요청 시각"
+        timestamptz decided_at "판정이 끝난 시각"
     }
     strategies {
         bigint id PK
@@ -170,12 +187,14 @@ erDiagram
         text reject_reason "거부 사유"
     }
     events {
-        bigint id PK
-        bigint strategy_id FK
+        bigint id PK "만들어짐 (#166)"
+        bigint account_id FK "필수"
+        bigint request_id FK "전략 요청에서 생긴 일이면 그 요청"
+        bigint strategy_id "비울 수 있다. 외래 키는 strategies 를 만드는 #171 이 건다"
         timestamptz occurred_at "시각"
-        text kind "종류"
-        text actor "주체"
-        jsonb content "내용"
+        text kind "종류. strategy_requested, step_judged, request_rejected"
+        text actor "주체. user 사용자, checker 확인기"
+        jsonb content "내용. step_judged 는 판정 표의 한 줄"
     }
     minute_checks {
         bigint id PK

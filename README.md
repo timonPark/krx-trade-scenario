@@ -50,17 +50,20 @@ work_history/  이슈를 처리한 과정의 기록
 
 ## 저장 구조 (ERD)
 
-테이블 아홉 개와 그 관계다. `accounts` 와 `sessions` 는 만들어졌고("만들어짐" 표시), **나머지는 아직 설계도다.** 열 이름과 타입은 각 테이블을 만드는 이슈에서 확정한다. "(M1)" 은 M1 에서 더하기로 한 것이다. 원본은 [docs/TRD.md](docs/TRD.md) 4장이고, 바뀌면 두 곳을 함께 고친다.
+테이블 열 개와 그 관계다. `accounts`, `account_secrets`, `sessions`, `strategy_requests`, `events` 는 만들어졌고("만들어짐" 표시), **나머지는 아직 설계도다.** 열 이름과 타입은 각 테이블을 만드는 이슈에서 확정한다. "(M1)" 은 M1 에서 더하기로 한 것이다. 원본은 [docs/TRD.md](docs/TRD.md) 4장이고, 바뀌면 두 곳을 함께 고친다.
 
 ```mermaid
 erDiagram
     accounts ||--o| account_secrets : "비밀 정보 (계정마다 한 줄)"
     accounts ||--o{ sessions : "로그인한 세션"
+    accounts ||--o{ strategy_requests : "전략 요청"
     accounts ||--o{ strategies : "전략"
+    accounts ||--o{ events : "실행 기록"
     accounts ||--o{ notifications : "알림"
     strategies ||--o| positions : "보유"
     strategies ||--o{ orders : "주문"
-    strategies ||--o{ events : "실행 기록"
+    strategy_requests |o--o{ events : "요청과 판정의 기록"
+    strategies |o--o{ events : "전략의 기록"
     strategies ||--o{ minute_checks : "1분 확인"
 
     accounts {
@@ -88,6 +91,18 @@ erDiagram
         varchar64 id PK "쿠키 토큰의 HMAC 값. 만들어짐 (#5)"
         bigint account_id FK
         timestamptz expires_at "로그인한 때부터 12시간"
+    }
+    strategy_requests {
+        bigint id PK "만들어짐 (#166)"
+        bigint account_id FK
+        varchar6 stock_code "종목코드 6자리"
+        text stock_name "종목 이름. 토스에서 받지 못했거나 없는 종목이면 빈 값"
+        jsonb stock_themes "네이버 증권의 테마 이름들. 받지 못했으면 빈 값, 어느 테마에도 없으면 []"
+        text status "judging 판정중, rejected 작성 불가, written 작성됨"
+        text stage "판정중일 때만. 진행 중인 단계 이름 또는 waiting_next 다음 단계 대기"
+        text reason "작성 불가일 때만. 사유"
+        timestamptz requested_at "요청 시각"
+        timestamptz decided_at "판정이 끝난 시각"
     }
     strategies {
         bigint id PK
@@ -127,12 +142,14 @@ erDiagram
         text reject_reason "거부 사유"
     }
     events {
-        bigint id PK
-        bigint strategy_id FK
+        bigint id PK "만들어짐 (#166)"
+        bigint account_id FK "필수"
+        bigint request_id FK "전략 요청에서 생긴 일이면 그 요청"
+        bigint strategy_id "비울 수 있다. 외래 키는 strategies 를 만드는 #171 이 건다"
         timestamptz occurred_at "시각"
-        text kind "종류"
-        text actor "주체"
-        jsonb content "내용"
+        text kind "종류. strategy_requested, step_judged, request_rejected"
+        text actor "주체. user 사용자, checker 확인기"
+        jsonb content "내용. step_judged 는 판정 표의 한 줄"
     }
     minute_checks {
         bigint id PK

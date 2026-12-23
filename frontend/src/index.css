@@ -54,6 +54,7 @@ h2 { font-size: 15px; font-weight: 700; margin-bottom: 12px; }
 @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
 .pill { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; border: 1px solid var(--line); background: #fff; white-space: nowrap; }
 .pill.on { background: var(--ok-tint); color: var(--ok); border-color: transparent; }
+.pill.no { background: var(--danger-tint); color: #8f2020; border-color: transparent; }
 
 /* 시안의 표 (디자인 시스템의 Table). */
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
@@ -62,6 +63,8 @@ td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
 tr:last-child td { border-bottom: 0; }
 .num { text-align: right; }
 .tbl { overflow-x: auto; }
+/* 좁은 화면에서 "통과" 같은 낱말이 글자 사이에서 꺾이지 않는다 */
+[aria-labelledby='request-title'] td { word-break: keep-all; }
 td:first-child { white-space: nowrap; }
 
 /* 시안의 수치 칸과 절 제목 (디자인 시스템의 StatGrid, Heading). */
@@ -75,6 +78,7 @@ h2.section { margin: 18px 0 8px; }
 .progress > div { height: 100%; background: var(--brand); transition: width .2s; }
 .pending { margin-top: 14px; padding: 14px; border-radius: 10px; background: var(--bg); color: var(--muted); font-size: 13px; }
 .stock-code { text-transform: uppercase; }
+input.request-code { max-width: 260px; }
 .stock-title { margin: 16px 0 0; }
 .note ul { margin: 6px 0 0 18px; }
 

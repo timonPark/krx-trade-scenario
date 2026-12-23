@@ -5,6 +5,7 @@ import type { components } from './api-types.gen'
 
 export type RefusalReason = components['schemas']['Refusal']['reason']
 export type MissingReason = components['schemas']['MissingItem']['reason']
+export type RejectionReason = NonNullable<components['schemas']['StrategyRequest']['reason']>
 // 공통 문구가 없는 이유. not_logged_in 은 문구 대신 로그인 화면으로 가고, invalid_request 는
 // 화면마다 뜻이 다르며(종목 자료: 종목코드), too_few_candles 는 일봉 수를 넣어 만든다.
 type ScreenOwnedReason = 'not_logged_in' | 'invalid_request' | 'too_few_candles'
@@ -37,4 +38,12 @@ export const REASON_MESSAGES: Record<Reason, string> = {
   naver_failed: '네이버 증권이 자료를 주지 않았습니다. 잠시 뒤 다시 해 주세요',
   naver_changed: '네이버 증권의 응답 모양이 바뀌었습니다',
   naver_no_data: '네이버 증권에 수급 자료가 없습니다',
+  request_not_found: '전략 요청을 찾을 수 없습니다',
+}
+
+// 작성 불가의 사유 → 결론 아래에 보이는 문구. 어떤 값이었는지는 판정 표의 줄이 말한다.
+export const REJECTION_MESSAGES: Record<RejectionReason, string> = {
+  stock_not_found: '토스증권에 없는 종목입니다. 종목코드를 확인해 주세요',
+  few_trading_days: '거래한 날이 모자랍니다',
+  no_data: '판정에 필요한 자료를 받지 못했습니다 (자료 없음)',
 }

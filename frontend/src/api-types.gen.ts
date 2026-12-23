@@ -268,6 +268,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/strategy-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask Strategy */
+        post: operations["ask_strategy_api_strategy_requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/strategy-requests/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check Ready
+         * @description 요청하기 전에 화면이 부른다. 토스 키가 없거나 다시 로그인해야 하면 409.
+         */
+        get: operations["check_ready_api_strategy_requests_ready_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/strategy-requests/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Strategy Request
+         * @description 다른 계정의 요청도 없는 요청과 똑같이 404 다.
+         */
+        get: operations["read_strategy_request_api_strategy_requests__request_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -417,6 +474,26 @@ export interface components {
             checked_at: string | null;
         };
         /**
+         * JudgedLine
+         * @description 작성 불가 표의 한 줄: 항목, 결과, 값. 자료를 받지 못했으면 missing_reason 이 있다.
+         */
+        JudgedLine: {
+            /**
+             * Item
+             * @enum {string}
+             */
+            item: "stock_code" | "daily_count";
+            /** Missing Reason */
+            missing_reason: ("invalid_key" | "ip_not_allowed" | "no_account" | "stock_not_found" | "unreachable") | ("no_dart_key" | "dart_unreachable" | "dart_key_refused" | "dart_limit" | "dart_failed") | ("naver_unreachable" | "naver_failed" | "naver_changed" | "naver_no_data") | ("too_few_candles" | "no_report" | "not_in_dart" | "not_in_report" | "no_previous_report") | null;
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "passed" | "failed" | "missing" | "not_checked";
+            /** Value */
+            value: string | null;
+        };
+        /**
          * Locked
          * @description 잠긴 계정의 423 본문. reason 은 늘 "locked" 다.
          */
@@ -485,12 +562,20 @@ export interface components {
             standalone: number | null;
         };
         /**
+         * Readiness
+         * @description 전략을 요청할 수 있는가. 할 수 없으면 이 응답 대신 409 와 이유가 온다.
+         */
+        Readiness: {
+            /** Ready */
+            ready: boolean;
+        };
+        /**
          * Refusal
          * @description 실패한 요청의 본문. reason 으로 화면이 안내 문구를 고른다.
          */
         Refusal: {
             /** Reason */
-            reason: ("not_logged_in" | "suspended" | "wrong_credentials" | "unknown_account" | "wrong_password" | "no_toss_key" | "toss_key_locked" | "unreachable" | "invalid_request") | ("invalid_key" | "ip_not_allowed" | "no_account" | "stock_not_found" | "unreachable") | ("invalid_token" | "chat_not_found" | "unreachable") | ("no_dart_key" | "dart_unreachable" | "dart_key_refused" | "dart_limit" | "dart_failed") | ("naver_unreachable" | "naver_failed" | "naver_changed" | "naver_no_data");
+            reason: ("not_logged_in" | "suspended" | "wrong_credentials" | "unknown_account" | "wrong_password" | "no_toss_key" | "toss_key_locked" | "unreachable" | "invalid_request" | "request_not_found") | ("invalid_key" | "ip_not_allowed" | "no_account" | "stock_not_found" | "unreachable") | ("invalid_token" | "chat_not_found" | "unreachable") | ("no_dart_key" | "dart_unreachable" | "dart_key_refused" | "dart_limit" | "dart_failed") | ("naver_unreachable" | "naver_failed" | "naver_changed" | "naver_no_data");
         };
         /** StockDailyData */
         StockDailyData: {
@@ -544,6 +629,46 @@ export interface components {
             /** Missing */
             missing: components["schemas"]["MissingItem"][];
             price: components["schemas"]["StockPrice"] | null;
+        };
+        /** StrategyAsk */
+        StrategyAsk: {
+            /** Stock Code */
+            stock_code: string;
+        };
+        /**
+         * StrategyRequest
+         * @description 전략 요청 하나. stage 는 판정중일 때만, reason 과 decided_at 은 판정이 끝났을 때만 있다.
+         *
+         *     stock_name 은 토스에서 받지 못했거나 없는 종목이면 비어 있다. stock_themes 는 네이버
+         *     증권의 테마이고, 받지 못했으면 null, 어느 테마에도 없으면 빈 목록이다.
+         */
+        StrategyRequest: {
+            /** Decided At */
+            decided_at: string | null;
+            /** Id */
+            id: number;
+            /** Lines */
+            lines: components["schemas"]["JudgedLine"][];
+            /** Reason */
+            reason: ("stock_not_found" | "few_trading_days" | "no_data") | null;
+            /**
+             * Requested At
+             * Format: date-time
+             */
+            requested_at: string;
+            /** Stage */
+            stage: ("stock_code" | "daily_count") | "waiting_next" | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "judging" | "rejected" | "written";
+            /** Stock Code */
+            stock_code: string;
+            /** Stock Name */
+            stock_name: string | null;
+            /** Stock Themes */
+            stock_themes: string[] | null;
         };
         /** TelegramSetting */
         TelegramSetting: {
@@ -1464,6 +1589,186 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    ask_strategy_api_strategy_requests_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                krx_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StrategyAsk"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrategyRequest"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    check_ready_api_strategy_requests_ready_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                krx_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Readiness"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    read_strategy_request_api_strategy_requests__request_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: number;
+            };
+            cookie?: {
+                krx_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrategyRequest"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
