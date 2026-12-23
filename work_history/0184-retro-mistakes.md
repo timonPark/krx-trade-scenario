@@ -7,12 +7,13 @@
 | 이슈 카테고리 | DOCS |
 | 시작 시간 | 2026-12-23 11:04 |
 | 완료 시간 |  |
-| PR |  |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/208 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
+| 2026-12-23 11:08 | after 3. PR 확인 대기 | |
 
 ## 이력
 
@@ -65,3 +66,7 @@ DOCS. 이슈에 붙은 라벨과 같다.
 완료 기준 다섯을 문서에서 하나씩 짚었다: 회고 절의 "순서"·"거르는 세 질문"·예외 둘·양식, 등록 문서의 "받아들인 회고 제안", `/issue-new` 3번과 `CLAUDE.md` 의 확인 문단, `work_history/README.md` 의 "실수 노트", 같은 문서 "쓰는 규칙"의 "사용자의 지적은 그때 적는다".
 그림: captures/184-issue-registration.png, captures/184-issue-workflow.png 를 봤다. 등록 그림의 새 줄이 "GitHub 프로젝트" 카드에 있어 어울리지 않아 옮기고 다시 캡처했다. 두 그림을 브라우저로 열고 등록 그림의 "사용자 확인" 상자를 눌러 페이지 오류 0건.
 알릴 것: 처리 그림의 "마일스톤은 구현 순서 여덟 단계다"는 아홉이 맞다(M3.5). 이 이슈와 관련이 없어 고치지 않았다.
+
+### 2026-12-23 11:08 after 2. 커밋 · 푸시 · PR
+
+PR https://github.com/timonPark/krx-trade-scenario/pull/208 을 만들었다. 만들기 전 `origin/main` 에 새 커밋은 없었다.
