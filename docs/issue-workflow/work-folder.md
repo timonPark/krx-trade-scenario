@@ -51,7 +51,7 @@ cd <작업 폴더>/frontend && npm ci
 cd <작업 폴더>/backend && mkdir -p .cache && { [ -e .cache/backtest ] || ln -s <원래 폴더>/backend/.cache/backtest .cache/backtest; }
 ```
 
-자료 모으기(`krx-backtest collect`)를 돌리거나 고치는 이슈는 복사본을 쓴다. 링크로 돌리면 원래 자료를 덮어쓴다.
+자료 모으기(`krx-backtest collect`)를 돌리거나 고치는 이슈는 복사본을 쓴다. 링크로 돌리면 원래 자료를 덮어쓴다. 원래 자료를 지우거나 덮어써야 하면 [되돌릴 수 없는 작업](README.md#되돌릴-수-없는-작업)이다.
 
 ```bash
 cd <작업 폴더>/backend && mkdir -p .cache && { [ -e .cache/backtest ] || cp -R <원래 폴더>/backend/.cache/backtest .cache/backtest; }
@@ -81,6 +81,16 @@ cd <작업 폴더> && KRX_DATABASE_URL=<주소> scripts/dev-servers.sh start
 ```
 
 `<주소>` 는 `.env` 의 `KRX_DATABASE_URL`(없으면 `postgresql+psycopg://krx:krx@127.0.0.1:54320/krx_trade_scenario`)에서 끝의 이름만 `krx_trade_scenario_<번호>` 로 바꾼 것이다. 새 데이터베이스에는 계정이 없다. 화면을 다 봤으면 서버를 끄고 지운다: `cd <원래 폴더> && docker compose exec -T db dropdb -U krx krx_trade_scenario_<번호>`
+
+**자료까지 복사한 저장소**는 [되돌릴 수 없는 작업](README.md#되돌릴-수-없는-작업)을 시험할 때 쓴다. 위의 새 데이터베이스는 비어 있어 바뀌는 건수를 볼 수 없다. 원래 저장소는 읽기만 한다.
+
+```bash
+cd <원래 폴더> && docker compose exec -T db createdb -U krx krx_trade_scenario_<번호>_copy
+cd <원래 폴더> && docker compose exec -T db sh -c 'pg_dump -U krx krx_trade_scenario | psql -q -v ON_ERROR_STOP=1 -U krx -d krx_trade_scenario_<번호>_copy'
+cd <작업 폴더>/backend && KRX_DATABASE_URL=<주소> uv run alembic upgrade head   # 마이그레이션을 시험할 때만
+```
+
+`<주소>` 는 위와 같되 끝의 이름이 `krx_trade_scenario_<번호>_copy` 다. 돌리기 전과 뒤에 바뀔 표의 건수를 센다. 복사본에는 계정과 암호화된 키도 들어 있으므로 다 봤으면 지운다: `cd <원래 폴더> && docker compose exec -T db dropdb -U krx krx_trade_scenario_<번호>_copy`
 
 **두 이슈가 함께 마이그레이션을 더하면** 끝이 둘로 갈라진다. 마이그레이션을 더한 이슈는 PR 을 만들기 전(after 2단계)과 머지 직전(after 4단계)에 본다.
 
