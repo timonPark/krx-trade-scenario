@@ -7,12 +7,13 @@
 | 이슈 카테고리 | DOCS |
 | 시작 시간 | 2026-12-23 11:04 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/201 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
+| 2026-12-23 11:06 | after 3. PR 확인 대기 | |
 
 ## 이력
 
@@ -46,3 +47,7 @@
 ### 2026-12-23 11:05 after 1. 테스트·검사 통과
 
 문서만 바뀌어 코드 검사를 돌리지 않았다. 바뀐 문서 셋의 이름을 `backend/tests`, `frontend/tests` 에서 찾았고 읽는 테스트가 없었다. "실행과 검사"에 문서를 보는 검사는 아직 없다.
+
+### 2026-12-23 11:06 after 2. 커밋 · 푸시 · PR
+
+PR https://github.com/timonPark/krx-trade-scenario/pull/201 . 푸시할 때 `origin/main` 의 최신과 충돌이 없었다.
