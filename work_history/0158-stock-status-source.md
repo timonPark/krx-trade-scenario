@@ -126,3 +126,8 @@ RESEARCH. 이슈의 라벨과 같다.
 ### 2026-12-23 14:56 after 2. 커밋 · 푸시 · PR
 
 커밋 264baa1, PR https://github.com/timonPark/krx-trade-scenario/pull/221
+
+### 2026-12-23 14:57 after 1. 테스트·검사 통과 (머지 충돌 뒤)
+
+- #163 (PR #220) 이 먼저 머지되어 `REQUIREMENTS.md` 9장이 충돌했다. 이웃한 두 줄을 서로 다르게 고친 것이라, 수급 줄은 `main` 의 것, 상태·구분 줄은 이 이슈의 것을 남겼다. `docs/naver-api.md` 는 저절로 합쳐졌고 절 번호(1~9)가 그대로다. 규칙 문서는 바뀌지 않아 뜻 견주기는 하지 않는다.
+- 바뀐 문서를 읽는 테스트 셋: 77 passed. `CLAUDE.md` 192줄. PR 확인은 충돌을 푼 뒤에 받는다.
