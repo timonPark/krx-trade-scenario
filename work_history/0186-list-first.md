@@ -7,12 +7,13 @@
 | 이슈 카테고리 | DOCS |
 | 시작 시간 | 2026-12-23 11:06 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/209 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
+| 2026-12-23 11:08 | after 3. PR 확인 대기 | |
 
 ## 이력
 
@@ -56,3 +57,9 @@
 - 옛 문구("선택 대기", "고르지 않음", "직접 점검 8가지" 등) 검색: 0건. `git diff --check` 통과.
 - 등록 그림 캡처: captures/186-issue-registration.png. 글자가 칸을 넘지 않고 "하위 이슈 초안"이 사용자를 기다리는 색이다. 하위 이슈 초안 → 초안 점검 → 테마 버튼을 눌렀고 페이지 오류 0건.
 - 확인하지 못함: `/issue-new` 와 `/structure` 를 실제로 부르는 것. 머지 뒤의 확인 방법이다. `README.md` 의 mermaid 그림 둘은 그려 보지 않았다.
+
+### 2026-12-23 11:08 after 2. 커밋 · 푸시 · PR
+
+PR https://github.com/timonPark/krx-trade-scenario/pull/209
+
+after 1단계에서 확인하지 못했다고 적은 `README.md` 의 그림 둘은 푸시한 뒤 GitHub 에서 열어 캡처했다(captures/186-readme-reg.png, captures/186-readme-str.png). 오류 없이 그려진다.
