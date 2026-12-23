@@ -7,13 +7,14 @@
 | 이슈 카테고리 | RESEARCH |
 | 시작 시간 | 2026-12-23 14:46 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/226 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
 | 2026-12-23 14:54 | 완료 확인 대기 (RESEARCH 2) | 2026-12-23 15:22 |
+| 2026-12-23 15:24 | PR 확인 대기 | |
 
 ## 이력
 
@@ -91,3 +92,8 @@ RESEARCH. 이슈의 라벨과 같다.
 
 문서만 바뀌어 코드 검사를 돌리지 않았다. 바뀐 문서를 읽는 테스트 네 파일(test_financials, test_stock_dart, test_strategy_conditions, test_strategy_example)이 99 passed (58 + 41), 건너뜀 0. CLAUDE.md 192줄.
 내놓는 것: "DART 재무의 예외와 그때의 판정"이 docs/dart-api.md 4절에 있다. 옛 이름 없음. 규칙 문서는 고치지 않았다. 키 값은 변경에 없다 (grep 0건).
+
+### 2026-12-23 15:24 after 2. 커밋 · 푸시 · PR
+
+https://github.com/timonPark/krx-trade-scenario/pull/226
+main 을 병합하며 REQUIREMENTS.md 9장의 DART 줄과 네이버 줄(#163)이 충돌해 두 변경을 모두 남겼다.
