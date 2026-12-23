@@ -7,7 +7,7 @@
 | 이슈 카테고리 | DOCS |
 | 시작 시간 | 2026-12-23 18:28 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/245 |
 
 ## 중단
 
@@ -75,3 +75,7 @@ DOCS. 이슈에 붙은 것과 같다
 ### 2026-12-23 18:29 after 1. 테스트·검사 통과
 
 문서만 바뀌어 코드 검사를 돌리지 않음. 대신 `REQUIREMENTS.md` 를 읽는 `test_strategy_example.py` 14 passed (건너뜀 없음), `CLAUDE.md` 192줄. 규칙 문서를 고치지 않아 문서만 읽히기와 채점은 하지 않음. 내놓는 것(요구사항)이 있고, 바꾼 옛 이름 없음, 화면 변경 없음.
+
+### 2026-12-23 18:29 after 2. 커밋 · 푸시 · PR
+
+PR: https://github.com/timonPark/krx-trade-scenario/pull/245
