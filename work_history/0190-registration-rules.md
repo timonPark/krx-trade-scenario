@@ -7,12 +7,13 @@
 | 이슈 카테고리 | DOCS |
 | 시작 시간 | 2026-12-23 11:04 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/207 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
+| 2026-12-23 11:08 | after 3. PR 확인 대기 | |
 
 ## 이력
 
@@ -58,3 +59,7 @@
 바뀐 파일이 문서(`.md`, `docs/` 의 HTML)뿐이라 코드 검사를 돌리지 않았다. 바뀐 문서를 읽는 테스트를 찾았으나 없었다. `git diff --check` 이상 없음.
 그림 캡처: captures/190-issue-registration.png. 바꾼 두 칸의 글자가 칸을 넘지 않는다.
 확인하지 못함: 이슈의 "확인 방법"(실제 등록에서 문서 커밋이 이슈보다 먼저 만들어지는 것). 머지된 뒤 문서를 고치는 첫 등록에서 볼 수 있다.
+
+### 2026-12-23 11:08 after 2. 커밋 · 푸시 · PR
+
+PR https://github.com/timonPark/krx-trade-scenario/pull/207
