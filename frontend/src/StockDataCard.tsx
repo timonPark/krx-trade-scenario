@@ -1,7 +1,7 @@
 import { useRef, useState, type ChangeEvent, type ReactElement } from 'react'
 import type { Result } from './api'
 import NoteView from './NoteView'
-import { isStockCode, PART_NAMES, readStockPart, type PartBodies, type PartName, type StockParts } from './stock'
+import { PART_NAMES, readStockPart, STOCK_CODE_REFUSAL, toStockCode, type PartBodies, type PartName, type StockParts } from './stock'
 import { Heading, Notice, Pending, ProgressBar, StatGrid } from './design'
 import { dailyRows, flowRows, indicatorRows, missingLines, receivedCount, topStats } from './stockView'
 import { DISCLOSURE_COLUMNS, toFinanceView, type FinanceView } from './financeView'
@@ -32,7 +32,8 @@ export default function StockDataCard(): ReactElement {
       <h2 id="stock-title">종목 자료</h2>
       <label htmlFor="stock-code">종목코드</label>
       <div className="row">
-        <input id="stock-code" inputMode="numeric" maxLength={6} value={form.stockCode} onChange={(e: ChangeEvent<HTMLInputElement>) => form.changeStockCode(e.target.value.trim())} />
+        {/* 값을 넣는 도중에 대문자로 바꾸면 가운데를 고칠 때 커서가 끝으로 튄다. 보이는 모양만 바꾸고 값은 누를 때 바꾼다. */}
+        <input id="stock-code" className="stock-code" maxLength={6} value={form.stockCode} onChange={(e: ChangeEvent<HTMLInputElement>) => form.changeStockCode(e.target.value.trim())} />
         <button className="btn" disabled={form.sending} onClick={form.submit}>자료 보기</button>
       </div>
       <NoteView note={form.note} />
@@ -54,7 +55,7 @@ function usePartReader(request: { current: number }, form: Submit, setShown: Set
 }
 
 // 새로 누르거나 종목코드를 고치면 앞의 자료를 지우고, 아직 오지 않은 앞 요청의 칸도 버린다.
-// 종목코드가 6자리 숫자가 아니면 서버에 보내지 않는다. 다섯 칸이 모두 올 때까지 버튼을 막는다.
+// 종목코드가 숫자와 영문 6자리가 아니면 서버에 보내지 않는다. 다섯 칸이 모두 올 때까지 버튼을 막는다.
 function useStockForm(): StockForm {
   const [stockCode, setStockCode] = useState<string>('')
   const [shown, setShown] = useState<Shown | null>(null)
@@ -64,10 +65,10 @@ function useStockForm(): StockForm {
 
   function submit(): void {
     const id: number = ++request.current
-    if (!isStockCode(stockCode)) return form.refuse('종목코드는 숫자 6자리입니다')
+    const asked: string | null = toStockCode(stockCode)
+    if (asked === null) return form.refuse(STOCK_CODE_REFUSAL)
     form.clear()
-    setShown({ stockCode, parts: {} })
-    for (const part of PART_NAMES) void readPart(id, stockCode, part)
+    startReading(id, asked, readPart, setShown)
   }
 
   function changeStockCode(value: string): void {
@@ -77,6 +78,12 @@ function useStockForm(): StockForm {
   }
 
   return { stockCode, changeStockCode, shown, note: form.note, sending: isReceiving(shown), submit }
+}
+
+// 빈 칸들을 먼저 보이고, 다섯 칸을 한꺼번에 부른다.
+function startReading(id: number, stockCode: string, readPart: ReadPart, setShown: SetShown): void {
+  setShown((): Shown => ({ stockCode, parts: {} }))
+  for (const part of PART_NAMES) void readPart(id, stockCode, part)
 }
 
 function isReceiving(shown: Shown | null): boolean {

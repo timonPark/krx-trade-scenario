@@ -1,4 +1,5 @@
 import hashlib
+import os
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -45,19 +46,22 @@ from tests.fake_toss import (
 TEST_DATABASE_BASE: str = "krx_trade_scenario_test"
 
 
-def database_name_for(repo_root: Path) -> str:
+def database_name_for(repo_root: Path, worker: str = "") -> str:
     """테스트 DB 이름. 작업 폴더마다 달라 동시에 돌려도 서로 기다리지 않는다 (#156).
 
     본 작업 폴더(.git 이 폴더)는 기본 이름이고, git worktree 로 만든 작업 폴더(.git 이 파일)는
-    루트 경로의 sha256 앞 8자를 붙인다.
+    루트 경로의 sha256 앞 8자를 붙인다. 나눠 돌면 워커 이름(gw0 등)도 붙인다 (#231).
     """
+    suffix: str = f"_{worker}" if worker else ""
     if (repo_root / ".git").is_dir():
-        return TEST_DATABASE_BASE
+        return f"{TEST_DATABASE_BASE}{suffix}"
     digest: str = hashlib.sha256(str(repo_root.resolve()).encode()).hexdigest()[:8]
-    return f"{TEST_DATABASE_BASE}_{digest}"
+    return f"{TEST_DATABASE_BASE}_{digest}{suffix}"
 
 
-TEST_DATABASE: str = database_name_for(REPO_ROOT)
+# pytest-xdist 가 워커마다 넣는 환경변수. 나누지 않고 돌리면 없다.
+XDIST_WORKER: str = os.environ.get("PYTEST_XDIST_WORKER", "")
+TEST_DATABASE: str = database_name_for(REPO_ROOT, XDIST_WORKER)
 TEST_SESSION_SECRET: str = "test-only-session-secret-0123456789abcdef"
 TEST_PASSWORD: str = "테스트-비밀번호-1234"
 TEST_TELEGRAM_KEY: str = "test-only-telegram-key-0123456789abcdef"
@@ -152,8 +156,18 @@ def create_test_database_if_missing(url: str) -> None:
     admin.dispose()
 
 
+def drop_test_database(url: str) -> None:
+    admin: Engine = create_engine(
+        make_url(url).set(database="postgres"), isolation_level="AUTOCOMMIT"
+    )
+    with admin.connect() as connection:
+        connection.execute(text(f'DROP DATABASE IF EXISTS "{TEST_DATABASE}" WITH (FORCE)'))
+    admin.dispose()
+
+
 @pytest.fixture(scope="session")
-def migrated_test_database() -> None:
+def migrated_test_database() -> Iterator[None]:
+    """최신 마이그레이션의 테스트 DB. 워커의 것은 쌓이지 않게 끝나면 지운다."""
     url: str = build_test_database_url()
     create_test_database_if_missing(url)
     with pytest.MonkeyPatch.context() as patch:
@@ -161,6 +175,9 @@ def migrated_test_database() -> None:
         get_settings.cache_clear()
         command.upgrade(Config(str(REPO_ROOT / "backend" / "alembic.ini")), "head")
     get_settings.cache_clear()
+    yield
+    if XDIST_WORKER:
+        drop_test_database(url)
 
 
 def empty_test_tables(session: Session) -> None:

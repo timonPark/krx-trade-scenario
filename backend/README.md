@@ -7,12 +7,14 @@ uv sync
 uv run alembic upgrade head          # 저장소가 떠 있어야 한다 (루트에서 docker compose up -d)
 uv run krx-trade-scenario create-admin  # 처음 한 번: 관리자 계정을 만든다 (아이디와 비밀번호를 묻는다)
 uv run krx-trade-scenario serve --reload
-uv run pytest
+uv run pytest                        # 넷으로 나눠 동시에 돈다. 나누지 않으려면 uv run pytest -n 0
 uv run ruff check . && uv run ruff format --check .   # 타입 표기(ANN) 포함
 uv run python scripts/check_function_length.py         # 함수 하나 20줄 이내 (빈 줄, 주석, docstring 제외)
 ```
 
 서버를 띄우려면 `.env` 에 `KRX_SESSION_SECRET` 과 `KRX_TELEGRAM_KEY` 가 각각 32자 이상으로 있어야 한다 (만드는 방법은 `.env.example`). 테스트는 같은 PostgreSQL 에 테스트 전용 데이터베이스를 만들어 쓰고, 개발용 데이터베이스는 건드리지 않는다. 이름은 작업 폴더마다 다르다: 본 작업 폴더는 `krx_trade_scenario_test`, git worktree 로 만든 작업 폴더는 `krx_trade_scenario_test_<8글자>` 다. 그래서 두 작업 폴더에서 테스트를 동시에 돌려도 서로 기다리지 않는다 (#156).
+
+테스트는 워커 넷(pytest-xdist)에 나뉘어 돌고, 워커마다 이름 끝에 `_gw0`~`_gw3` 이 붙은 테스트 데이터베이스를 따로 쓴다 (#231). 워커의 것은 테스트가 끝나면 지워진다. 도중에 강제로 끄면 남는데, 다음에 돌릴 때 다시 쓰고 지운다. `print` 나 디버거(`breakpoint()`)로 원인을 찾을 때, 테스트를 적힌 차례대로 돌릴 때는 `-n 0` 을 붙인다. 같은 작업 폴더에서 테스트 명령 둘을 동시에 돌리지 않는다. 같은 데이터베이스를 써서 서로 깨뜨린다.
 
 지운 작업 폴더의 테스트 데이터베이스는 남는다. 저장소 루트에서 목록을 보고 지운다 (지금 쓰는 작업 폴더의 것을 지워도 다음 테스트 때 다시 만들어진다):
 

@@ -27,12 +27,15 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
+    "pytest-xdist>=3.9.0",
     "ruff>=0.17.6",
     "time-machine>=3.6.0",
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# 넷으로 나눠 동시에 돈다. 나누지 않으려면 -n 0 (README.md). worksteal: 먼저 끝난 워커가 남은 것을 가져간다.
+addopts = "-n 4 --dist worksteal"
 
 [tool.ruff]
 line-length = 100

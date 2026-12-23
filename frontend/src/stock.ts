@@ -24,9 +24,10 @@ export type DailyFlow = components['schemas']['DailyFlow']
 export type Indicators = components['schemas']['Indicators']
 export type IndicatorRow = { key: keyof Indicators; label: string; format: (value: number) => string }
 
+export const STOCK_CODE_REFUSAL: string = '종목코드는 숫자와 영문 6자리입니다'
 const STOCK_REFUSALS: Record<Reason | 'invalid_request', string> = {
   ...REASON_MESSAGES,
-  invalid_request: '종목코드는 숫자 6자리입니다',
+  invalid_request: STOCK_CODE_REFUSAL,
 }
 const INDICATOR_LABELS: Record<keyof Indicators, string> = {
   ma5: '이동평균 5일', ma20: '이동평균 20일', ma60: '이동평균 60일', ma120: '이동평균 120일',
@@ -39,8 +40,9 @@ const MISSING_REASONS: Record<Reason, string> = {
   ip_not_allowed: '토스증권이 이 PC 의 IP 를 허용하지 않습니다',
 }
 
-export function isStockCode(text: string): boolean {
-  return /^[0-9]{6}$/.test(text)
+// 종목코드가 아니면 null. 모양을 먼저 본다: 대문자로 먼저 바꾸면 "ß" 가 "SS" 로 늘어나 5글자도 통과한다.
+export function toStockCode(text: string): string | null {
+  return /^[0-9A-Za-z]{6}$/.test(text) ? text.toUpperCase() : null
 }
 
 function formatNumber(value: number): string {
