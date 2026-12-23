@@ -183,3 +183,21 @@
 - 했어야 하는 일: 적기 전에 출력에서 명령으로 센다
 - 출처: 0158-stock-status-source.md RESEARCH 1. 조사 (개수 바로잡음)
 - 막는 규칙: work_history/README.md 의 "쓰는 규칙" (개수는 세어서 적는다)
+
+## 24. 파일 패턴을 따옴표로 감싸지 않아 zsh 가 명령을 멈췄다 (2, 8, 11, 13, 18의 되풀이)
+
+- 상황: before 6 에서 결정 기록이 있는지 보던 때
+- 한 일: `ls -d docs/adr/*` 를 그대로 돌려 "no matches found" 가 났다
+- 했어야 하는 일: 패턴을 따옴표로 감싸거나 폴더 이름으로 본다
+- 출처: 0230-live-check-ask.md after 5. 회고
+- 막는 규칙: docs/issue-workflow/README.md 의 "셸" (명령이 읽을 파일 패턴은 따옴표로 감싼다)
+
+- 15 막힘: docs/issue-workflow/categories.md 의 "실제 확인" (#230)
+
+## 25. before 6~9 의 이력을 플랜의 첫 단계를 돌리기 시작한 뒤에 한꺼번에 적었다 (5, 12, 16, 19, 22의 되풀이)
+
+- 상황: 다른 이슈의 답을 기다리는 동안 이 이슈를 함께 준비하던 때
+- 한 일: before 5 를 적은 뒤 바로 고치기 전 시간을 재기 시작했고, before 6~9 는 그 뒤에 한 명령에서 이어서 적었다
+- 했어야 하는 일: 플랜까지 적은 뒤에 재기 시작한다
+- 출처: 0231-parallel-tests.md after 5. 회고
+- 막는 규칙: docs/issue-workflow/README.md 의 "전체에 걸리는 규칙" (단계가 끝날 때마다 덧붙인 뒤 다음 단계로 간다)
