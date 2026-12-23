@@ -7,12 +7,13 @@
 | 이슈 카테고리 | DOCS |
 | 시작 시간 | 2026-12-23 10:23 |
 | 완료 시간 |  |
-| PR |  |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/196 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
+| 2026-12-23 10:29 | after 3. PR 확인 대기 | |
 
 ## 이력
 
@@ -59,3 +60,7 @@
 - 그림 캡처: `captures/180-issue-workflow.png`, `captures/180-readme.png`. 누를 것은 없다.
 - 문서를 다시 읽다가 머지 명령이 출력 없이 실패해 `OPEN` 인 경우에 할 일이 없는 것을 찾아 더했다.
 - "추가 의견"으로 찾으니 규칙 문서와 그림에 남은 곳이 없다.
+
+### 2026-12-23 10:29 after 2. 커밋 · 푸시 · PR
+
+PR https://github.com/timonPark/krx-trade-scenario/pull/196 . 커밋, 푸시, PR 만들기를 따로 돌렸다.
