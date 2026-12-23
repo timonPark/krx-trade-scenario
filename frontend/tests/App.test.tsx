@@ -651,10 +651,36 @@ test('받지 못한 항목은 "받지 못한 자료" 아래에 이유와 함께 
   expect(screen.queryByText(/원$/)).toBeNull()
 })
 
-test('종목코드가 숫자 6자리가 아니면 서버에 보내지 않고 안내한다', async () => {
+// "abcdß" 는 대문자로 먼저 바꾸면 "ABCDSS" 6자리가 된다.
+test.each(['06827', '0068-K', '00680가', 'abcdß'])('종목코드가 숫자와 영문 6자리가 아니면(%s) 서버에 보내지 않고 안내한다', async (stockCode: string) => {
+  await readStock({}, stockCode)
+
+  expect((await screen.findByRole('alert')).textContent).toBe('종목코드는 숫자와 영문 6자리입니다')
+})
+
+test('영문자가 든 종목코드를 소문자로 넣으면 대문자 코드의 자료를 받는다', async () => {
+  const routes: Routes = Object.fromEntries(Object.entries(stockRoutes(PRICE_DATA)).map(([url, answer]) => [url.replace('068270', '00680K'), answer]))
+  await readStock(routes, '00680k')
+
+  expect(await screen.findByText('00680K 현재가')).toBeTruthy()
+  expect(await screen.findByText('100,000원')).toBeTruthy()
+})
+
+test('종목코드 가운데에 소문자를 끼워 넣어도 넣은 자리에 차례대로 들어간다', async () => {
+  const routes: Routes = Object.fromEntries(Object.entries(stockRoutes(PRICE_DATA)).map(([url, answer]) => [url.replace('068270', '0AB68K'), answer]))
+  await readStock(routes, '068K')
+  const user: UserEvent = userEvent.setup()
+
+  await user.type(screen.getByLabelText('종목코드'), 'ab', { initialSelectionStart: 1, initialSelectionEnd: 1 })
+  await user.click(screen.getByRole('button', { name: '자료 보기' }))
+
+  expect(await screen.findByText('0AB68K 현재가')).toBeTruthy()
+})
+
+test('휴대폰에서 영문도 넣을 수 있게 종목코드 칸에 숫자판을 띄우지 않는다', async () => {
   await readStock({}, '06827')
 
-  expect((await screen.findByRole('alert')).textContent).toBe('종목코드는 숫자 6자리입니다')
+  expect(screen.getByLabelText('종목코드').getAttribute('inputmode')).not.toBe('numeric')
 })
 
 test('받은 자료에는 종목코드가 함께 보이고, 종목코드를 고치면 앞의 자료가 사라진다', async () => {
