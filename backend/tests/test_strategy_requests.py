@@ -221,3 +221,30 @@ def test_request_number_too_big_for_the_store_is_refused(toss_connected: Connect
     response: Response = toss_connected().get(f"/api/strategy-requests/{2**63}")
 
     assert (response.status_code, response.json()) == (422, {"reason": "invalid_request"})
+
+
+def test_request_carries_the_stock_name(toss_connected: Connect, fake_toss: FakeToss) -> None:
+    client: TestClient = toss_connected()
+
+    asked: dict[str, Any] = ask(client).json()
+
+    assert asked["stock_name"] == "셀트리온"
+    assert client.get(f"/api/strategy-requests/{asked['id']}").json()["stock_name"] == "셀트리온"
+
+
+def test_missing_stock_name_does_not_stop_the_judgment(
+    toss_connected: Connect, fake_toss: FakeToss
+) -> None:
+    fake_toss.stocks_failure = (500, "internal-error")
+
+    body: dict[str, Any] = ask(toss_connected()).json()
+
+    assert (body["stock_name"], body["stage"]) == (None, "waiting_next")
+
+
+def test_unknown_stock_has_no_name(toss_connected: Connect, fake_toss: FakeToss) -> None:
+    fake_toss.histories = {}
+
+    body: dict[str, Any] = ask(toss_connected(), "999999").json()
+
+    assert (body["stock_name"], body["reason"]) == (None, "stock_not_found")

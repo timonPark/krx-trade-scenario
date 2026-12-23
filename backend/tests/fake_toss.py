@@ -26,6 +26,7 @@ TOSS_READ_PATHS: frozenset[str] = frozenset(
         "/oauth2/token",
         "/api/v1/accounts",
         "/api/v1/prices",
+        "/api/v1/stocks",
         "/api/v1/candles",
         "/api/v1/buying-power",
     }
@@ -107,6 +108,9 @@ class FakeToss:
     price_failure: tuple[int, str] | None = None
     # 정해 두면 현재가 200 응답의 result 를 이것으로 바꾼다 (비었거나 모양이 틀린 응답).
     price_result: list[dict[str, object]] | None = None
+    # 종목 정보의 이름. 여기 없는 종목은 실제처럼 200 에 빈 배열이다. 정해 두면 실패로 답한다.
+    stock_names: dict[str, str] = field(default_factory=lambda: {"068270": "셀트리온"})
+    stocks_failure: tuple[int, str] | None = None
     # 일봉: 돌려줄 개수(오늘 봉 포함), 진행 중인 오늘 봉을 맨 앞에 넣을지, 정해 두면 일봉의 실패.
     candle_count: int = 200
     with_today_candle: bool = False
@@ -199,6 +203,17 @@ class FakeToss:
         symbol: str = parse_qs(query).get("symbols", [""])[0]
         item: dict[str, str] = {"symbol": symbol, "timestamp": FAKE_PRICE_AT}
         return 200, {"result": [{**item, "lastPrice": FAKE_PRICE, "currency": "KRW"}]}
+
+    def answer_stocks(self, query: str, authorization: str) -> TossAnswer:
+        refused: TossAnswer | None = self.refuse_token(authorization)
+        if refused is not None:
+            return refused
+        if self.stocks_failure is not None:
+            return self.stocks_failure[0], toss_error(self.stocks_failure[1], "정해 둔 실패")
+        symbol: str = parse_qs(query).get("symbols", [""])[0]
+        name: str | None = self.stock_names.get(symbol)
+        found: dict[str, object] = {"symbol": symbol, "name": name, "securityType": "STOCK"}
+        return 200, {"result": [] if name is None else [found]}
 
     def answer_candles(self, authorization: str) -> TossAnswer:
         refused: TossAnswer | None = self.refuse_token(authorization)
@@ -295,6 +310,8 @@ class FakeToss:
             return self.answer_accounts(authorization)
         if route == "GET /api/v1/prices":
             return self.answer_prices(query, authorization)
+        if route == "GET /api/v1/stocks":
+            return self.answer_stocks(query, authorization)
         if route == "GET /api/v1/candles" and self.histories is not None:
             return self.answer_history(query, authorization)
         if route == "GET /api/v1/candles":

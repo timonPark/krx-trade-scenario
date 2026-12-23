@@ -63,6 +63,11 @@ export function toConclusion(request: StrategyRequest): Conclusion {
   return { pill, tone: 'info', title: '지금 볼 수 있는 항목은 모두 통과했습니다', lines: ['나머지 판정은 아직 준비 중이라 여기서 멈춥니다. 전략은 만들어지지 않았습니다'] }
 }
 
+// 없는 종목은 이름도 없으므로, 받지 못한 것과 가른다.
+export function nameMissing(request: StrategyRequest): boolean {
+  return request.stock_name === null && request.reason !== 'stock_not_found'
+}
+
 export function timeText(request: StrategyRequest): string {
   const asked: string = `요청 ${formatCheckedAt(request.requested_at)}`
   return request.decided_at === null ? asked : `${asked} · 판정 ${formatCheckedAt(request.decided_at)}`

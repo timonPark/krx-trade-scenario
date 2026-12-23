@@ -9,8 +9,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from krx_trade_scenario.accounts.toss_key import TossKey
+from krx_trade_scenario.broker.toss import fetch_stock_name
 from krx_trade_scenario.history.events import add_event, list_request_events
 from krx_trade_scenario.history.models import EventRow
+from krx_trade_scenario.outbound import ServiceRefused
 from krx_trade_scenario.writability.models import StrategyRequestRow
 from krx_trade_scenario.writability.steps import (
     STEPS,
@@ -35,6 +37,7 @@ def request_strategy(
     """요청을 저장하고 판정한다. 모든 단계를 통과하면 판정중(다음 단계 대기)으로 남는다."""
     now: datetime = datetime.now(UTC)
     request: StrategyRequestRow = open_request(db, account_id, stock_code, now)
+    save_stock_name(db, request, toss_key)
     run_steps(db, request, JudgmentSource(stock_code, toss_key, now), STEPS)
     return request
 
@@ -50,6 +53,15 @@ def open_request(
     add_event(db, account_id, request.id, "strategy_requested", "user", {"stock_code": stock_code})
     db.commit()
     return request
+
+
+def save_stock_name(db: Session, request: StrategyRequestRow, toss_key: TossKey) -> None:
+    """화면이 무슨 종목인지 보이게 이름을 남긴다. 판정 기준이 아니므로 받지 못해도 판정은 한다."""
+    try:
+        request.stock_name = fetch_stock_name(toss_key, request.stock_code)
+    except ServiceRefused:
+        return
+    db.commit()
 
 
 def run_steps(

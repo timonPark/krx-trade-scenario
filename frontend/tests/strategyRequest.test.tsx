@@ -15,7 +15,7 @@ const FOUND: JudgedLine = { item: 'stock_code', result: 'passed', value: '토스
 const TOO_FEW: JudgedLine = { item: 'daily_count', result: 'failed', value: '87거래일 (120거래일 이상이어야 함)', missing_reason: null }
 const NOT_CHECKED: JudgedLine = { item: 'daily_count', result: 'not_checked', value: null, missing_reason: null }
 const REJECTED: StrategyRequest = {
-  id: 7, stock_code: '068270', status: 'rejected', stage: null, reason: 'few_trading_days',
+  id: 7, stock_code: '068270', stock_name: '셀트리온', status: 'rejected', stage: null, reason: 'few_trading_days',
   requested_at: '2026-12-11T01:15:00Z', decided_at: '2026-12-11T01:15:02Z', lines: [FOUND, TOO_FEW],
 }
 
@@ -87,6 +87,18 @@ test('없는 종목이면 같은 말을 되풀이하지 않고 사유가 한 줄
   await ask({ status: 201, body: { ...REJECTED, reason: 'stock_not_found', lines: [unknown, NOT_CHECKED] } })
 
   expect((await screen.findAllByRole('listitem')).map((item: HTMLElement) => item.textContent)).toEqual(['토스증권에 없는 종목입니다. 종목코드를 확인해 주세요'])
+})
+
+test('무슨 종목인지 이름과 종목코드가 함께 보인다', async () => {
+  await ask({ status: 201, body: REJECTED })
+
+  expect((await screen.findByRole('heading', { level: 3, name: '셀트리온 068270' }))).toBeTruthy()
+})
+
+test('종목 이름을 받지 못하면 그렇다고 보인다', async () => {
+  await ask({ status: 201, body: { ...REJECTED, stock_name: null } })
+
+  expect(await screen.findByText('종목 이름을 받지 못했습니다')).toBeTruthy()
 })
 
 test('두 단계를 통과하면 판정중이고 여기서 멈춘다는 안내가 보인다', async () => {

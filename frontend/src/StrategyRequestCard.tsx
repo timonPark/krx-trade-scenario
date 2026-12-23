@@ -3,7 +3,7 @@ import type { Result } from './api'
 import { Heading, Notice, Pending } from './design'
 import NoteView from './NoteView'
 import { STOCK_CODE_REFUSAL, toStockCode } from './stock'
-import { checkReady, LINE_COLUMNS, lineRows, requestStrategy, timeText, toConclusion, type Conclusion, type Readiness, type StrategyRequest } from './strategyRequest'
+import { checkReady, LINE_COLUMNS, lineRows, nameMissing, requestStrategy, timeText, toConclusion, type Conclusion, type Readiness, type StrategyRequest } from './strategyRequest'
 import { useSubmit, type Note, type Submit } from './submit'
 import Table from './Table'
 
@@ -97,8 +97,12 @@ function RequestResult({ request }: { request: StrategyRequest }): ReactElement 
   const conclusion: Conclusion = toConclusion(request)
   return (
     <>
-      <div className="row between stock-title">
-        <div><strong>{request.stock_code}</strong><p className="sub">{timeText(request)}</p></div>
+      <div className="row between">
+        <div>
+          <h3 className="stock-title">{request.stock_name && `${request.stock_name} `}<span className="sub">{request.stock_code}</span></h3>
+          {nameMissing(request) && <p className="sub">종목 이름을 받지 못했습니다</p>}
+          <p className="sub">{timeText(request)}</p>
+        </div>
         <span className={request.status === 'rejected' ? 'pill no' : 'pill'}>{conclusion.pill}</span>
       </div>
       <Notice tone={conclusion.tone} title={conclusion.title} lines={conclusion.lines} />

@@ -638,6 +638,8 @@ export interface components {
         /**
          * StrategyRequest
          * @description 전략 요청 하나. stage 는 판정중일 때만, reason 과 decided_at 은 판정이 끝났을 때만 있다.
+         *
+         *     stock_name 은 토스에서 받지 못했거나 없는 종목이면 비어 있다.
          */
         StrategyRequest: {
             /** Decided At */
@@ -662,6 +664,8 @@ export interface components {
             status: "judging" | "rejected" | "written";
             /** Stock Code */
             stock_code: string;
+            /** Stock Name */
+            stock_name: string | null;
         };
         /** TelegramSetting */
         TelegramSetting: {

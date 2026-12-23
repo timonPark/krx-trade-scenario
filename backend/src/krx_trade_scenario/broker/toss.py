@@ -14,7 +14,7 @@ from typing import Literal
 from urllib.parse import urlencode
 
 import httpx
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from krx_trade_scenario.accounts.toss_key import TossKey
 from krx_trade_scenario.config import get_settings
@@ -72,6 +72,20 @@ class PriceItem(BaseModel):
 
 class PricesAnswer(BaseModel):
     result: list[PriceItem]
+
+
+class StockItem(BaseModel):
+    """종목 정보 하나에서 쓰는 것 (docs/toss-api.md 11절)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    name: str
+
+
+class StocksAnswer(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    result: list[StockItem]
 
 
 @dataclass(frozen=True)
@@ -314,6 +328,18 @@ def fetch_price(key: TossKey, stock_code: str) -> TossPrice:
     except (ValidationError, IndexError):
         raise ServiceRefused("toss", "unreachable") from None
     return TossPrice(price=item.last_price, at=item.timestamp)
+
+
+def fetch_stock_name(key: TossKey, stock_code: str) -> str | None:
+    """종목 이름. 토스는 없는 종목에 200 과 빈 배열을 주므로 그때는 None. 실패는 ServiceRefused."""
+    response: httpx.Response = get_with_shared_token(key, f"/api/v1/stocks?symbols={stock_code}")
+    if response.status_code != 200:
+        raise ServiceRefused("toss", reason_for_read_failure(response))
+    try:
+        found: list[StockItem] = StocksAnswer.model_validate_json(response.content).result
+    except ValidationError:
+        raise ServiceRefused("toss", "unreachable") from None
+    return found[0].name if found else None
 
 
 def to_candle(item: CandleItem) -> TossCandle:

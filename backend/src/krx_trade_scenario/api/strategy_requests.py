@@ -60,12 +60,16 @@ class JudgedLine(BaseModel):
 
 
 class StrategyRequest(BaseModel):
-    """전략 요청 하나. stage 는 판정중일 때만, reason 과 decided_at 은 판정이 끝났을 때만 있다."""
+    """전략 요청 하나. stage 는 판정중일 때만, reason 과 decided_at 은 판정이 끝났을 때만 있다.
+
+    stock_name 은 토스에서 받지 못했거나 없는 종목이면 비어 있다.
+    """
 
     model_config = ConfigDict(frozen=True)
 
     id: int
     stock_code: str
+    stock_name: str | None
     status: RequestStatus
     stage: Stage | None
     reason: RejectionReason | None
@@ -78,6 +82,7 @@ def to_strategy_request(db: Session, row: StrategyRequestRow) -> StrategyRequest
     return StrategyRequest(
         id=row.id,
         stock_code=row.stock_code,
+        stock_name=row.stock_name,
         status=row.status,
         stage=row.stage,
         reason=row.reason,
