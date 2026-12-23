@@ -158,6 +158,43 @@ GET https://m.stock.naver.com/api/stocks/marketValue/{KOSPI|KOSDAQ}?page={1~}&pa
 - KRX KIND 상장법인목록(`kind.krx.co.kr/corpgeneral/corpList.do?method=download&searchType=13`, EUC-KR HTML 표): 지금 상장된 회사 2,771개(유가 828, 코스닥 1,835, 코넥스 108)이지만 회사 단위라 우선주가 없다.
 - KRX 정보데이터시스템의 전 종목 목록: 로그인이 필요하다 (`LOGOUT` 응답).
 
+## 9. 종목의 상태 (관리종목)
+
+**확인함** (#158, 2026-12-23 14:46~14:49 장중 실제 조회)
+
+토스에 관리종목 값이 없어서 ([toss-api.md](toss-api.md) 11절) 관리종목은 여기서 받는다.
+
+```
+GET https://m.stock.naver.com/api/stock/{종목코드}/basic
+```
+
+| 항목 | 필드 | 해당할 때 | 해당하지 않을 때 |
+|---|---|---|---|
+| 관리종목 | `isManagement` | `true` | **키가 없다** |
+| 거래정지 | `tradeStopType.name` | `HALTED` | `TRADING` |
+| 투자경고, 투자위험 | `marketAlertType.code` | `02` 투자경고, `03` 투자위험 (`01` 은 투자주의) | 키가 없다 |
+| ETF, ETN | `stockEndType` | `etf`, `etn` | `stock` |
+| 정리매매, 리츠, 스팩 | 없음 | | |
+
+- **맞춰 봄**: 네이버 관리종목 목록(`/api/stocks/management/{KOSPI|KOSDAQ}`) 213개와 한국거래소 공시 사이트(KIND) 관리종목 213개가 모두 같았고, 213개의 `/basic` 에 모두 `isManagement: true` 가 있었다. 우선주는 자기 코드로 따로 들어 있다 (004545 깨끗한나라우).
+- 거래정지·투자경고·투자위험은 토스 값을 쓴다. 네이버 값은 견주는 데만 썼다.
+- 영문자가 든 우선주 코드(`00680K`)도 같은 모양으로 온다. 이 종목은 관리종목이 아니라 `isManagement` 가 없었다.
+- **없는 종목, 상장폐지된 종목, 형식이 틀린 코드는 409 에 `{"code":"StockConflict"}`** 다.
+- **키가 없는 것이 "관리종목 아님"이다.** 그래서 네이버가 필드 이름을 바꾸면 관리종목을 놓친다. `itemCode` 가 물은 종목과 같은지, `tradeStopType` 이 있는지를 함께 보아 응답의 모양이 그대로인지 확인한다. 이것으로도 `isManagement` 만 바뀐 것은 알 수 없다.
+
+**대안: KIND 관리종목 목록** (키 없음). 전체 목록이라 있고 없음이 분명하다.
+
+```
+GET https://kind.krx.co.kr/investwarn/adminissue.do?method=searchAdminIssueSub&currentPageSize=3000&pageIndex=1&orderMode=2&orderStat=D&forward=adminissue_down&marketType=
+```
+
+- EUC-KR 의 HTML 표로 온다 (`종목명`, `종목코드`, `지정일`, `지정사유`). 예: 대동, 000490, 2026-12-21, 회생절차개시신청.
+
+**확인하지 못함**
+
+- `isManagement` 가 장중에 바뀌는지. 지정된 날의 언제 반영되는지 보지 못했다.
+- KIND 가 실패할 때의 모양.
+
 ## 구현이 기억할 것
 
 - 수량(주)이다. 금액이 아니다.
