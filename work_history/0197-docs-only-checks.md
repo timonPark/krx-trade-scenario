@@ -7,12 +7,13 @@
 | 이슈 카테고리 | DOCS |
 | 시작 시간 | 2026-12-23 10:35 |
 | 완료 시간 |  |
-| PR |  |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/198 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
+| 2026-12-23 10:38 | after 3. PR 확인 대기 | |
 
 ## 이력
 
@@ -33,3 +34,7 @@
 ### 2026-12-23 10:38 after 1. 테스트·검사 통과
 
 새 규칙이 머지되기 전이라 예전 규칙대로 전체를 돌렸다. pytest 는 저장소를 쓰는 13개 파일(224 passed, 152초)과 나머지(445 passed, 56초)로 나눠 동시에 돌렸다. 합 669 로 모은 테스트 수와 같다. ruff check·format, 함수 길이, 화면의 테스트·lint·build·check:api 통과. 화면과 그림은 바뀌지 않았다.
+
+### 2026-12-23 10:38 after 2. 커밋 · 푸시 · PR
+
+PR https://github.com/timonPark/krx-trade-scenario/pull/198
