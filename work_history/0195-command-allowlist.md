@@ -7,12 +7,13 @@
 | 이슈 카테고리 | CHORE |
 | 시작 시간 | 2026-12-23 14:23 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/219 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
+| 2026-12-23 14:36 | PR 확인 대기 | |
 
 ## 이력
 
@@ -119,3 +120,8 @@ CHORE. 이슈에 붙은 라벨과 같다.
 | 실수 노트 번호 | 실수 | 판정 | 이유 |
 |---|---|---|---|
 | 6 | 충돌 계산 중인 것을 말하지 않고 머지를 여쭸다 | 안 막힘 | PR 을 알리며 멈출 때 읽는 글을 고쳤지만 `mergeable` 을 보라는 말은 없다 |
+
+### 2026-12-23 14:36 after 2. 커밋 · 푸시 · PR
+
+PR #219: https://github.com/timonPark/krx-trade-scenario/pull/219
+바로잡음: after 1 에 "바뀐 문서를 읽는 테스트는 없다"고 적었지만 `test_work_history_script.py` 가 `README.md` 로 찾아진다. 문장을 고친 뒤 다시 돌려 62 passed.
