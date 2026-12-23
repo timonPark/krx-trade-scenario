@@ -39,3 +39,19 @@
 - 했어야 하는 일: before 5단계에서 기록부터 만들고, 단계가 끝날 때마다 항목을 하나씩 덧붙인다
 - 출처: 0182-check-means.md before 1~9
 - 막는 규칙: docs/issue-workflow/README.md 의 "기록" (단계가 끝날 때마다 이력을 덧붙인 뒤 다음 단계로 간다)
+
+## 6. PR 이 충돌하는지 계산 중인 것을 보고도 말하지 않고 머지를 여쭀다
+
+- 상황: after 3 에서 PR 주소를 알리며 머지 여부를 여쭙던 때. 열한 이슈가 같은 문서를 동시에 고치고 있었다
+- 한 일: `mergeable` 이 `UNKNOWN` 인 출력을 보고도 다시 보지 않았고, 확인하지 못했다고 말하지도 않았다. 사용자가 충돌을 물은 뒤에 `CONFLICTING` 인 것을 찾았다
+- 했어야 하는 일: `MERGEABLE` 이 나올 때까지 다시 보고, 충돌이면 푼 뒤에 PR 확인을 받는다
+- 출처: 0191-plan-measure-explore.md after 4. 추가 작업 또는 머지
+- 막는 규칙: 없음 (after 4단계의 머지 직전에만 `mergeable` 을 본다)
+
+## 7. before 의 여러 단계를 이력 한 항목으로 묶었다 (5의 되풀이)
+
+- 상황: before 1~5 와 before 7~9 의 이력을 적던 때
+- 한 일: 단계마다 나누지 않고 "before 1~5", "before 7~9" 두 항목으로 적었다
+- 했어야 하는 일: 단계마다 항목을 하나씩 덧붙인다
+- 출처: 0191-plan-measure-explore.md before 1~5, before 7~9
+- 막는 규칙: work_history/README.md 의 "단계마다 하나씩 남긴다", 묶은 제목을 거절하는 `scripts/work_history.py append` (둘 다 이 이력을 적은 뒤에 들어왔다)
