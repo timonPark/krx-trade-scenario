@@ -7,12 +7,13 @@
 | 이슈 카테고리 | DOCS |
 | 시작 시간 | 2026-12-23 11:49 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/214 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
+| 2026-12-23 11:50 | after 3. PR 확인 대기 | |
 
 ## 이력
 
@@ -77,3 +78,7 @@ origin/main(4abe973)에서 작업 폴더와 브랜치를 만들었다.
 
 문서뿐이라 코드 검사를 돌리지 않았다. 바뀐 문서의 파일 이름을 읽는 테스트는 없었다. `tests/test_work_history_script.py` 는 돌려 봤고 62 passed.
 링크 검사: `docs/issue-workflow/`, `CLAUDE.md`, `README.md`, `work_history/README.md` 의 저장소 안 링크 110개 가운데 없는 파일이나 제목을 가리키는 것 0개. 결정 기록 문서에 작업 폴더와 푸시 명령 0개. `CLAUDE.md` 190줄. `git diff --check` 이상 없음.
+
+### 2026-12-23 11:50 after 2. 커밋 · 푸시 · PR
+
+PR https://github.com/timonPark/krx-trade-scenario/pull/214
