@@ -642,10 +642,17 @@ test.each([
   ['toss_key_locked', '토스 키를 쓰려면 다시 로그인해 주세요'],
 ])('종목 자료가 409 %s 면 "%s" 가 보인다', async (reason: string, message: string) => {
   const refused: Answer = { status: 409, body: { reason } }
-  await readStock({ ...stockRoutes(PRICE_DATA), [PRICE_URL]: refused, [DAILY_URL]: refused })
+  await readStock({ ...stockRoutes({ ...PRICE_DATA, flows: FLOWS }), [`${STOCK_BASE}/name`]: refused, [PRICE_URL]: refused, [DAILY_URL]: refused })
 
   expect((await screen.findByRole('alert')).textContent).toBe(message)
-  expect(await screen.findByRole('heading', { name: '셀트리온 068270' })).toBeTruthy()
+  expect(await screen.findByRole('table', { name: '최근 5거래일 수급' })).toBeTruthy()
+})
+
+test('토스에 없는 종목이면 종목코드만 보이고 이유를 말한다', async () => {
+  await readStock(stockRoutes({ ...PRICE_DATA, name: null, missing: [{ item: 'name', reason: 'stock_not_found' }] }))
+
+  expect(await screen.findByText('종목 이름: 토스증권에 없는 종목입니다')).toBeTruthy()
+  expect(screen.getByRole('heading', { name: '068270' })).toBeTruthy()
 })
 
 test('받지 못한 항목은 "받지 못한 자료" 아래에 이유와 함께 보이고 현재가는 비어 있다', async () => {
@@ -896,9 +903,9 @@ test('제목에 종목 이름과 종목코드가 보인다', async () => {
 })
 
 test('종목 이름을 받지 못하면 제목에 종목코드만 있고 이유가 보인다', async () => {
-  await readStock(stockRoutes({ ...PRICE_DATA, name: null, missing: [{ item: 'name', reason: 'no_dart_key' }] }))
+  await readStock(stockRoutes({ ...PRICE_DATA, name: null, missing: [{ item: 'name', reason: 'unreachable' }] }))
 
-  expect(await screen.findByText('종목 이름: DART 키가 없습니다')).toBeTruthy()
+  expect(await screen.findByText('종목 이름: 토스증권에 연결하지 못했습니다')).toBeTruthy()
   expect(screen.getByRole('heading', { name: '068270' })).toBeTruthy()
 })
 

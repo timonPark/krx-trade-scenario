@@ -1,5 +1,5 @@
 // 전략 화면의 "종목 자료" 칸: 종목코드 하나로 모은 자료. 칸마다 따로 받아 받는 대로 그린다.
-// 토스 칸(현재가, 일봉)은 로그인할 때 풀어 둔 토스 키로 받는다.
+// 토스 칸(이름, 현재가, 일봉)은 로그인할 때 풀어 둔 토스 키로 받는다.
 import type { components } from './api-types.gen'
 import { send, type Result } from './api'
 import { FINANCE_LABELS, quarterName } from './financeView'

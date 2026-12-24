@@ -4,8 +4,8 @@ from datetime import UTC, date, datetime
 
 from krx_trade_scenario.accounts.toss_key import TossKey
 from krx_trade_scenario.collect.missing import Missing
-from krx_trade_scenario.collect.stock import read_daily, read_flows, read_price
-from krx_trade_scenario.collect.stock_dart import read_dart, read_name
+from krx_trade_scenario.collect.stock import read_daily, read_flows, read_name, read_price
+from krx_trade_scenario.collect.stock_dart import read_dart
 from tests.fake_dart import FakeDart
 from tests.fake_naver import FakeNaver
 from tests.fake_toss import FAKE_CLIENT_ID, FAKE_CLIENT_SECRET, FakeToss
@@ -77,12 +77,20 @@ def test_read_flows_without_naver_gives_the_reason() -> None:
     assert read_flows("068270") == ([], [Missing("flows", "naver_unreachable")])
 
 
-def test_read_name_gives_the_corp_name(fake_dart: FakeDart) -> None:
-    assert read_name("068270", TODAY) == ("셀트리온", [])
+def test_read_name_gives_the_toss_name_of_a_preferred_stock(fake_toss: FakeToss) -> None:
+    fake_toss.stock_names = {"005935": "삼성전자우"}
+
+    assert read_name(KEY, "005935") == ("삼성전자우", [])
 
 
-def test_read_name_without_a_dart_key_gives_the_reason() -> None:
-    assert read_name("068270", TODAY) == (None, [Missing("name", "no_dart_key")])
+def test_read_name_of_an_unknown_stock_gives_the_reason(fake_toss: FakeToss) -> None:
+    assert read_name(KEY, "999999") == (None, [Missing("name", "stock_not_found")])
+
+
+def test_read_name_refused_by_toss_gives_the_reason(fake_toss: FakeToss) -> None:
+    fake_toss.stocks_failure = (500, "internal-error")
+
+    assert read_name(KEY, "068270") == (None, [Missing("name", "unreachable")])
 
 
 def test_read_dart_gives_three_quarters_and_disclosures(fake_dart: FakeDart) -> None:

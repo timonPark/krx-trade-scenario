@@ -1,10 +1,10 @@
-"""종목 자료의 DART 칸: 회사 이름, 세 분기(최근, 직전, 전년 같은 분기)의 재무, 최근 90일 공시.
+"""종목 자료의 DART 칸: 세 분기(최근, 직전, 전년 같은 분기)의 재무, 최근 90일 공시.
 
 docs/dart-api.md 를 따른다.
 
 받지 못한 것은 0 이나 빈 값으로 채우지 않고 Missing 으로 돌려준다. 항목은 재무 전체가
-financials, 한 분기가 financials.2026Q3, 한 값이 financials.2026Q3.revenue, 공시가 disclosures,
-회사 이름이 name 이다.
+financials, 한 분기가 financials.2026Q3, 한 값이 financials.2026Q3.revenue, 공시가
+disclosures 다.
 """
 
 from collections.abc import Callable
@@ -14,7 +14,6 @@ from typing import Literal
 
 from krx_trade_scenario.collect.dart import (
     DISCLOSURE_KINDS,
-    corp_of,
     fetch_disclosures_of_kind,
     fetch_major_holdings,
     fetch_report,
@@ -35,7 +34,6 @@ from krx_trade_scenario.collect.missing import (
     DART,
     DISCLOSURES,
     FINANCIALS,
-    NAME,
     Missing,
     financial_item,
 )
@@ -222,13 +220,3 @@ def read_dart(
         DISCLOSURES, lambda: read_disclosures(corp_code, today), []
     )
     return financials, disclosures, financial_missing + financial_failure + disclosure_missing
-
-
-def read_name(stock_code: str, today: date) -> tuple[str | None, list[Missing]]:
-    """DART 회사 목록의 회사 이름. 받지 못하면 None 과 Missing("name", 이유)."""
-    corp, missing = guarded(NAME, lambda: corp_of(stock_code, today), None)
-    if missing:
-        return None, missing
-    if corp is None:
-        return None, [Missing(NAME, "not_in_dart")]
-    return corp.name, []

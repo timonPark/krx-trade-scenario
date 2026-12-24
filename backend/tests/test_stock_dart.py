@@ -326,31 +326,7 @@ def test_corp_codes_are_downloaded_again_the_next_day(fake_dart: FakeDart) -> No
     assert fake_dart.paths().count("/api/corpCode.xml") == 2
 
 
-def read_name(client: TestClient, stock_code: str = "068270") -> Data:
-    with time_machine.travel(TODAY):
-        return client.get(f"/api/stocks/{stock_code}/name").json()
-
-
-def test_the_stock_name_comes_from_the_dart_corp_list(
-    logged_in: Callable[..., TestClient], fake_dart: FakeDart
-) -> None:
-    assert read_name(logged_in()) == {"name": "셀트리온", "missing": []}
-
-
-def test_a_stock_not_in_the_corp_list_has_no_name_with_the_reason(
-    logged_in: Callable[..., TestClient], fake_dart: FakeDart
-) -> None:
-    assert read_name(logged_in(), "005930") == {
-        "name": None,
-        "missing": [{"item": "name", "reason": "not_in_dart"}],
-    }
-
-
-def test_without_a_dart_key_the_name_says_so(logged_in: Callable[..., TestClient]) -> None:
-    assert read_name(logged_in())["missing"] == [{"item": "name", "reason": "no_dart_key"}]
-
-
-@pytest.mark.parametrize("part", ["name", "dart", "flows"])
+@pytest.mark.parametrize("part", ["dart", "flows"])
 def test_parts_from_dart_and_naver_need_a_login_but_not_a_toss_key(
     logged_in: Callable[..., TestClient], client: TestClient, part: str
 ) -> None:
@@ -486,15 +462,6 @@ def test_a_preferred_stock_takes_the_common_stocks_financials_and_disclosures(
     assert len(data["financials"]) == 3  # type: ignore[arg-type]
     assert len(data["disclosures"]) == 4  # type: ignore[arg-type]
     assert data["missing"] == []
-
-
-def test_a_preferred_stock_does_not_borrow_the_common_stocks_name(
-    logged_in: Callable[..., TestClient], fake_dart: FakeDart
-) -> None:
-    assert read_name(logged_in(), "068275") == {
-        "name": None,
-        "missing": [{"item": "name", "reason": "not_in_dart"}],
-    }
 
 
 @pytest.mark.parametrize("preferred", ["005935", "00680K"])
