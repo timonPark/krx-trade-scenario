@@ -6,7 +6,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import ValidationInfo, field_validator
+from pydantic import Field, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -43,6 +43,8 @@ class Settings(BaseSettings):
     port: int = 8200
     # 시험 모드: 주문을 내지 않고 기록과 알림만 남긴다. 실제 주문은 명시적으로 꺼야 나간다.
     dry_run: bool = True
+    # 동시에 도는 작성 가능 판정의 수. 넘는 요청은 차례를 기다린다.
+    judging_limit: int = Field(default=1, ge=1)
     frontend_dist: Path = REPO_ROOT / "frontend" / "dist"
     # 로그인 세션 토큰의 HMAC 열쇠. 없으면 서버가 뜨지 않는다.
     session_secret: str | None = None

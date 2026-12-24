@@ -27,8 +27,11 @@ function answerFor(routes: Routes, key: string): Answer {
   return answer
 }
 
-// 전략 화면은 열릴 때마다 요청할 수 있는지 먼저 묻는다.
-const REQUEST_READY: Routes = { 'GET /api/strategy-requests/ready': { status: 200, body: { ready: true } } }
+// 전략 화면은 열릴 때마다 요청할 수 있는지와 가장 최근 요청을 먼저 묻는다.
+const REQUEST_READY: Routes = {
+  'GET /api/strategy-requests/ready': { status: 200, body: { ready: true } },
+  'GET /api/strategy-requests/latest': { status: 200, body: null },
+}
 
 function serve(routes: Routes): void {
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit): Promise<Response> => {

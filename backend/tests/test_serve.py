@@ -1,3 +1,4 @@
+import socket
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +18,8 @@ def started(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
         captured.update(kwargs)
 
     monkeypatch.setattr(cli.uvicorn, "run", record_uvicorn_run)
+    # 개발 서버가 떠 있어도 테스트가 통과하게 한다.
+    monkeypatch.setattr(cli, "is_port_taken", lambda host, port: False, raising=False)
     return captured
 
 
@@ -193,3 +196,18 @@ def test_missing_or_short_telegram_key_refuses(
     use_settings(KRX_HOST="127.0.0.1")
 
     assert "KRX_TELEGRAM_KEY" in refuse_to_serve(capsys, started)
+
+
+def test_port_already_in_use_refuses(
+    started: dict[str, Any], capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(cli, "is_port_taken", lambda host, port: True, raising=False)
+
+    assert "이미 쓰이고 있습니다" in refuse_to_serve(capsys, started)
+
+
+def test_port_is_taken_only_while_someone_listens() -> None:
+    with socket.create_server(("127.0.0.1", 0)) as listening:
+        port: int = listening.getsockname()[1]
+        assert cli.is_port_taken("127.0.0.1", port)
+    assert not cli.is_port_taken("127.0.0.1", port)

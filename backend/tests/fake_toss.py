@@ -7,6 +7,7 @@ ip_refused_at 으로 토큰 발급이나 계좌 목록에서의 IP 거부를, ac
 받은 요청의 경로(매개변수 뺌)를 모은다.
 """
 
+import threading
 import time
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -40,7 +41,15 @@ FAKE_PRICE_AT: str = "2026-12-11T10:15:00.000+09:00"
 FAKE_BUYING_POWER: str = "3000000"
 FIRST_ACCOUNT_NO: str = "12345678901"
 SECOND_ACCOUNT_NO: str = "98765432109"
+# 붙잡아 둔 일봉 답을 기다리는 최대 시간. 바깥 호출의 시간 제한(10초)보다 짧다.
+HOLD_SECONDS: float = 5.0
 TossAnswer = tuple[int, dict[str, object]]
+
+
+def open_gate() -> threading.Event:
+    gate: threading.Event = threading.Event()
+    gate.set()
+    return gate
 
 
 def toss_account(account_no: str, seq: int, kind: str = "BROKERAGE") -> dict[str, object]:
@@ -117,6 +126,8 @@ class FakeToss:
     candle_failure: tuple[int, str] | None = None
     # 켜면 일봉의 종가를 숫자가 아닌 글자로 보낸다 (모양이 틀린 응답).
     candles_broken: bool = False
+    # clear() 하면 일봉의 답을 붙잡아 두고, set() 하면 놓는다 (판정이 오래 걸리는 경우).
+    candle_gate: threading.Event = field(default_factory=open_gate)
     # 매수 가능 금액 200 응답의 cashBuyingPower. 정해 두면 그 상태 코드와 오류 코드로 답한다.
     buying_power: str = FAKE_BUYING_POWER
     buying_power_failure: tuple[int, str] | None = None
@@ -294,6 +305,8 @@ class FakeToss:
         path, query = urlsplit(target)[2:4]
         self.paths.append(path)
         self.queries[path] = query
+        if path == "/api/v1/candles":
+            self.candle_gate.wait(HOLD_SECONDS)
         if (method, path) == ("GET", PUBLIC_IP_PATH):
             return (500, {}) if self.public_ip is None else (200, {"text": self.public_ip})
         if self.forced_status is not None:

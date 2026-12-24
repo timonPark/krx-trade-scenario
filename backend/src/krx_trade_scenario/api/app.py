@@ -1,5 +1,7 @@
 """FastAPI 앱 조립."""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import APIRouter, FastAPI, Request
@@ -23,6 +25,10 @@ from krx_trade_scenario.api import (
 from krx_trade_scenario.api.access import SameNetworkOnly
 from krx_trade_scenario.config import get_settings
 from krx_trade_scenario.outbound import ServiceRefused, Unreachable
+from krx_trade_scenario.writability.background import (
+    end_cut_off_requests,
+    get_judging_queue,
+)
 
 router = APIRouter(prefix="/api")
 
@@ -95,8 +101,16 @@ async def answer_invalid_request(request: Request, error: Exception) -> JSONResp
     return JSONResponse({"reason": "invalid_request"}, status_code=422)
 
 
+@asynccontextmanager
+async def prepare_server(app: FastAPI) -> AsyncIterator[None]:
+    """요청을 받기 전에 할 일. 저장소에 닿지 못하면 서버가 뜨지 않는다."""
+    end_cut_off_requests()
+    get_judging_queue()
+    yield
+
+
 def create_app() -> FastAPI:
-    app = FastAPI(title="krx-trade-scenario")
+    app = FastAPI(title="krx-trade-scenario", lifespan=prepare_server)
     app.include_router(router)
     app.include_router(auth.router)
     app.include_router(connection.router)

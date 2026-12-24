@@ -23,7 +23,7 @@ class StrategyRequestRow(Base):
     stock_themes: Mapped[list[str] | None] = mapped_column(JSONB(none_as_null=True), default=None)
     # judging(판정중), rejected(작성 불가), written(작성됨)
     status: Mapped[str] = mapped_column(Text)
-    # 판정중일 때만: 진행 중인 단계 이름, 또는 waiting_next(다음 단계 대기)
+    # 판정중일 때만: waiting_turn(차례 대기), 진행 중인 단계 이름, waiting_next(다음 단계 대기)
     stage: Mapped[str | None] = mapped_column(Text, default=None)
     # 작성 불가일 때만: writability/steps.py 의 RejectionReason
     reason: Mapped[str | None] = mapped_column(Text, default=None)

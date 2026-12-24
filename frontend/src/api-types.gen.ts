@@ -277,8 +277,31 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Ask Strategy */
+        /**
+         * Ask Strategy
+         * @description 요청을 저장하고 바로 답한다. 판정은 차례가 오면 뒤에서 돈다.
+         */
         post: operations["ask_strategy_api_strategy_requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/strategy-requests/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Latest Strategy Request
+         * @description 화면을 다시 열었을 때 이어서 보일, 가장 최근 요청. 요청한 적이 없으면 null.
+         */
+        get: operations["read_latest_strategy_request_api_strategy_requests_latest_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -639,8 +662,10 @@ export interface components {
          * StrategyRequest
          * @description 전략 요청 하나. stage 는 판정중일 때만, reason 과 decided_at 은 판정이 끝났을 때만 있다.
          *
+         *     stage 의 waiting_turn 은 앞 요청의 판정을 기다리는 차례 대기, waiting_next 는 다음 단계 대기다.
          *     stock_name 은 토스에서 받지 못했거나 없는 종목이면 비어 있다. stock_themes 는 네이버
-         *     증권의 테마이고, 받지 못했으면 null, 어느 테마에도 없으면 빈 목록이다.
+         *     증권의 테마이고, 받지 못했으면 null, 어느 테마에도 없으면 빈 목록이다. 둘 다 판정을 시작할 때
+         *     받으므로, 판정이 도는 동안의 null 은 아직 받지 않은 것일 수 있다.
          */
         StrategyRequest: {
             /** Decided At */
@@ -650,14 +675,14 @@ export interface components {
             /** Lines */
             lines: components["schemas"]["JudgedLine"][];
             /** Reason */
-            reason: ("stock_not_found" | "few_trading_days" | "no_data") | null;
+            reason: ("stock_not_found" | "few_trading_days" | "no_data" | "writing_failed") | null;
             /**
              * Requested At
              * Format: date-time
              */
             requested_at: string;
             /** Stage */
-            stage: ("stock_code" | "daily_count") | "waiting_next" | null;
+            stage: ("stock_code" | "daily_count") | ("waiting_turn" | "waiting_next") | null;
             /**
              * Status
              * @enum {string}
@@ -1651,6 +1676,55 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    read_latest_strategy_request_api_strategy_requests_latest_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                krx_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrategyRequest"] | null;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

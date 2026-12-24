@@ -1,8 +1,10 @@
 """명령줄 진입점: `uv run krx-trade-scenario <명령>`."""
 
 import argparse
+import errno
 import getpass
 import json
+import socket
 import sys
 from ipaddress import ip_address
 from pathlib import Path
@@ -87,9 +89,31 @@ def find_reason_not_to_start(settings: Settings) -> str | None:
     )
 
 
+def is_port_taken(host: str, port: int) -> bool:
+    """다른 프로그램이 그 주소에서 듣고 있는가. 주소가 틀린 것은 여기서 가리지 않는다."""
+    try:
+        with socket.create_server((host, port)):
+            return False
+    except OSError as error:
+        return error.errno == errno.EADDRINUSE
+
+
+def find_port_problem(settings: Settings) -> str | None:
+    """서버가 이미 떠 있으면 그 사유.
+
+    uvicorn 은 포트를 열기 전에 끊긴 판정을 정리하므로, 먼저 막지 않으면 떠 있는 서버의 판정이
+    작성 실패가 된다.
+    """
+    if is_port_taken(settings.host, settings.port):
+        return (
+            f"{settings.host}:{settings.port} 가 이미 쓰이고 있습니다. 떠 있는 서버를 먼저 끄세요."
+        )
+    return None
+
+
 def serve(reload: bool) -> None:
     settings: Settings = get_settings()
-    problem: str | None = find_reason_not_to_start(settings)
+    problem: str | None = find_reason_not_to_start(settings) or find_port_problem(settings)
     if problem is not None:
         print(problem, file=sys.stderr)
         sys.exit(1)

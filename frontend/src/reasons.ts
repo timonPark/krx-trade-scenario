@@ -46,4 +46,5 @@ export const REJECTION_MESSAGES: Record<RejectionReason, string> = {
   stock_not_found: '토스증권에 없는 종목입니다. 종목코드를 확인해 주세요',
   few_trading_days: '거래한 날이 모자랍니다',
   no_data: '판정에 필요한 자료를 받지 못했습니다 (자료 없음)',
+  writing_failed: '작성 실패입니다. 종목이 기준에 어긋난 것은 아닙니다. 다시 요청해 주세요',
 }

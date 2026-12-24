@@ -17,6 +17,7 @@ from krx_trade_scenario.writability.models import StrategyRequestRow
 from tests.conftest import MINA_CLIENT_ID, MINA_PASSWORD, MINA_SECRET, assert_no_secrets
 from tests.fake_naver import FakeNaver
 from tests.fake_toss import TOSS_READ_PATHS, FakeToss
+from tests.strategy_asking import ask, judged
 
 Connect = Callable[..., TestClient]
 pytestmark = pytest.mark.usefixtures("fake_naver")
@@ -28,10 +29,6 @@ NOT_CHECKED_DAILY: dict[str, object] = {
 }
 
 
-def ask(client: TestClient, stock_code: str = "068270") -> Response:
-    return client.post("/api/strategy-requests", json={"stock_code": stock_code})
-
-
 def saved_events(db: Session) -> list[EventRow]:
     return list(db.scalars(select(EventRow).order_by(EventRow.id)))
 
@@ -41,10 +38,8 @@ def test_passing_request_gets_an_id_and_waits_for_the_next_step(
 ) -> None:
     fake_toss.candle_count = 120
 
-    response: Response = ask(toss_connected())
+    body: dict[str, Any] = judged(toss_connected())
 
-    assert response.status_code == 201
-    body: dict[str, Any] = response.json()
     assert isinstance(body["id"], int)
     assert (body["status"], body["stage"]) == ("judging", "waiting_next")
     assert (body["reason"], body["decided_at"]) == (None, None)
@@ -61,7 +56,7 @@ def test_too_few_daily_candles_is_rejected_with_its_value(
 ) -> None:
     fake_toss.candle_count = count
 
-    body: dict[str, Any] = ask(toss_connected()).json()
+    body: dict[str, Any] = judged(toss_connected())
 
     assert (body["status"], body["stage"], body["reason"]) == ("rejected", None, "few_trading_days")
     assert body["decided_at"] is not None
@@ -74,7 +69,7 @@ def test_unknown_stock_is_rejected_and_the_next_step_is_not_checked(
 ) -> None:
     fake_toss.histories = {}
 
-    body: dict[str, Any] = ask(toss_connected(), "999999").json()
+    body: dict[str, Any] = judged(toss_connected(), "999999")
 
     assert (body["status"], body["reason"]) == ("rejected", "stock_not_found")
     assert body["lines"][0]["result"] == "failed"
@@ -86,7 +81,7 @@ def test_unreachable_toss_is_rejected_as_missing_data(
 ) -> None:
     fake_toss.candle_failure = (500, "internal-error")
 
-    body: dict[str, Any] = ask(toss_connected()).json()
+    body: dict[str, Any] = judged(toss_connected())
 
     assert (body["status"], body["reason"]) == ("rejected", "no_data")
     assert body["lines"][0]["result"] == "missing"
@@ -99,7 +94,7 @@ def test_request_and_judgment_are_left_in_the_history(
 ) -> None:
     fake_toss.candle_count = 10
 
-    request_id: int = ask(toss_connected()).json()["id"]
+    request_id: int = judged(toss_connected())["id"]
 
     events: list[EventRow] = saved_events(db)
     assert [(e.kind, e.actor) for e in events] == [
@@ -114,20 +109,10 @@ def test_request_and_judgment_are_left_in_the_history(
     assert events[3].content == {"reason": "few_trading_days", "not_checked": []}
 
 
-def test_saved_request_reads_the_same_as_the_answer(
-    toss_connected: Connect, fake_toss: FakeToss
-) -> None:
-    client: TestClient = toss_connected()
-    fake_toss.histories = {}
-    asked: dict[str, Any] = ask(client).json()
-
-    assert client.get(f"/api/strategy-requests/{asked['id']}").json() == asked
-
-
 def test_another_account_cannot_read_the_request(
     toss_connected: Connect, fake_toss: FakeToss
 ) -> None:
-    request_id: int = ask(toss_connected()).json()["id"]
+    request_id: int = judged(toss_connected())["id"]
     mina: TestClient = toss_connected("mina", MINA_PASSWORD, MINA_CLIENT_ID, MINA_SECRET)
 
     response: Response = mina.get(f"/api/strategy-requests/{request_id}")
@@ -189,20 +174,17 @@ def test_wrong_stock_code_is_refused_without_a_request(
 def test_small_letters_are_saved_as_capitals_and_only_read_paths_are_called(
     toss_connected: Connect, fake_toss: FakeToss
 ) -> None:
-    assert ask(toss_connected(), "00680k").json()["stock_code"] == "00680K"
+    assert judged(toss_connected(), "00680k")["stock_code"] == "00680K"
     assert set(fake_toss.paths) <= TOSS_READ_PATHS
 
 
-def test_passing_request_is_recorded_and_reads_the_same(
+def test_passing_request_is_recorded(
     db: Session, toss_connected: Connect, fake_toss: FakeToss
 ) -> None:
-    client: TestClient = toss_connected()
-
-    asked: dict[str, Any] = ask(client).json()
+    judged(toss_connected())
 
     kinds: list[str] = [event.kind for event in saved_events(db)]
     assert kinds == ["strategy_requested", "step_judged", "step_judged"]
-    assert client.get(f"/api/strategy-requests/{asked['id']}").json() == asked
 
 
 def test_secrets_stay_out_of_answers_history_and_logs(
@@ -211,9 +193,9 @@ def test_secrets_stay_out_of_answers_history_and_logs(
     client: TestClient = toss_connected()
     caplog.set_level(logging.DEBUG)
 
-    shown: list[str] = [ask(client).text]
+    shown: list[str] = [ask(client).text, json.dumps(judged(client), ensure_ascii=False)]
     fake_toss.candle_failure = (500, "internal-error")
-    shown.append(ask(client).text)
+    shown.append(json.dumps(judged(client), ensure_ascii=False))
     shown.extend(json.dumps(event.content, ensure_ascii=False) for event in saved_events(db))
 
     assert_no_secrets(shown, caplog.text)
@@ -226,12 +208,7 @@ def test_request_number_too_big_for_the_store_is_refused(toss_connected: Connect
 
 
 def test_request_carries_the_stock_name(toss_connected: Connect, fake_toss: FakeToss) -> None:
-    client: TestClient = toss_connected()
-
-    asked: dict[str, Any] = ask(client).json()
-
-    assert asked["stock_name"] == "셀트리온"
-    assert client.get(f"/api/strategy-requests/{asked['id']}").json()["stock_name"] == "셀트리온"
+    assert judged(toss_connected())["stock_name"] == "셀트리온"
 
 
 def test_missing_stock_name_does_not_stop_the_judgment(
@@ -239,7 +216,7 @@ def test_missing_stock_name_does_not_stop_the_judgment(
 ) -> None:
     fake_toss.stocks_failure = (500, "internal-error")
 
-    body: dict[str, Any] = ask(toss_connected()).json()
+    body: dict[str, Any] = judged(toss_connected())
 
     assert (body["stock_name"], body["stage"]) == (None, "waiting_next")
 
@@ -247,19 +224,15 @@ def test_missing_stock_name_does_not_stop_the_judgment(
 def test_unknown_stock_has_no_name(toss_connected: Connect, fake_toss: FakeToss) -> None:
     fake_toss.histories = {}
 
-    body: dict[str, Any] = ask(toss_connected(), "999999").json()
+    body: dict[str, Any] = judged(toss_connected(), "999999")
 
     assert (body["stock_name"], body["reason"]) == (None, "stock_not_found")
 
 
 def test_request_carries_the_themes(toss_connected: Connect, fake_naver: FakeNaver) -> None:
     fake_naver.themes = {"바이오시밀러": ["068270"], "반도체": ["005930"]}
-    client: TestClient = toss_connected()
 
-    asked: dict[str, Any] = ask(client).json()
-
-    assert asked["stock_themes"] == ["바이오시밀러"]
-    assert client.get(f"/api/strategy-requests/{asked['id']}").json() == asked
+    assert judged(toss_connected())["stock_themes"] == ["바이오시밀러"]
 
 
 def test_missing_themes_do_not_stop_the_judgment(
@@ -267,7 +240,7 @@ def test_missing_themes_do_not_stop_the_judgment(
 ) -> None:
     fake_naver.status = 500
 
-    body: dict[str, Any] = ask(toss_connected()).json()
+    body: dict[str, Any] = judged(toss_connected())
 
     assert (body["stock_themes"], body["stage"]) == (None, "waiting_next")
 
@@ -277,4 +250,4 @@ def test_stock_in_no_theme_differs_from_missing_themes(
 ) -> None:
     fake_naver.themes = {"반도체": ["005930"]}
 
-    assert ask(toss_connected()).json()["stock_themes"] == []
+    assert judged(toss_connected())["stock_themes"] == []
