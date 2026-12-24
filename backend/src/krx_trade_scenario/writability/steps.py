@@ -19,7 +19,8 @@ MIN_TRADING_DAYS: int = 120
 StepName = Literal["stock_code", "daily_count"]
 # 통과, 탈락, 자료 없음(받지 못해 판정하지 못함), 보지 않음(앞 단계에서 멈춤)
 LineResult = Literal["passed", "failed", "missing", "not_checked"]
-RejectionReason = Literal["stock_not_found", "few_trading_days", "no_data"]
+# writing_failed(작성 실패)는 판정이 도중에 끊기면 judging.py 가 쓴다. 지금 있는 단계는 내지 않는다.
+RejectionReason = Literal["stock_not_found", "few_trading_days", "no_data", "writing_failed"]
 
 
 @dataclass(frozen=True)

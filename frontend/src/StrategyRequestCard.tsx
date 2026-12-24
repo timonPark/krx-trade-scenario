@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type ChangeEvent, type ReactElement } from 'react'
+import { useEffect, useState, type ChangeEvent, type ReactElement } from 'react'
 import type { Result } from './api'
-import { Heading, Notice, Pending } from './design'
+import { Heading, Notice } from './design'
 import NoteView from './NoteView'
+import { useShownRequest, type ShownRequest } from './shownRequest'
 import { STOCK_CODE_REFUSAL, toStockCode } from './stock'
 import { checkReady, LINE_COLUMNS, lineRows, nameMissing, requestStrategy, themeText, timeText, toConclusion, type Conclusion, type Readiness, type StrategyRequest, type ThemeText } from './strategyRequest'
 import { useSubmit, type Note, type Submit } from './submit'
@@ -10,7 +11,7 @@ import Table from './Table'
 type RequestForm = Readonly<{
   stockCode: string
   changeStockCode: (value: string) => void
-  result: StrategyRequest | null
+  request: StrategyRequest | null
   note: Note
   sending: boolean
   submit: () => void
@@ -28,8 +29,7 @@ export default function StrategyRequestCard(): ReactElement {
       </div>
       <p className="hint">요청하면 먼저 전략을 쓸 수 있는 종목인지 판정합니다. 지금은 종목코드와 일봉 수(120거래일 이상)를 봅니다. 주문은 하지 않습니다.</p>
       <NoteView note={form.note} />
-      {form.sending && <Pending label="판정하고 있습니다…" />}
-      {form.result && <RequestResult request={form.result} />}
+      {form.request && <RequestResult request={form.request} />}
     </section>
   )
 }
@@ -46,50 +46,33 @@ function useReadyNote(): ReadyNote {
   return { note: dismissed ? null : note, dismiss: (): void => setDismissed(true) }
 }
 
-type Asking = Readonly<{ result: StrategyRequest | null; forget: () => void; ask: (stockCode: string) => Promise<void> }>
-
-// 판정하는 사이 종목코드를 고치면(forget) 늦게 온 앞 요청의 결과는 버린다.
-function useAsking(refuse: Submit['refuse']): Asking {
-  const [result, setResult] = useState<StrategyRequest | null>(null)
-  const current: { current: number } = useRef<number>(0)
-
-  function forget(): void {
-    current.current += 1
-    setResult(null)
-  }
-
+// 서버에 요청을 보낸다. 받아들여지면 그 요청을 보인다.
+function useAsking(form: Submit, show: ShownRequest['show']): (stockCode: string) => void {
   async function ask(stockCode: string): Promise<void> {
-    const id: number = current.current
     const answer: Result<StrategyRequest> = await requestStrategy(stockCode)
-    if (current.current !== id) return
-    if (answer.kind === 'refused') refuse(answer.message)
-    else setResult(answer.body)
+    if (answer.kind === 'refused') form.refuse(answer.message)
+    else show(answer.body)
   }
-
-  return { result, forget, ask }
+  return (stockCode: string): void => void form.run(() => ask(stockCode))
 }
 
 function useRequestForm(): RequestForm {
   const [stockCode, setStockCode] = useState<string>('')
   const ready: ReadyNote = useReadyNote()
   const form: Submit = useSubmit()
-  const { result, forget, ask }: Asking = useAsking(form.refuse)
+  const { request, problem, show }: ShownRequest = useShownRequest()
+  const ask: (stockCode: string) => void = useAsking(form, show)
 
   function submit(): void {
     const asked: string | null = toStockCode(stockCode)
-    forget()
     if (asked === null) return form.refuse(STOCK_CODE_REFUSAL)
     form.clear()
     ready.dismiss()
-    void form.run(() => ask(asked))
+    ask(asked)
   }
 
-  function changeStockCode(value: string): void {
-    setStockCode(value)
-    forget()
-  }
-
-  return { stockCode, changeStockCode, result, note: form.note ?? ready.note, sending: form.sending, submit }
+  const problemNote: Note = problem === null ? null : { kind: 'danger', text: problem }
+  return { stockCode, changeStockCode: setStockCode, request, note: form.note ?? problemNote ?? ready.note, sending: form.sending, submit }
 }
 
 function StockTitle({ request }: { request: StrategyRequest }): ReactElement {
@@ -120,7 +103,9 @@ function RequestResult({ request }: { request: StrategyRequest }): ReactElement 
       </div>
       <Notice tone={conclusion.tone} title={conclusion.title} lines={conclusion.lines} />
       <Heading text="작성 가능 판정" />
-      <Table label="작성 가능 판정" columns={LINE_COLUMNS} rows={lineRows(request)} numeric={false} />
+      {request.lines.length === 0
+        ? <p className="sub">아직 판정을 마친 항목이 없습니다</p>
+        : <Table label="작성 가능 판정" columns={LINE_COLUMNS} rows={lineRows(request)} numeric={false} />}
       <p className="hint">이 요청과 판정 결과는 실행 기록에 남습니다. 같은 종목도 나중에 다시 요청할 수 있습니다.</p>
     </>
   )

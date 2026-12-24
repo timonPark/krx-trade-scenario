@@ -99,7 +99,7 @@ erDiagram
         text stock_name "종목 이름. 토스에서 받지 못했거나 없는 종목이면 빈 값"
         jsonb stock_themes "네이버 증권의 테마 이름들. 받지 못했으면 빈 값, 어느 테마에도 없으면 []"
         text status "judging 판정중, rejected 작성 불가, written 작성됨"
-        text stage "판정중일 때만. 진행 중인 단계 이름 또는 waiting_next 다음 단계 대기"
+        text stage "판정중일 때만. waiting_turn 차례 대기, 진행 중인 단계 이름, waiting_next 다음 단계 대기"
         text reason "작성 불가일 때만. 사유"
         timestamptz requested_at "요청 시각"
         timestamptz decided_at "판정이 끝난 시각"

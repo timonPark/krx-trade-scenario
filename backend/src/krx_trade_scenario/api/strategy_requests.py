@@ -1,14 +1,17 @@
-"""전략 요청: 종목코드로 요청해 작성 가능 판정을 받고, 그 결과를 다시 읽는다."""
+"""전략 요청: 종목코드로 요청하면 바로 답하고 판정은 뒤에서 돈다. 화면이 상태를 다시 읽는다."""
 
 from dataclasses import asdict
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
-from krx_trade_scenario.api.auth import Refusal, Refused
+from krx_trade_scenario.accounts.service import Account
+from krx_trade_scenario.accounts.toss_access import held_toss
+from krx_trade_scenario.accounts.toss_key import UnlockedToss
+from krx_trade_scenario.api.auth import Refusal, Refused, SessionCookie
 from krx_trade_scenario.api.stock_code import StockCode
 from krx_trade_scenario.api.stock_data import (
     LOGIN_REFUSALS,
@@ -18,15 +21,23 @@ from krx_trade_scenario.api.stock_data import (
     SessionToss,
 )
 from krx_trade_scenario.db import get_db
+from krx_trade_scenario.writability.background import judge_later
 from krx_trade_scenario.writability.judging import (
+    OpenSource,
     RequestStatus,
     Stage,
+    find_latest_request,
     find_request,
+    open_request,
     read_lines,
-    request_strategy,
 )
 from krx_trade_scenario.writability.models import StrategyRequestRow
-from krx_trade_scenario.writability.steps import LineResult, RejectionReason, StepName
+from krx_trade_scenario.writability.steps import (
+    JudgmentSource,
+    LineResult,
+    RejectionReason,
+    StepName,
+)
 
 router: APIRouter = APIRouter(prefix="/api/strategy-requests")
 Db = Annotated[Session, Depends(get_db)]
@@ -62,8 +73,10 @@ class JudgedLine(BaseModel):
 class StrategyRequest(BaseModel):
     """전략 요청 하나. stage 는 판정중일 때만, reason 과 decided_at 은 판정이 끝났을 때만 있다.
 
+    stage 의 waiting_turn 은 앞 요청의 판정을 기다리는 차례 대기, waiting_next 는 다음 단계 대기다.
     stock_name 은 토스에서 받지 못했거나 없는 종목이면 비어 있다. stock_themes 는 네이버
-    증권의 테마이고, 받지 못했으면 null, 어느 테마에도 없으면 빈 목록이다.
+    증권의 테마이고, 받지 못했으면 null, 어느 테마에도 없으면 빈 목록이다. 둘 다 판정을 시작할 때
+    받으므로, 판정이 도는 동안의 null 은 아직 받지 않은 것일 수 있다.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -101,11 +114,39 @@ def check_ready(toss: SessionToss) -> Readiness:
     return Readiness(ready=True)
 
 
+def source_opener(
+    account: Account, session_token: str | None, stock_code: str, asked_at: datetime
+) -> OpenSource:
+    """판정의 단계마다 이 세션의 토스 키를 꺼낸다. 키를 들고 있으면 로그아웃해도 메모리에 남는다."""
+
+    def open_source() -> JudgmentSource | None:
+        toss: UnlockedToss | None = held_toss(session_token, account)
+        return None if toss is None else JudgmentSource(stock_code, toss.key, asked_at)
+
+    return open_source
+
+
 @router.post("", status_code=201, responses=TOSS_REFUSALS)
 def ask_strategy(
-    body: StrategyAsk, account: LoggedIn, toss: SessionToss, db: Db
+    body: StrategyAsk,
+    account: LoggedIn,
+    toss: SessionToss,
+    db: Db,
+    krx_session: SessionCookie = None,
 ) -> StrategyRequest:
-    return to_strategy_request(db, request_strategy(db, account.id, body.stock_code, toss.key))
+    """요청을 저장하고 바로 답한다. 판정은 차례가 오면 뒤에서 돈다."""
+    now: datetime = datetime.now(UTC)
+    row: StrategyRequestRow = open_request(db, account.id, body.stock_code, now)
+    # 답을 만들다 실패해도 판정은 돌도록 줄에 먼저 세운다.
+    judge_later(row, source_opener(account, krx_session, body.stock_code, now))
+    return to_strategy_request(db, row)
+
+
+@router.get("/latest", responses=LOGIN_REFUSALS)
+def read_latest_strategy_request(account: LoggedIn, db: Db) -> StrategyRequest | None:
+    """화면을 다시 열었을 때 이어서 보일, 가장 최근 요청. 요청한 적이 없으면 null."""
+    row: StrategyRequestRow | None = find_latest_request(db, account.id)
+    return None if row is None else to_strategy_request(db, row)
 
 
 @router.get("/{request_id}", responses={**LOGIN_REFUSALS, 404: {"model": Refusal}})

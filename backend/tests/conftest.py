@@ -24,6 +24,7 @@ from krx_trade_scenario.collect.themes import forget_themes
 from krx_trade_scenario.config import REAL_SERVICE_URLS, REPO_ROOT, Settings, get_settings
 from krx_trade_scenario.db import get_engine, open_db_session
 from krx_trade_scenario.outbound import forget_gaps
+from krx_trade_scenario.writability.background import get_judging_queue
 from tests.fake_dart import FAKE_DART_KEY, FakeDart
 from tests.fake_naver import FakeNaver
 from tests.fake_server import FakeServer, closed_port_url, start_fake_server
@@ -106,6 +107,10 @@ def build_test_database_url() -> str:
 
 
 def clear_cached_settings() -> None:
+    """뒤에서 도는 판정이 저장소 연결을 쓰므로, 끝난 뒤에 연결을 닫는다."""
+    if get_judging_queue.cache_info().currsize:
+        get_judging_queue().wait_until_empty()
+    get_judging_queue.cache_clear()
     if get_engine.cache_info().currsize:
         get_engine().dispose()
     get_settings.cache_clear()
