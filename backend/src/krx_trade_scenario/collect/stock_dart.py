@@ -18,6 +18,7 @@ from krx_trade_scenario.collect.dart import (
     fetch_disclosures_of_kind,
     fetch_major_holdings,
     fetch_report,
+    filing_corp_of,
 )
 from krx_trade_scenario.collect.financials import (
     Amount,
@@ -28,6 +29,7 @@ from krx_trade_scenario.collect.financials import (
     is_largest_holder_change,
     largest_holder,
     quarter_figures,
+    use_shared_receivables,
 )
 from krx_trade_scenario.collect.missing import (
     DART,
@@ -48,12 +50,14 @@ DISCLOSURE_DAYS: int = 90
 @dataclass(frozen=True)
 class QuarterReport:
     """한 분기의 재무. values 는 값 이름(revenue 등) → 원 단위 단독·누적, margin 은 영업이익률(%)
-    (단독, 누적). 없는 값은 None 이고 이유는 Missing 에 있다."""
+    (단독, 누적). 없는 값은 None 이고 이유는 Missing 에 있다. receivables_account 는 매출채권이 온
+    계정 ID 이고, 매출채권이 없으면 None 이다."""
 
     quarter: str
     period: Period
     values: dict[str, Amount]
     margin: tuple[float | None, float | None]
+    receivables_account: str | None = None
 
 
 @dataclass(frozen=True)
@@ -95,7 +99,9 @@ class ReportBook:
 
 
 def to_report(quarter: Quarter, period: Period, figures: QuarterFigures) -> QuarterReport:
-    return QuarterReport(quarter.label, period, figures.values, figures.margin)
+    return QuarterReport(
+        quarter.label, period, figures.values, figures.margin, figures.receivables_account
+    )
 
 
 def report_periods(latest: Quarter) -> list[tuple[Quarter, Period]]:
@@ -109,8 +115,9 @@ def quarter_reports(
     빠진 값은 financials.<분기>.<값> 과 그 이유다."""
     found: list[QuarterReport] = []
     missing: list[Missing] = []
+    comparable: dict[Quarter, QuarterFigures] = use_shared_receivables(figures, latest)
     for quarter, period in report_periods(latest):
-        one_quarter: QuarterFigures | None = figures.get(quarter)
+        one_quarter: QuarterFigures | None = comparable.get(quarter)
         if one_quarter is None:
             missing.append(Missing(financial_item(quarter.label), "no_report"))
             continue
@@ -201,7 +208,7 @@ def read_dart(
     stock_code: str, today: date
 ) -> tuple[list[QuarterReport], list[DisclosureRecord], list[Missing]]:
     """종목의 재무와 공시. 키가 없거나 DART 에 없는 종목이면 부르지 않거나 고유번호만 찾는다."""
-    corp, missing = guarded(DART, lambda: corp_of(stock_code, today), None)
+    corp, missing = guarded(DART, lambda: filing_corp_of(stock_code, today), None)
     if missing:
         reason: str = missing[0].reason
         return [], [], [Missing(FINANCIALS, reason), Missing(DISCLOSURES, reason)]

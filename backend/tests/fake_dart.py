@@ -67,6 +67,12 @@ def report_rows(
     return rows
 
 
+def replace_receivables(rows: list[dict[str, object]], balances: dict[str, int]) -> None:
+    """보고서의 매출채권 줄(BS)을 계정 ID → 분기말 잔액으로 바꾼다."""
+    rows[:] = [row for row in rows if row["sj_div"] != "BS"]
+    rows += [line("BS", account_id, balance, None) for account_id, balance in balances.items()]
+
+
 def holding(repror: str, day: str, rate: str) -> dict[str, object]:
     """대량보유 상황보고 하나 (majorstock.json 의 항목)."""
     return {"rcept_dt": day, "repror": repror, "stkrt": rate, "stkqy": "1,000"}

@@ -19,6 +19,7 @@ from krx_trade_scenario.backtest.report import (
     merged,
     periods_of,
     rank_halves,
+    readable_reason,
     render_report,
     summarize,
     validate,
@@ -232,3 +233,8 @@ def test_모든_설정이_0건이면_설정_표_대신_한_줄로_쓴다() -> No
         validate(lambda batch: [[] for _ in batch], PERIODS), PERIODS, Screening()
     )
     assert "12개 설정 모두 거래 0건이다." in page and "<td>기본 안 2판</td>" not in page
+
+
+def test_a_changed_receivables_account_is_said_in_words() -> None:
+    said: str = "두 분기의 매출채권 항목이 달라 견줄 수 없음"
+    assert readable_reason("receivables_account_changed") == said

@@ -139,6 +139,19 @@ def corp_of(stock_code: str, today: date) -> Corp | None:
         return _corp_codes.get(stock_code)
 
 
+def common_stock_code(stock_code: str) -> str:
+    """우선주(끝자리가 0 이 아님)와 같은 회사의 보통주 코드: 005935 → 005930, 00680K → 006800."""
+    return f"{stock_code[:-1]}0"
+
+
+def filing_corp_of(stock_code: str, today: date) -> Corp | None:
+    """그 종목의 재무와 공시를 내는 회사. 보통주도 회사 목록에 없으면 None.
+
+    회사 목록에는 회사마다 보통주 코드 하나만 있어, 우선주는 보통주로 찾는다 (docs/dart-api.md 4절).
+    """
+    return corp_of(stock_code, today) or corp_of(common_stock_code(stock_code), today)
+
+
 def forget_corp_codes() -> None:
     """테스트가 날마다 새로 받는 것을 흉내 낼 때 쓴다."""
     global _corp_codes_day

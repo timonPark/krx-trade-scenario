@@ -12,7 +12,14 @@ from httpx import Response
 from krx_trade_scenario.collect.financials import Quarter
 from krx_trade_scenario.collect.stock_dart import read_dart
 from tests.fake_dart import EOK as FAKE_EOK
-from tests.fake_dart import FAKE_DART_KEY, FakeDart, Figures, celltrion_reports, figure_rows
+from tests.fake_dart import (
+    FAKE_DART_KEY,
+    FakeDart,
+    Figures,
+    celltrion_reports,
+    figure_rows,
+    replace_receivables,
+)
 from tests.fake_server import closed_port_url
 from tests.fake_toss import FakeToss
 
@@ -349,3 +356,151 @@ def test_parts_from_dart_and_naver_need_a_login_but_not_a_toss_key(
 ) -> None:
     assert client.get(f"/api/stocks/068270/{part}").status_code == 401
     assert logged_in().get(f"/api/stocks/068270/{part}").status_code == 200
+
+
+FIRST: str = "ifrs-full_CurrentTradeReceivables"
+SECOND: str = "dart_ShortTermTradeReceivable"
+THIRD: str = "ifrs-full_TradeReceivables"
+# 미수금 등이 섞인 매출채권및기타채권
+FOURTH: str = "ifrs-full_TradeAndOtherCurrentReceivables"
+LATEST: Quarter = Quarter(2026, 3)
+PREVIOUS: Quarter = Quarter(2026, 2)
+YEAR_AGO: Quarter = Quarter(2025, 3)
+
+
+def set_receivables(fake_dart: FakeDart, balances: dict[Quarter, dict[str, int]]) -> None:
+    """분기마다 매출채권 계정 → 잔액 (억 원)."""
+    for quarter, by_account in balances.items():
+        in_won: dict[str, int] = {name: value * EOK for name, value in by_account.items()}
+        replace_receivables(fake_dart.reports[(quarter, "CFS")], in_won)
+
+
+def shown_receivables(data: Data) -> list[tuple[object, object]]:
+    """최근, 직전, 전년 같은 분기의 (매출채권, 기타채권 포함 여부)."""
+    quarters: list[Data] = data["financials"]  # type: ignore[assignment]
+    return [(q["receivables"], q.get("receivables_include_others")) for q in quarters]
+
+
+@pytest.mark.parametrize(
+    ("account_id", "include_others"),
+    [(FIRST, False), (SECOND, False), (THIRD, False), (FOURTH, True)],
+)
+def test_receivables_are_found_under_each_of_the_four_accounts(
+    logged_in: Callable[..., TestClient],
+    fake_dart: FakeDart,
+    account_id: str,
+    include_others: bool,
+) -> None:
+    quarters: tuple[Quarter, ...] = (LATEST, PREVIOUS, YEAR_AGO)
+    set_receivables(fake_dart, {quarter: {account_id: 229} for quarter in quarters})
+
+    data: Data = read_stock(logged_in()).json()
+
+    assert shown_receivables(data) == [(won(229, 229), include_others)] * 3
+    assert data["missing"] == []
+
+
+def test_receivables_come_from_the_account_both_judged_quarters_have(
+    logged_in: Callable[..., TestClient], fake_dart: FakeDart
+) -> None:
+    both: dict[str, int] = {FIRST: 100, FOURTH: 150}
+    set_receivables(fake_dart, {LATEST: both, PREVIOUS: both, YEAR_AGO: {FOURTH: 120}})
+
+    data: Data = read_stock(logged_in()).json()
+
+    assert shown_receivables(data) == [
+        (won(150, 150), True),
+        (won(150, 150), True),
+        (won(120, 120), True),
+    ]
+
+
+@pytest.mark.parametrize("empty", ["", "-"])
+def test_an_account_without_an_amount_is_passed_over(
+    logged_in: Callable[..., TestClient], fake_dart: FakeDart, empty: str
+) -> None:
+    both: dict[str, int] = {FIRST: 90, FOURTH: 120}
+    set_receivables(fake_dart, {LATEST: {FIRST: 0, FOURTH: 150}, YEAR_AGO: both})
+    rows: list[Data] = fake_dart.reports[(LATEST, "CFS")]
+    next(row for row in rows if row["account_id"] == FIRST)["thstrm_amount"] = empty
+
+    data: Data = read_stock(logged_in()).json()
+
+    assert shown_receivables(data)[0] == (won(150, 150), True)
+
+
+def test_the_earliest_shared_account_is_used_and_a_quarter_without_it_keeps_its_own(
+    logged_in: Callable[..., TestClient], fake_dart: FakeDart
+) -> None:
+    latest: dict[str, int] = {FIRST: 100, SECOND: 110, FOURTH: 150}
+    set_receivables(
+        fake_dart, {LATEST: latest, PREVIOUS: {FOURTH: 140}, YEAR_AGO: {SECOND: 80, FOURTH: 120}}
+    )
+
+    data: Data = read_stock(logged_in()).json()
+
+    assert shown_receivables(data) == [
+        (won(110, 110), False),
+        (won(140, 140), True),
+        (won(80, 80), False),
+    ]
+
+
+def test_without_a_shared_account_each_quarter_shows_its_own_and_nothing_is_missing(
+    logged_in: Callable[..., TestClient], fake_dart: FakeDart
+) -> None:
+    set_receivables(
+        fake_dart, {LATEST: {FOURTH: 150}, PREVIOUS: {FOURTH: 140}, YEAR_AGO: {FIRST: 90}}
+    )
+
+    data: Data = read_stock(logged_in()).json()
+
+    assert shown_receivables(data) == [
+        (won(150, 150), True),
+        (won(140, 140), True),
+        (won(90, 90), False),
+    ]
+    assert data["missing"] == []
+
+
+def test_loans_of_a_financial_company_are_not_receivables(
+    logged_in: Callable[..., TestClient], fake_dart: FakeDart
+) -> None:
+    set_receivables(fake_dart, {LATEST: {"ifrs-full_LoansAndReceivables": 900}})
+
+    data: Data = read_stock(logged_in()).json()
+
+    assert shown_receivables(data)[0] == (won(None, None), False)
+    assert data["missing"] == [{"item": "financials.2026Q3.receivables", "reason": "not_in_report"}]
+
+
+@pytest.mark.parametrize("preferred", ["068275", "06827K"])
+def test_a_preferred_stock_takes_the_common_stocks_financials_and_disclosures(
+    logged_in: Callable[..., TestClient], fake_dart: FakeDart, preferred: str
+) -> None:
+    client: TestClient = logged_in()
+
+    data: Data = read_stock(client, preferred).json()
+
+    assert data == read_stock(client).json()
+    assert len(data["financials"]) == 3  # type: ignore[arg-type]
+    assert len(data["disclosures"]) == 4  # type: ignore[arg-type]
+    assert data["missing"] == []
+
+
+def test_a_preferred_stock_does_not_borrow_the_common_stocks_name(
+    logged_in: Callable[..., TestClient], fake_dart: FakeDart
+) -> None:
+    assert read_name(logged_in(), "068275") == {
+        "name": None,
+        "missing": [{"item": "name", "reason": "not_in_dart"}],
+    }
+
+
+@pytest.mark.parametrize("preferred", ["005935", "00680K"])
+def test_a_preferred_stock_whose_common_stock_is_not_in_dart_says_so(
+    logged_in: Callable[..., TestClient], fake_dart: FakeDart, preferred: str
+) -> None:
+    data: Data = read_stock(logged_in(), preferred).json()
+
+    assert data["missing"] == [{"item": n, "reason": "not_in_dart"} for n in DART_ITEMS]

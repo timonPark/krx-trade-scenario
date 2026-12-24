@@ -8,11 +8,16 @@ from pathlib import Path
 import pytest
 
 from krx_trade_scenario.broker.toss import TossCandle
-from krx_trade_scenario.collect.financials import Amount
+from krx_trade_scenario.collect.financials import Amount, Quarter, QuarterFigures
 from krx_trade_scenario.collect.indicators import wilder_rsi
 from krx_trade_scenario.collect.missing import Missing
 from krx_trade_scenario.collect.naver import Flow
-from krx_trade_scenario.collect.stock_dart import DisclosureRecord, Period, QuarterReport
+from krx_trade_scenario.collect.stock_dart import (
+    DisclosureRecord,
+    Period,
+    QuarterReport,
+    quarter_reports,
+)
 from krx_trade_scenario.strategy.conditions import MarketData, Progress, Verdict, judge_condition
 from krx_trade_scenario.strategy.model import (
     CashConversionWorse,
@@ -364,6 +369,52 @@ def test_financial_unknown_names_the_missing_item_of_that_quarter() -> None:
     grew: FinancialVsYearAgo = FinancialVsYearAgo(item="operating_income", op="gte")
     verdict: Verdict = judge(grew, reports=[latest], missing=reasons)
     assert verdict == Verdict("unknown", "financials.2026Q3.operating_income:no_previous_report")
+
+
+def receivables_quarter(balances: dict[str, int], cash_flow: int) -> QuarterFigures:
+    """매출 1,000, 영업이익 100 인 분기. balances 는 매출채권 계정 → 잔액."""
+    values: dict[str, Amount] = {
+        "revenue": Amount(1000, 1000),
+        "operating_income": Amount(100, 100),
+        "operating_cash_flow": Amount(cash_flow, cash_flow),
+        "receivables": Amount(next(iter(balances.values())), next(iter(balances.values()))),
+    }
+    return QuarterFigures(values, (10.0, 10.0), [], balances)
+
+
+def judge_receivables(
+    latest: dict[str, int], year_ago: dict[str, int], condition: Condition | None = None
+) -> Verdict:
+    """현금흐름은 나빠진 두 분기에서 매출채권만 바꿔 본다. 조건이 없으면 이익의 현금 전환."""
+    figures: dict[Quarter, QuarterFigures] = {
+        Quarter(2026, 3): receivables_quarter(latest, 50),
+        Quarter(2025, 3): receivables_quarter(year_ago, 80),
+    }
+    reports, _ = quarter_reports(figures, Quarter(2026, 3))
+    return judge(condition or CashConversionWorse(), reports=reports)
+
+
+FIRST: str = "ifrs-full_CurrentTradeReceivables"
+FOURTH: str = "ifrs-full_TradeAndOtherCurrentReceivables"
+
+
+def test_cash_conversion_compares_the_account_both_quarters_have() -> None:
+    """첫째 계정끼리 섞어 보면 100 < 120 이라 불충족이지만, 함께 있는 넷째 계정은 150 > 120 이다."""
+    assert judge_receivables({FIRST: 100, FOURTH: 150}, {FOURTH: 120}) == MET
+    assert judge_receivables({FIRST: 130, FOURTH: 110}, {FOURTH: 120}) == UNMET
+
+
+def test_cash_conversion_is_unknown_when_the_receivables_account_changed() -> None:
+    changed: Verdict = Verdict("unknown", "receivables_account_changed")
+    assert judge_receivables({FOURTH: 150}, {FIRST: 90}) == changed
+    assert judge_receivables({FIRST: 90}, {FOURTH: 150}) == changed
+
+
+def test_receivables_against_a_year_ago_need_the_same_account() -> None:
+    grew: FinancialVsYearAgo = FinancialVsYearAgo(item="receivables", op="gte")
+    changed: Verdict = Verdict("unknown", "receivables_account_changed")
+    assert judge_receivables({FOURTH: 150}, {FIRST: 90}, grew) == changed
+    assert judge_receivables({FOURTH: 150}, {FOURTH: 120}, grew) == MET
 
 
 def test_cash_conversion_edges() -> None:

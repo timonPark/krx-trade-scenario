@@ -757,7 +757,7 @@ function won(standalone: number | null, cumulative: number | null): QuarterFinan
 function quarterOf(quarter: string, period: QuarterFinancials['period'], revenue: number): QuarterFinancials {
   return {
     quarter, period, revenue: won(revenue, revenue * 3), operating_income: won(5252, 12989), net_income: won(783, 7995),
-    receivables: won(null, null), operating_cash_flow: won(-2170, 8684), operating_margin: { standalone: 33.34, cumulative: 31.57 },
+    receivables: won(null, null), receivables_include_others: false, operating_cash_flow: won(-2170, 8684), operating_margin: { standalone: 33.34, cumulative: 31.57 },
   }
 }
 
@@ -788,6 +788,31 @@ test('세 분기의 재무가 분기 단독과 누적 표로 억 원 단위로 �
   expect(rowTexts('재무 (분기 단독)', '매출채권')[1]).toBe('없음')
   expect(rowTexts('재무 (연초부터 누적)', '매출액')[1]).toBe('47,265억')
   expect(screen.getByText('2026년 3분기 매출채권: 보고서에 없습니다')).toBeTruthy()
+})
+
+// 세 분기의 매출채권을 (억 원, 기타채권 포함 여부)로 정한 자료.
+function withReceivables(balances: [number | null, boolean][]): StockData {
+  const financials: QuarterFinancials[] = FINANCE_DATA.financials.map((q: QuarterFinancials, i: number): QuarterFinancials => ({
+    ...q, receivables: won(balances[i][0], balances[i][0]), receivables_include_others: balances[i][1],
+  }))
+  return { ...FINANCE_DATA, financials, missing: [] }
+}
+
+test('기타채권이 섞인 매출채권은 "매출채권(기타채권 포함)"으로 보인다', async () => {
+  await readStock(stockRoutes(withReceivables([[150, true], [140, true], [120, true]])))
+
+  await screen.findByRole('table', { name: '재무 (분기 단독)' })
+  expect(rowTexts('재무 (분기 단독)', '매출채권(기타채권 포함)')).toEqual(['매출채권(기타채권 포함)', '150억', '140억', '120억'])
+  expect(rowTexts('재무 (연초부터 누적)', '매출채권(기타채권 포함)')[1]).toBe('150억')
+  expect(screen.queryByText('매출채권')).toBeNull()
+})
+
+test('분기마다 매출채권의 뜻이 다르면 두 줄로 나눠 보이고, 다른 줄에 금액이 있는 칸은 "-"다', async () => {
+  await readStock(stockRoutes(withReceivables([[150, true], [null, false], [90, false]])))
+
+  await screen.findByRole('table', { name: '재무 (분기 단독)' })
+  expect(rowTexts('재무 (분기 단독)', '매출채권')).toEqual(['매출채권', '-', '없음', '90억'])
+  expect(rowTexts('재무 (분기 단독)', '매출채권(기타채권 포함)')).toEqual(['매출채권(기타채권 포함)', '150억', '없음', '-'])
 })
 
 test('최근 공시가 보이고 최대주주 지분 변동 공시가 표시된다', async () => {

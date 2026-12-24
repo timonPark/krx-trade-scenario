@@ -549,6 +549,8 @@ export interface components {
             /** Quarter */
             quarter: string;
             receivables: components["schemas"]["WonAmount"];
+            /** Receivables Include Others */
+            receivables_include_others: boolean;
             revenue: components["schemas"]["WonAmount"];
         };
         /**

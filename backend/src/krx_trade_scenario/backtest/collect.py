@@ -23,7 +23,7 @@ from krx_trade_scenario.broker.toss import (
     TossCandlePage,
     fetch_daily_candle_page,
 )
-from krx_trade_scenario.collect.dart import Corp, corp_of
+from krx_trade_scenario.collect.dart import Corp, filing_corp_of
 from krx_trade_scenario.collect.financials import (
     Quarter,
     QuarterFigures,
@@ -301,7 +301,7 @@ def collect_dart(run: Run, stock: StockEntry) -> None:
     kinds: list[DataKind] = [k for k in DART_PARTS if not store.has_data(run.root, stock.code, k)]
     if not kinds:
         return
-    corp: Corp | None = corp_of(stock.code, run.period.today)
+    corp: Corp | None = filing_corp_of(stock.code, run.period.today)
     if corp is None:
         for kind in kinds:
             run.fail(stock, kind, "not_in_dart")
