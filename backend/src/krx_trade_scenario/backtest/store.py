@@ -14,7 +14,12 @@ from pathlib import Path
 from typing import Any, Literal
 
 from krx_trade_scenario.broker.toss import TossCandle
-from krx_trade_scenario.collect.financials import Amount, QuarterFigures
+from krx_trade_scenario.collect.financials import (
+    FIRST_RECEIVABLES_ACCOUNT,
+    RECEIVABLES,
+    Amount,
+    QuarterFigures,
+)
 from krx_trade_scenario.collect.naver import Flow
 from krx_trade_scenario.collect.stock_dart import DisclosureRecord
 from krx_trade_scenario.config import REPO_ROOT
@@ -99,17 +104,27 @@ def read_candles(root: Path, code: str) -> list[TossCandle]:
     ]
 
 
+def receivables_by_account_in(row: dict[str, Any]) -> dict[str, int]:
+    """매출채권 계정 → 잔액. 계정이 적히지 않은 줄은 첫째 계정만 찾던 때(#227 앞)에 모은 것이다."""
+    if "receivables_by_account" in row:
+        return row["receivables_by_account"]
+    balance: int | None = row["values"].get(RECEIVABLES, {}).get("standalone")
+    return {} if balance is None else {FIRST_RECEIVABLES_ACCOUNT: balance}
+
+
 def to_filed_report(row: dict[str, Any]) -> FiledReport:
     figures: QuarterFigures = QuarterFigures(
         values={name: Amount(**amount) for name, amount in row["values"].items()},
         margin=(row["margin"][0], row["margin"][1]),
         missing=[(name, reason) for name, reason in row["missing"]],
+        receivables_by_account=receivables_by_account_in(row),
     )
     return FiledReport(row["quarter"], date.fromisoformat(row["filed_on"]), figures)
 
 
 def to_financials_row(report: FiledReport) -> dict[str, Any]:
-    """캐시 파일의 한 줄. #115 가 쓴 모양(quarter, filed_on, values, margin, missing)을 지킨다."""
+    """캐시 파일의 한 줄. #115 가 쓴 모양(quarter, filed_on, values, margin, missing)을 지키고,
+    receivables_by_account 를 더한다 (#227)."""
     return {"quarter": report.quarter, "filed_on": report.filed_on, **asdict(report.figures)}
 
 

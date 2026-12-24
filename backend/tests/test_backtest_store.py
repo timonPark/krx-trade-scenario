@@ -22,6 +22,7 @@ REPORT: FiledReport = FiledReport(
         {"revenue": Amount(10, 30), "receivables": Amount(None, None)},
         (12.5, None),
         [("receivables", "not_in_report")],
+        {},
     ),
 )
 # #115 가 쓴 financials.json 의 한 줄 모양
@@ -50,10 +51,42 @@ def test_financials_read_back_with_the_filing_day(tmp_path: Path) -> None:
     assert store.read_financials(tmp_path, CODE) == [REPORT]
 
 
-def test_financials_are_written_in_the_shape_already_collected(tmp_path: Path) -> None:
+def test_financials_keep_the_collected_shape_and_add_the_receivables_accounts(
+    tmp_path: Path,
+) -> None:
     store.write_financials(tmp_path, CODE, [REPORT])
 
-    assert store.read_json(tmp_path / CODE / "financials.json") == [WRITTEN_ROW]
+    assert store.read_json(tmp_path / CODE / "financials.json") == [
+        {**WRITTEN_ROW, "receivables_by_account": {}}
+    ]
+
+
+def test_receivables_accounts_read_back_as_written(tmp_path: Path) -> None:
+    accounts: dict[str, int] = {
+        "dart_ShortTermTradeReceivable": 7,
+        "ifrs-full_TradeAndOtherCurrentReceivables": 9,
+    }
+    figures: QuarterFigures = QuarterFigures(
+        {"receivables": Amount(7, 7)}, (None, None), [], accounts
+    )
+    report: FiledReport = FiledReport("2021Q3", date(2021, 11, 15), figures)
+    store.write_financials(tmp_path, CODE, [report])
+
+    assert store.read_financials(tmp_path, CODE) == [report]
+
+
+def test_receivables_collected_before_accounts_were_written_are_the_first_account(
+    tmp_path: Path,
+) -> None:
+    old: dict[str, object] = {
+        **WRITTEN_ROW,
+        "values": {"receivables": {"standalone": 7, "cumulative": 7}},
+        "missing": [],
+    }
+    store.write_data(tmp_path, CODE, "financials", [old])
+
+    figures: QuarterFigures = store.read_financials(tmp_path, CODE)[0].figures
+    assert figures.receivables_by_account == {"ifrs-full_CurrentTradeReceivables": 7}
 
 
 def test_financials_already_collected_read_as_filed_reports(tmp_path: Path) -> None:

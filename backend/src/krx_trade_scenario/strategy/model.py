@@ -28,7 +28,7 @@ Role = Literal[
     "stop_strategy",
 ]
 IndicatorName = Literal["ma5", "ma20", "ma60", "ma120", "rsi14", "atr14"]
-# 재무 값: collect/financials.py ACCOUNTS 의 이름과 영업이익률(%).
+# 재무 값: collect/financials.py VALUE_NAMES 의 이름과 영업이익률(%).
 FinancialItem = Literal[
     "revenue",
     "operating_income",

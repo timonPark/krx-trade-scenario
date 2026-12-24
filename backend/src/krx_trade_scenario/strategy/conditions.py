@@ -60,6 +60,8 @@ class Verdict:
 
 MET: Verdict = Verdict("met")
 UNMET: Verdict = Verdict("unmet")
+# 두 분기의 매출채권이 서로 다른 DART 계정에서 와 견줄 수 없다.
+ACCOUNT_CHANGED: Verdict = Verdict("unknown", "receivables_account_changed")
 
 
 @dataclass(frozen=True)
@@ -241,6 +243,14 @@ def judge_financial(condition: Financial, data: MarketData) -> Verdict:
     return verdict_of(COMPARE[condition.op](value, condition.value))
 
 
+def receivables_account_changed(data: MarketData) -> bool:
+    """최근 분기와 전년 같은 분기의 매출채권이 서로 다른 계정에서 왔다."""
+    accounts: set[str | None] = {
+        report.receivables_account for report in data.reports if report.period != "previous"
+    }
+    return len(accounts) > 1
+
+
 def judge_vs_year_ago(condition: FinancialVsYearAgo, data: MarketData) -> Verdict:
     latest_report: QuarterReport | None = report_of(data, "latest")
     year_ago_report: QuarterReport | None = report_of(data, "year_ago")
@@ -250,6 +260,8 @@ def judge_vs_year_ago(condition: FinancialVsYearAgo, data: MarketData) -> Verdic
         return financial_unknown(data, latest_report, condition.item)
     if year_ago is None:
         return financial_unknown(data, year_ago_report, condition.item)
+    if condition.item == "receivables" and receivables_account_changed(data):
+        return ACCOUNT_CHANGED
     return verdict_of(COMPARE[condition.op](latest, year_ago))
 
 
@@ -271,11 +283,16 @@ def cash_falls(latest: dict[str, float], year_ago: dict[str, float]) -> bool:
 
 
 def judge_cash_conversion(condition: CashConversionWorse, data: MarketData) -> Verdict:
-    """최근 분기가 전년 같은 분기보다 매출채권 ÷ 매출은 높고 영업현금흐름 ÷ 영업이익은 낮다."""
+    """최근 분기가 전년 같은 분기보다 매출채권 ÷ 매출은 높고 영업현금흐름 ÷ 영업이익은 낮다.
+
+    매출채권의 계정이 다르면 뜻이 다른 금액이라 견주지 않는다.
+    """
     latest: dict[str, float] | None = cash_figures(report_of(data, "latest"))
     year_ago: dict[str, float] | None = cash_figures(report_of(data, "year_ago"))
     if latest is None or year_ago is None:
         return unknown_with_reason(data, FINANCIALS)
+    if receivables_account_changed(data):
+        return ACCOUNT_CHANGED
     if latest["revenue"] == 0 or year_ago["revenue"] == 0:
         return Verdict("unknown", "zero_revenue")
     receivables_up: bool = (

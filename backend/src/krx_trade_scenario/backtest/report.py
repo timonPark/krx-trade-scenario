@@ -74,6 +74,7 @@ REASON_NAMES: dict[str, str] = {
     "no_report": "보고서가 아직 없음",
     "not_in_report": "보고서에 없음",
     "no_previous_report": "앞 분기 보고서가 없어 분기 단독값을 구할 수 없음",
+    "receivables_account_changed": "두 분기의 매출채권 항목이 달라 견줄 수 없음",
     "not_collected": "모으지 못함",
     "too_few_candles": "일봉이 모자람",
 }

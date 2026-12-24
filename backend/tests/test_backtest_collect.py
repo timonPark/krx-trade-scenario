@@ -183,6 +183,22 @@ def test_one_failing_stock_does_not_stop_the_rest(tmp_path: Path, fake_naver: Fa
 
 
 @pytest.mark.usefixtures("market")
+def test_a_preferred_stock_is_collected_from_the_common_stocks_company(
+    tmp_path: Path, fake_naver: FakeNaver, fake_toss: FakeToss
+) -> None:
+    preferred: str = "06827K"
+    fake_naver.listed["KOSPI"].append(listed(preferred, "셀트리온우"))
+    fake_toss.histories[preferred] = closed_fake_candles(CANDLE_DAYS)
+
+    collect(tmp_path)
+
+    assert store.read_financials(tmp_path, preferred) == store.read_financials(tmp_path, CELLTRION)
+    assert store.read_disclosures(tmp_path, preferred) == store.read_disclosures(
+        tmp_path, CELLTRION
+    )
+
+
+@pytest.mark.usefixtures("market")
 def test_dart_limit_stops_only_dart_and_the_next_run_continues(
     tmp_path: Path, fake_dart: FakeDart
 ) -> None:

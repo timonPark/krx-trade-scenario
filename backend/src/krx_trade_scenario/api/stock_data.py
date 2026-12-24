@@ -20,7 +20,7 @@ from krx_trade_scenario.broker.toss import FailureReason as TossFailure
 from krx_trade_scenario.broker.toss import TossCandle, TossPrice
 from krx_trade_scenario.collect import stock_dart
 from krx_trade_scenario.collect.dart import DartFailure
-from krx_trade_scenario.collect.financials import Amount
+from krx_trade_scenario.collect.financials import RECEIVABLES_WITH_OTHERS, Amount
 from krx_trade_scenario.collect.indicators import KST
 from krx_trade_scenario.collect.missing import Missing
 from krx_trade_scenario.collect.naver import Flow, NaverFailure
@@ -99,6 +99,8 @@ class QuarterFinancials(BaseModel):
     operating_income: WonAmount
     net_income: WonAmount
     receivables: WonAmount
+    # 매출채권에 미수금 같은 기타채권이 섞여 있는가 (docs/dart-api.md 4절).
+    receivables_include_others: bool
     operating_cash_flow: WonAmount
     operating_margin: Ratio
 
@@ -180,6 +182,7 @@ def to_financials(report: QuarterReport) -> QuarterFinancials:
         operating_income=won("operating_income"),
         net_income=won("net_income"),
         receivables=won("receivables"),
+        receivables_include_others=report.receivables_account == RECEIVABLES_WITH_OTHERS,
         operating_cash_flow=won("operating_cash_flow"),
         operating_margin=Ratio(standalone=report.margin[0], cumulative=report.margin[1]),
     )
