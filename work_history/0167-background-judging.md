@@ -7,13 +7,14 @@
 | 이슈 카테고리 | FEAT |
 | 시작 시간 | 2026-12-24 15:09 |
 | 완료 시간 | |
-| PR | |
+| PR | https://github.com/timonPark/krx-trade-scenario/pull/247 |
 
 ## 중단
 
 | 중단 시간 | 중단 사유 | 재개 시간 |
 |---|---|---|
 | 2026-12-24 15:19 | 실제 확인 대기: 사용자가 시험 계정에 토스 키를 넣음 | 2026-12-24 15:42 |
+| 2026-12-24 15:52 | PR 확인 대기 (PR #247, mergeable MERGEABLE) | |
 
 ## 이력
 
@@ -187,3 +188,7 @@ FEAT. 이슈의 라벨과 같다.
 - 내놓는 것: 뒤에서 돌리는 길(`judge_later`)과 상태 조회(`GET /api/strategy-requests/{id}`, `/latest`)가 있다.
 - 옛 이름: `request_strategy` 가 남은 곳 없음 (`git grep`).
 - 마이그레이션 없음.
+
+### 2026-12-24 15:52 after 2. 커밋 · 푸시 · PR
+
+PR https://github.com/timonPark/krx-trade-scenario/pull/247. main 에 새로 들어온 커밋은 없었다.
