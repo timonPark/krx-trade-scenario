@@ -241,8 +241,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read Name */
-        get: operations["read_name_api_stocks__stock_code__name_get"];
+        /** Read Stock Name */
+        get: operations["read_stock_name_api_stocks__stock_code__name_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -628,7 +628,7 @@ export interface components {
         };
         /**
          * StockName
-         * @description 종목 이름 (DART 회사 목록의 회사 이름).
+         * @description 토스증권의 종목 이름. 우선주도 자기 이름이다.
          */
         StockName: {
             /** Missing */
@@ -1523,7 +1523,7 @@ export interface operations {
             };
         };
     };
-    read_name_api_stocks__stock_code__name_get: {
+    read_stock_name_api_stocks__stock_code__name_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -1556,6 +1556,15 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

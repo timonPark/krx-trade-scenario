@@ -96,10 +96,9 @@ def status_in_xml(content: bytes) -> str:
 
 @dataclass(frozen=True)
 class Corp:
-    """DART 회사 목록의 한 회사: 고유번호와 회사 이름."""
+    """DART 회사 목록의 한 회사. code 는 고유번호다."""
 
     code: str
-    name: str
 
 
 def read_corp_codes(content: bytes) -> dict[str, Corp]:
@@ -111,7 +110,7 @@ def read_corp_codes(content: bytes) -> dict[str, Corp]:
         stock: str = (item.findtext("stock_code") or "").strip()
         if stock:
             code: str = (item.findtext("corp_code") or "").strip()
-            corps[stock] = Corp(code=code, name=(item.findtext("corp_name") or "").strip())
+            corps[stock] = Corp(code=code)
     return corps
 
 
@@ -130,7 +129,7 @@ _corp_codes_lock: threading.Lock = threading.Lock()
 
 
 def corp_of(stock_code: str, today: date) -> Corp | None:
-    """종목코드의 DART 회사(고유번호와 이름). DART 에 없는 종목이면 None."""
+    """종목코드의 DART 회사. DART 에 없는 종목이면 None."""
     global _corp_codes, _corp_codes_day
     with _corp_codes_lock:
         if _corp_codes_day != today:

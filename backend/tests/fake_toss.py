@@ -153,6 +153,8 @@ class FakeToss:
     dead_tokens: dict[str, str] = field(default_factory=dict)
     # 현재가를 부른 토큰의 주인(client_id)을 차례로 쌓는다.
     price_callers: list[str] = field(default_factory=list)
+    # 종목 정보를 부른 토큰의 주인(client_id)을 차례로 쌓는다.
+    stocks_callers: list[str] = field(default_factory=list)
 
     def issue_token(self, client_id: str) -> str:
         """새 토큰을 만들고, 그 키의 앞 토큰은 token-revoked 로 만든다."""
@@ -219,6 +221,7 @@ class FakeToss:
         refused: TossAnswer | None = self.refuse_token(authorization)
         if refused is not None:
             return refused
+        self.stocks_callers.append(self.token_owners[authorization.removeprefix("Bearer ")])
         if self.stocks_failure is not None:
             return self.stocks_failure[0], toss_error(self.stocks_failure[1], "정해 둔 실패")
         symbol: str = parse_qs(query).get("symbols", [""])[0]

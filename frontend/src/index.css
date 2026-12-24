@@ -11,7 +11,8 @@ button, input { font: inherit; }
 .logo { font-weight: 800; font-size: 18px; letter-spacing: -.01em; }
 .logo span { color: var(--brand); }
 
-.app { display: grid; grid-template-columns: 208px 1fr; min-height: 100vh; }
+/* 1fr 은 안의 표보다 좁아지지 않아 화면이 밀린다. minmax(0, 1fr) 이면 표가 .tbl 안에서 넘어간다. */
+.app { display: grid; grid-template-columns: 208px minmax(0, 1fr); min-height: 100vh; }
 .side { background: #fff; border-right: 1px solid var(--line); padding: 18px 12px; display: flex; flex-direction: column; gap: 4px; }
 .side .logo { padding: 4px 10px 16px; }
 .nav { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 9px 10px; border-radius: 8px; color: var(--muted); cursor: pointer; font-weight: 600; }
@@ -20,7 +21,7 @@ button, input { font: inherit; }
 .side .me { margin-top: auto; padding: 10px; border-top: 1px solid var(--line); font-size: 13px; }
 .link { border: 0; background: none; color: var(--brand); cursor: pointer; padding: 0; text-decoration: underline; }
 @media (max-width: 900px) {
-  .app { grid-template-columns: 1fr; }
+  .app { grid-template-columns: minmax(0, 1fr); }
   .side { flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--line); }
   .side .me { margin-top: 0; border-top: 0; }
 }

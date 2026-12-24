@@ -1,4 +1,4 @@
-"""종목 자료: 종목코드 하나로 모은 자료. 이름·재무·공시(DART), 현재가·일봉·지표(토스), 수급(네이버).
+"""종목 자료: 종목코드 하나로 모은 자료. 이름·현재가·일봉·지표(토스), 재무·공시(DART), 수급(네이버).
 
 화면이 칸마다 따로 불러 받는 대로 그리도록 출처마다 경로가 하나다. 토스 칸은 로그인할 때 풀어 둔
 토스 키로 부르므로 비밀번호를 묻지 않고, DART·네이버 칸은 로그인만 있으면 된다. 받지 못한 항목은
@@ -24,7 +24,7 @@ from krx_trade_scenario.collect.financials import RECEIVABLES_WITH_OTHERS, Amoun
 from krx_trade_scenario.collect.indicators import KST
 from krx_trade_scenario.collect.missing import Missing
 from krx_trade_scenario.collect.naver import Flow, NaverFailure
-from krx_trade_scenario.collect.stock import read_daily, read_flows, read_price
+from krx_trade_scenario.collect.stock import read_daily, read_flows, read_name, read_price
 from krx_trade_scenario.collect.stock_dart import DisclosureRecord, Period, QuarterReport
 
 router: APIRouter = APIRouter(prefix="/api/stocks")
@@ -121,7 +121,7 @@ class MissingItem(BaseModel):
 
 
 class StockName(BaseModel):
-    """종목 이름 (DART 회사 목록의 회사 이름)."""
+    """토스증권의 종목 이름. 우선주도 자기 이름이다."""
 
     name: str | None
     missing: list[MissingItem]
@@ -206,9 +206,9 @@ def today_in_korea() -> date:
     return datetime.now(KST).date()
 
 
-@router.get("/{stock_code}/name", responses=LOGIN_REFUSALS)
-def read_name(stock_code: StockCode, account: LoggedIn) -> StockName:
-    name, missing = stock_dart.read_name(stock_code, today_in_korea())
+@router.get("/{stock_code}/name", responses=TOSS_REFUSALS)
+def read_stock_name(stock_code: StockCode, toss: SessionToss) -> StockName:
+    name, missing = read_name(toss.key, stock_code)
     return StockName(name=name, missing=to_missing(missing))
 
 

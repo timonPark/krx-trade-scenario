@@ -1,4 +1,4 @@
-"""종목 자료의 토스 칸(현재가, 일봉·지표)과 네이버 칸(수급). 받지 못하면 빈 값과 Missing."""
+"""종목 자료의 토스 칸(이름, 현재가, 일봉·지표)과 네이버 칸(수급). 받지 못하면 빈 값과 Missing."""
 
 from dataclasses import fields
 from datetime import datetime
@@ -9,13 +9,22 @@ from krx_trade_scenario.broker.toss import (
     TossPrice,
     fetch_daily_candles,
     fetch_price,
+    fetch_stock_name,
 )
 from krx_trade_scenario.collect.indicators import Indicators, closed_candles, compute_indicators
-from krx_trade_scenario.collect.missing import DAILY, FLOWS, PRICE, Missing
+from krx_trade_scenario.collect.missing import DAILY, FLOWS, NAME, PRICE, Missing
 from krx_trade_scenario.collect.naver import Flow, fetch_flows
 from krx_trade_scenario.outbound import ServiceRefused
 
 NO_INDICATORS: Indicators = Indicators(**{field.name: None for field in fields(Indicators)})
+
+
+def read_name(key: TossKey, stock_code: str) -> tuple[str | None, list[Missing]]:
+    try:
+        name: str | None = fetch_stock_name(key, stock_code)
+    except ServiceRefused as error:
+        return None, [Missing(NAME, error.reason)]
+    return name, [] if name is not None else [Missing(NAME, "stock_not_found")]
 
 
 def read_price(key: TossKey, stock_code: str) -> tuple[TossPrice | None, list[Missing]]:
